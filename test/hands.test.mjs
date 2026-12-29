@@ -1,6 +1,6 @@
 // Driving it by keyboard, by mouse and by thumb:  node test/hands.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { open, problems, done, driveOn } from './site.mjs';
+import { open, problems, done, driveOn, settled } from './site.mjs';
 
 const trip = page => page.evaluate(() => { const { trip: t, phase } = barn.car.inside; return { phase, state: t.state, call: t.call, pace: t.pace, uturns: t.uturns, nap: Math.round(t.nap) }; });
 const ring = page => page.evaluate(() => { const b = document.activeElement; return b.matches('button') && getComputedStyle(b).outlineStyle !== 'none'; });
@@ -9,7 +9,7 @@ const ring = page => page.evaluate(() => { const b = document.activeElement; ret
 const DESK = { viewport: { width: 1280, height: 800 } };
 for (const how of ['click', 'Enter']) { // Space pulls over from the moment you set off, however you did
   const page = await open('#barlow-1', DESK), key = k => page.keyboard.press(k), now = () => trip(page);
-  if (how === 'click') await page.click('#go'); else await key('Enter');
+  if (how === 'click') await page.click('#go'); else { await settled(page); await key('Enter'); }
   assert.equal((await now()).phase, 'drive'); await key('Space'); assert.deepEqual(await now().then(t => [t.state, t.call]), ['over', null], `Space, after setting off by ${how}`); await key('Space'); assert.deepEqual(await now().then(t => [t.state, t.call]), ['drive', null]);
   // And after anything's been clicked, a button or the menu.
   for (const sel of ['[data-pace=easy]', '[data-way=left]', '#over', '[data-tool=turn]']) { const { state } = await now(); await page.click(sel); const then = await now(); await key('Space'); const t = await now(); assert.equal(t.state, then.state === 'over' ? 'drive' : 'over', `Space, after clicking ${sel} (${state})`); assert.equal(t.call, then.call); if (t.state === 'over') await key('Space'); }
@@ -33,13 +33,27 @@ for (const how of ['click', 'Enter']) { // Space pulls over from the moment you 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 { // From a link, no button wears a ring, until there's a keyboard
   const page = await open('#barlow-1', PHONE); assert.equal(await ring(page), false, 'Set off'); await page.tap('#go'); await page.waitForTimeout(100); assert.equal(await ring(page), false, 'on the way');
-  await driveOn(page, 300); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Next trip'); assert.equal(await ring(page), false, 'Next trip'); await page.tap('#menu'); assert.equal(await ring(page), false, 'the menu'); await page.keyboard.press('Tab'); assert.equal(await ring(page), true, 'with a keyboard'); await page.context().close();
+  await driveOn(page, 300); assert.equal(await page.evaluate(() => document.activeElement.id), 'end-title', 'how it went comes first'); await page.tap('#menu'); assert.equal(await ring(page), false, 'the menu'); await page.keyboard.press('Tab'); assert.equal(await ring(page), true, 'with a keyboard'); await page.context().close();
+}
+{ // A tap that comes just after the buttons have changed for others was meant for what was there before. The page's clock is stopped, so it's never any later than it says
+  const page = await open('#barlow-1', { ...PHONE, at: '2027-01-05T10:00:00' }), cdp = await page.context().newCDPSession(page), finger = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y]) => ({ x, y })) }), id = () => page.evaluate(() => barn.car.inside.built.id); await page.clock.pauseAt(new Date('2027-01-05T10:01:00'));
+  const later = ms => page.clock.runFor(ms), again = async () => { await page.evaluate(() => barn.car.again()); await later(500); }, go = await page.locator('#go').boundingBox(), twice = async (x, y) => { await page.touchscreen.tap(x, y); await later(130); await page.touchscreen.tap(x, y); await page.waitForTimeout(60); };
+  for (const [x, y] of [[0.5, 0.5], [0.2, 0.3], [0.7, 0.8], [0.9, 0.8]]) { // where the middle, Left, Turn round and Ask come up
+    await again(); await twice(go.x + go.width * x, go.y + go.height * y); assert.deepEqual(await trip(page).then(t => [t.phase, t.state, t.call, t.uturns]), ['drive', 'drive', null, 0], `Set off, tapped twice at ${x}, ${y}`); assert.equal(await page.innerText('#ask'), 'Ask'); assert.equal(await page.isVisible('#sheet'), false);
+  }
+  const easy = await page.locator('[data-pace=easy]').boundingBox(), right = await page.locator('[data-way=right]').boundingBox(), there = () => driveOn(page, 300), stays = async how => { await page.waitForTimeout(100); assert.deepEqual([await id(), (await trip(page)).phase, await page.isVisible('#sheet')], ['barlow-1', 'end', false], how); };
+  await there(); await later(300); await page.touchscreen.tap(easy.x + easy.width / 2, easy.y + easy.height / 2); await stays('Easy, just as you get there'); await page.touchscreen.tap(right.x + right.width - 20, right.y + right.height / 2); await stays('Right, just as you get there'); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.penny), null);
+  // A finger that went down on Easy before, and comes up a good while after.
+  await again(); await page.tap('#go'); await later(500); await finger('touchStart', [easy.x + easy.width / 2, easy.y + easy.height / 2]); await there(); await later(600); await finger('touchEnd'); await stays('a slow press on Easy');
+  // A keyboard, the same. And once you've had time to look, it's what it says.
+  await again(); await page.tap('#go'); await later(500); await page.focus('[data-way=left]'); await there(); assert.equal(await page.evaluate(() => document.activeElement.id), 'end-title'); await page.keyboard.press('Enter'); await stays('Enter, just as you get there'); await page.focus('#after .big'); await page.keyboard.press('Enter'); await stays('Enter on Next trip, too soon');
+  await later(500); const next = await page.locator('#after .big').boundingBox(); await twice(next.x + next.width / 2, next.y + next.height / 2); assert.deepEqual([await id(), (await trip(page)).phase], ['barlow-2', 'plan'], 'Next trip, tapped twice, leaves you with the note'); await page.context().close();
 }
 { // One hand on the map, and the other thumb on the buttons
   const page = await open('#barlow-1', PHONE), cdp = await page.context().newCDPSession(page), now = () => trip(page), points = [], send = (type, touchPoints = points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), pause = () => page.waitForTimeout(60);
   const spot = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
   const tap = async (sel, { slideTo } = {}) => { points.push({ ...await spot(sel), id: 1 }); await send('touchStart'); await pause(); if (slideTo) { Object.assign(points.at(-1), await spot(slideTo)); await send('touchMove'); await pause(); } await send('touchEnd', [points.pop()]); await pause(); }; // for an end, it's the ones that lift
-  await page.tap('#go'); await driveOn(page, 3, false);
+  await page.tap('#go'); await driveOn(page, 3, false); await settled(page);
   for (const holding of [true, false]) {
     if (holding) { points.push({ x: 180, y: 480, id: 0 }); await send('touchStart'); points[0].x += 30; await send('touchMove'); await pause(); }
     const said = holding ? 'with a finger on the map' : 'by itself';
@@ -65,7 +79,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   for (const go of ['[data-way=left]', 'menu']) { await page.evaluate(() => { window.interrupted = true; }); if (go === 'menu') await menu(0); else await page.tap(go); await hear('running', `interrupted, then ${go}`); }
   // Another app for a minute: the car's stopped, the sound's put away, and both come back.
   const away = v => page.evaluate(v => { window.away = v; document.dispatchEvent(new Event('visibilitychange')); }, v); await away(true); assert.equal(await locks(), 0, 'out of sight'); await hear('suspended', 'out of sight'); await away(false); await page.getByText('Drive on').tap(); assert.equal(await locks(), 1); await hear('running', 'back again');
-  await menu(1); assert.equal(await locks(), 0, 'starting again, it’s parked'); await page.tap('#go'); assert.equal(await locks(), 1); await driveOn(page, 300); assert.equal(await locks(), 0, 'there'); await page.locator('#after button').nth(1).tap(); await page.tap('#go'); assert.equal(await locks(), 1);
+  await menu(1); assert.equal(await locks(), 0, 'starting again, it’s parked'); await page.tap('#go'); assert.equal(await locks(), 1); await driveOn(page, 300); assert.equal(await locks(), 0, 'there'); await settled(page); await page.locator('#after button').nth(1).tap(); await page.tap('#go'); assert.equal(await locks(), 1);
   await page.waitForTimeout(1200); await hear('running', 'on the way'); await menu(3); await page.waitForTimeout(500); assert.equal(await page.isVisible('#home'), true); assert.equal(await locks(), 0, 'home'); await hear('suspended', 'home');
   await page.evaluate(() => { window.refuse = true; barn.go('barlow-1'); }); await page.tap('#go'); assert.equal(await locks(), 0); await driveOn(page, 2); assert.equal((await trip(page)).phase, 'drive', 'a phone that won’t is driven just the same'); await page.context().close();
 }

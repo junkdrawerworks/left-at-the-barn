@@ -15,12 +15,15 @@ const times = n => ['', 'once', 'twice'][n] ?? n + ' times';
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0;
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, changed = -Infinity;
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
 export const inCar = () => !!built && !car.hidden;
 export const driving = () => inCar() && phase === 'drive';
+// The buttons change places with others when you get in, set off and get there. For a moment after that a press isn't meant for the new ones:
+// it's the second half of a double tap, or somebody slowing down just as they arrive. `at` is when it began.
+export const settled = (at = performance.now()) => at - changed > 450;
 
 // ---- Getting in ----
 export function openTrip(b, opts = {}) {
@@ -36,7 +39,7 @@ export function again() { const { strokes } = map.copy; if (phase === 'end') fir
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
-  tidy();
+  tidy(); changed = performance.now();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
@@ -53,7 +56,7 @@ function setup() {
 export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
 export function setOff() {
   if (phase !== 'plan') return;
-  phase = 'drive'; car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
+  phase = 'drive'; changed = performance.now(); car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
   sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
   if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(line(built.nod ? LINES.up : BACK[built.sleeper].off));
   $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
@@ -153,7 +156,7 @@ export function tool(mode) { map.mode = mode; $('map').classList.toggle('pencil'
 export function useTool(t) { if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
   if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
-  const p = map.copy.penny, q = p && map.toScreen(...p);
+  if (!settled()) return; const p = map.copy.penny, q = p && map.toScreen(...p);
   map.copy.penny = q && Math.hypot(q[0] - px[0], q[1] - px[1]) < 24 ? null : at; sound.coin(); map.draw();
 }
 export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
@@ -271,18 +274,18 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
+  phase = 'end'; changed = performance.now(); hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<h2 id="end-title"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
+  $('end').innerHTML = `<h2 id="end-title" tabindex="-1"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
   $('best').addEventListener('click', showBest); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
-  on.arrived?.(built, mask); resize(); map.flat(); $('after').querySelector('button')?.focus({ preventScroll: true });
+  on.arrived?.(built, mask); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
 }
 const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {

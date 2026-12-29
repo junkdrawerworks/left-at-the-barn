@@ -61,6 +61,10 @@ export const until = async (ok, ms, what) => {
 
 export const browser = await pw.chromium.launch();
 export const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+// In the car a press doesn't count just after the buttons have changed for others. So here a tap waits till they've settled, as somebody would who'd looked.
+export const settled = on => on.waitForFunction(() => !globalThis.barn || barn.car.settled());
+const patient = page => { for (const how of ['tap', 'click', 'dblclick']) { const press = page[how].bind(page); page[how] = async (...a) => { await settled(page); return press(...a); }; } };
+ctx.on('page', patient);
 export const page = await ctx.newPage(); page.setDefaultTimeout(9000);
 export const problems = [];
 page.on('pageerror', e => problems.push(e.message));
@@ -79,7 +83,7 @@ export const driveOn = (on, secs, well = true) => on.evaluate(([secs, well]) => 
 }, [secs, well]);
 // Somebody else's phone or computer, with the game open at `hash`. `options` are the browser's; `at` is what its clock says, and `extra` runs before the page does.
 export async function open(hash, { at, extra, ...options }) {
-  const page = await (await browser.newContext({ serviceWorkers: 'block', ...options })).newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
+  const theirs = await browser.newContext({ serviceWorkers: 'block', ...options }); theirs.on('page', patient); const page = await theirs.newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
   if (at) await page.clock.install({ time: new Date(at) }); if (extra) await page.addInitScript(extra);
   await page.goto(base + hash); await page.waitForFunction(() => window.barn); return page;
 }

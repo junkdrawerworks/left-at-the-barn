@@ -20,9 +20,10 @@ const drive = (page, turns, far, extra) => page.evaluate(([turns, far, extra]) =
   for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.ready && !t.call && t.node !== t.to && n < turns) { const o = t.ways(); const w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w && t.left < 60) car.call(w); } const was = t.e.id, big = t.ready; car.tick(1 / 30); if (t.e.id !== was && big) n++; if (n === turns && t.left < far && t.ready) break; }
   if (extra?.penny) { const p = t.spot(0); I.map.copy.penny = [p[0] + 0.1, p[1] + 0.1]; } I.map.draw(); I.draw(); I.dials();
 }, [turns, far, extra]).then(() => page.waitForTimeout(400));
+const setOff = page => page.evaluate(() => barn.car.setOff()); // with the clock stopped, a tap would always be too soon after the buttons changed
 if (!process.argv[2] || process.argv[2] === 'docs') {
-  { const page = await open('barlow-2'); await page.tap('#go'); await drive(page, 1, 58); await save(page, 'docs/phone-junction.png'); await page.context().close(); }
-  { const page = await open('vesper-2'); await page.tap('#go'); await drive(page, 1, 70); await save(page, 'docs/phone-night.png'); await page.context().close(); }
+  { const page = await open('barlow-2'); await setOff(page); await drive(page, 1, 58); await save(page, 'docs/phone-junction.png'); await page.context().close(); }
+  { const page = await open('vesper-2'); await setOff(page); await drive(page, 1, 70); await save(page, 'docs/phone-night.png'); await page.context().close(); }
   { const page = await open('', undefined, 2, { last: 'lakes-1', done: { 'barlow-1': 7, 'barlow-2': 7, 'barlow-3': 5, 'barlow-4': 6, 'lakes-1': 3 } }); await page.evaluate(() => scrollTo(0, document.querySelector('h2').offsetTop - 14)); await page.waitForTimeout(150); await save(page, 'docs/phone-glovebox.png'); await page.context().close(); }
 }
 // The link preview: the view out of the windshield, the name on a road sign, and a corner of the map.

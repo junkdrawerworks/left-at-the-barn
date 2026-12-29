@@ -1,6 +1,6 @@
 // Plays the game in Chromium through the real page:  node test/play.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { base, page, problems, cdp, done, driveOn } from './site.mjs';
+import { base, page, problems, cdp, done, driveOn, settled } from './site.mjs';
 
 // ---- Driving it, with a finger ----
 const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -60,7 +60,7 @@ assert.ok(await page.isVisible('#best')); await page.tap('#best'); assert.match(
 await page.tap('#after .plain'); assert.equal((await state()).phase, 'plan', 'again');
 
 // The keyboard can do all of it.
-await page.keyboard.press('Enter'); await page.waitForTimeout(100); assert.equal((await state()).phase, 'drive');
+await settled(page); await page.keyboard.press('Enter'); await page.waitForTimeout(100); assert.equal((await state()).phase, 'drive');
 await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, 'right'); await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, null, 'the same again takes it back'); await page.keyboard.press('1'); assert.equal((await state()).pace, 'easy'); await page.keyboard.press('Escape'); assert.ok(await page.isVisible('#sheet')); await page.keyboard.press('Escape'); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false);
 // Back goes to the glovebox, where the stamps are.
 await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); assert.equal(await page.locator('.map button').first().locator('.st.has').count(), 3);

@@ -85,7 +85,7 @@ for (const [what, act, size] of [
   const page = await open('#barlow-1', PHONE), drawn = await page.evaluate(async () => {
     const { PRINT } = await import('./js/map.js'), { KINDS } = await import('./js/world.js'), sets = { map: new Set(), key: new Set() }; let on = 'map';
     for (const [k, f] of Object.entries(PRINT)) PRINT[k] = (...a) => { const c = a[0]; if (k !== 'land') sets[on].add(k === 'town' ? (a[3] > 2 ? 'big town' : 'town') : k === 'bridge' ? (a[4] ? 'covered bridge' : 'bridge') : k); return f(...a); };
-    for (const id of ['barlow-1', 'lakes-1', 'ridge-1', 'pickett-1', 'percolator-1', 'vesper-1']) barn.go(id); on = 'key'; document.querySelector('[data-tool=key]').click();
+    for (const id of ['barlow-1', 'lakes-1', 'ridge-1', 'pickett-1', 'percolator-1', 'vesper-1']) barn.go(id); on = 'key'; dispatchEvent(new KeyboardEvent('keydown', { key: 'k' }));
     return { ...Object.fromEntries(Object.entries(sets).map(([k, v]) => [k, [...v].sort()])), names: [...document.querySelectorAll('.keys span')].map(s => s.textContent), kinds: Object.values(KINDS).map(k => k.name) };
   });
   assert.deepEqual(drawn.map, drawn.key); assert.equal(drawn.key.length, 12); assert.equal(drawn.names.length, 12 + drawn.kinds.length); assert.ok(drawn.names.every(n => /^[A-Z][a-z]/.test(n)), drawn.names.join()); for (const n of [...drawn.kinds, 'covered bridge', 'big town', 'woods', 'mountains', 'county road', 'gravel road']) assert.ok(drawn.names.some(x => x.toLowerCase() === n), n);

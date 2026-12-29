@@ -1,7 +1,7 @@
 // Every phone it's likely to be held on: notches, home bars, and the short screens a browser's own bars leave.
 //   node test/sizes.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { open, problems, done, driveOn } from './site.mjs';
+import { open, problems, done, driveOn, settled } from './site.mjs';
 
 const phone = async (width, height, insets, hash = '#barlow-1') => { // `insets` is what a notch and a home bar take
   const page = await open(hash, { viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); page.cdp = await page.context().newCDPSession(page);
@@ -24,7 +24,7 @@ const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); awa
   });
   await go(page, 'barlow-2'); assert.deepEqual(await under(), [], 'planning'); await page.tap('#go'); await driveOn(page, 9, false); assert.equal(await page.isVisible('#bubble'), true); assert.deepEqual(await under(), [], 'driving');
   // A finger still lands where it looks like it does.
-  const box = await page.locator('#map').boundingBox(); await page.touchscreen.tap(box.x + 120, box.y + 90); const [x, y] = await page.evaluate(() => { const { map } = barn.car.inside; return map.toScreen(...map.copy.penny); }); assert.ok(Math.abs(x - 120) < 1 && Math.abs(y - 90) < 1, `the penny's at ${x}, ${y}`);
+  const box = await page.locator('#map').boundingBox(); await settled(page); await page.touchscreen.tap(box.x + 120, box.y + 90); const [x, y] = await page.evaluate(() => { const { map } = barn.car.inside; return map.toScreen(...map.copy.penny); }); assert.ok(Math.abs(x - 120) < 1 && Math.abs(y - 90) < 1, `the penny's at ${x}, ${y}`);
   await driveOn(page, 300); await page.waitForTimeout(400); assert.deepEqual(await under(), [], 'at the end'); await page.context().close();
 }
 
@@ -76,7 +76,7 @@ for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [852, 393, { t
   const page = await phone(w, h, insets, '#barlow-1'), at = `at ${w}x${h}`, ids = await set(page); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => barn.car.resize());
   // The note folds to a tab and back, by its button or a tap anywhere on it, and nothing else moves.
   const note = () => page.evaluate(() => { const n = document.getElementById('note').getBoundingClientRect(), v = barn.car.inside.map.view, others = ['menu', 'sound', 'mirror', 'clock', 'go', 'map'].map(id => document.getElementById(id).getBoundingClientRect()); return { size: Math.round(n.width * n.height / 1000), over: others.filter(b => b.right > n.left + 1 && b.left < n.right - 1 && b.bottom > n.top + 1 && b.top < n.bottom - 1).length, open: document.getElementById('fold').getAttribute('aria-expanded'), rest: JSON.stringify([v, others]) }; });
-  const open = await note(); await page.getByRole('button', { name: 'The note' }).tap(); const away = await note(); assert.deepEqual([open.open, away.open, away.over, away.rest], ['true', 'false', 0, open.rest], at); assert.ok(away.size < 7 && away.size < open.size / 4, `the tab's small ${at}`);
+  await settled(page); const open = await note(); await page.getByRole('button', { name: 'The note' }).tap(); const away = await note(); assert.deepEqual([open.open, away.open, away.over, away.rest], ['true', 'false', 0, open.rest], at); assert.ok(away.size < 7 && away.size < open.size / 4, `the tab's small ${at}`);
   await page.getByRole('button', { name: 'The note' }).tap(); await page.tap('#note .what'); await page.evaluate(() => barn.car.resize()); assert.deepEqual(await note(), away); await page.evaluate(() => { barn.car.again(); }); assert.deepEqual([(await note()).open, (await note()).size], ['true', open.size], 'and it opens unfolded');
   // Asked: the signpost's up at once in clear weather. The question's only as wide as its words, and before long it's a small thing by the mirror, though it isn't said twice.
   const asked = await page.evaluate(() => {

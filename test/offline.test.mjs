@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { root, net, base, unstall, until, ctx, page, problems, cdp, browser, done } from './site.mjs';
+import { root, net, base, unstall, until, settled, ctx, page, problems, cdp, browser, done } from './site.mjs';
 
 // sw.js changes whenever a file it keeps does, so a release replaces the whole offline copy at once: FILES in sw.js is
 // a fingerprint of every file in SHELL (sha1 of each, in the list's order, an address like './' read as its
@@ -108,7 +108,7 @@ for (const [address, id] of [['', /^home$/], ['#day', /^day-/], ['#any-2-abc', /
   await theirs.waitForFunction(() => window.barn);
   assert.match(await where(), id, `${address || 'the glovebox'}, offline after arriving by a link`);
   if (!address) assert.deepEqual(await theirs.evaluate(() => Promise.all([...document.querySelectorAll('.cover')].map(async c => { const i = new Image(); i.src = getComputedStyle(c).backgroundImage.slice(5, -2); await i.decode().catch(() => {}); return i.naturalWidth > 0; }))), Array(6).fill(true), 'the covers');
-  else { await theirs.tap('#go'); assert.equal(await theirs.evaluate(() => barn.car.inside.phase), 'drive'); }
+  else { await settled(theirs); await theirs.tap('#go'); assert.equal(await theirs.evaluate(() => barn.car.inside.phase), 'drive'); }
 }
 await friend.close();
 net.is = 'up';

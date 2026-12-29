@@ -170,6 +170,11 @@ $('how').addEventListener('click', how);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.wake(); } });
 
 // ---- The car's buttons ----
+// Just after they've changed for others, a press doesn't count. One that takes a while goes by when it began, so a finger that went down on Easy can't come up on Next trip.
+let began = 0, ended = -Infinity;
+addEventListener('pointerdown', () => { began = performance.now(); }, true); addEventListener('pointerup', () => { ended = performance.now(); }, true);
+$('controls').addEventListener('pointerdown', e => { if (!car.settled()) e.stopPropagation(); }, true);
+$('car').addEventListener('click', e => { const now = performance.now(); if (!car.settled(e.detail && now - ended < 500 ? began : now)) e.stopPropagation(); }, true);
 // With a finger already on the map, Chromium sends no click for the one that taps a button. So the buttons you drive with work
 // as a finger or a pen lifts off them, and the click that comes after most taps isn't counted again. A mouse and a keyboard click.
 function press(el, f) {
