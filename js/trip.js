@@ -181,12 +181,11 @@ export class Trip {
     return at(this.e, this.dir, s);
   }
   headingAt(u) { const a = this.spot(u - 5), b = this.spot(u + 5); return bearing(b[0] - a[0], b[1] - a[1]); }
-  pose() { // metres, and degrees from north. Corners are rounded by averaging a car's length or two of road.
+  get swing() { const t = this.spin; return 180 * t * t * (3 - 2 * t); } // turning round, how many degrees there are to go: to the left, across the road, where there's room
+  pose(swing = this.swing) { // metres, and degrees from north. Corners are rounded by averaging a car's length or two of road.
     let x = 0, y = 0, fx = 0, fy = 0, k = 0;
     for (let u = -9; u <= 9; u += 3) { const p = this.spot(u), g = 1 - Math.abs(u) / 12; x += p[0] * g; y += p[1] * g; k += g; const a = this.spot(u + 3), b = this.spot(u - 3); fx += (a[0] - b[0]) * g; fy += (a[1] - b[1]) * g; }
-    let h = bearing(fx, fy);
-    if (this.spin > 0) { const t = this.spin; h -= 180 * t * t * (3 - 2 * t); }
-    const r = h * Math.PI / 180;
+    const h = bearing(fx, fy) + swing, r = h * Math.PI / 180;
     return { x: x / k * M + Math.cos(r) * 1.7, y: y / k * M + Math.sin(r) * 1.7, h };
   }
 }

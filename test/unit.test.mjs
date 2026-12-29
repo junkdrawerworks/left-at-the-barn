@@ -254,6 +254,11 @@ test('turning round comes back the way it came, and costs a stamp', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const at = t.spot(0), left = t.left; assert.ok(t.uturn()); until(t, t => !t.spin, 5); const now = t.spot(0);
   assert.ok(Math.hypot(at[0] - now[0], at[1] - now[1]) < 0.02); assert.ok(Math.abs(left + t.left - t.e.len * 135) < 1); assert.equal(t.stamps.way, false);
 });
+test('it turns round to the left, across the road, and not over the verge', () => {
+  const { t } = start(), from = h => (h - was + 540) % 360 - 180; until(t, t => t.miles > 0.5); const was = t.pose().h; assert.ok(t.uturn()); assert.ok(Math.abs(from(t.pose().h)) < 1, 'it starts the way it was going');
+  let last = 0; while (t.spin) { t.tick(1 / 30); const h = from(t.pose().h) || 0, on = h > 1 ? h - 360 : h; assert.ok(on <= last + 0.01 && on > -181, `${on} after ${last}`); last = on; if (Math.abs(t.spin - 0.5) < 0.007) assert.ok(Math.abs(on + 90) < 3, `halfway round it’s at ${on}`); }
+  assert.ok(Math.abs(last + 180) < 1, `and ends up at ${last}`);
+});
 test('what’s behind the car when it sets off isn’t driven over', () => {
   const said = spec => { const b = buildTrip(spec), t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; t.go(); t.tick(1 / 30); assert.deepEqual([t.take().map(e => e.type), t.nap, t.rough], [[], 100, first.cls === 'gravel'], spec.id); return first.crossings.length > 0 && spec.nod; };
   const met = [...sets, ...days('2027-01-03', 366).filter((_, i) => i % 7 === 0).map(daySpec), ...days('2026-12-29', 21).map(daySpec)].filter(said).length; assert.ok(met > 8, `there are some to get wrong (${met})`);

@@ -139,7 +139,8 @@ function calls() {
 export function pace(p) { trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
-export function round() { if (phase !== 'drive' || trip.spin) return; if (!trip.uturn()) say(line(LINES.cantturn)); $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
+export function round() { if (phase !== 'drive' || trip.spin) return; if (trip.uturn()) cars = []; else say(line(LINES.cantturn)); // whoever was coming is behind you now
+  $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;
   if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); if (!spoke?.hold) say(line(LINES.ask)); clearTimeout(sureT); sureT = setTimeout(unsure, 4000); return; }
@@ -215,7 +216,7 @@ function draw() {
   scene.render(p, { dry: under, t: trip.t + idle, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline });
   ball(p.h);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
-  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: trip.t + idle, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.sin(trip.spin * 6), tail, flash: moving.matches ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
+  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: trip.t + idle, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(trip.swing * Math.PI / 180), tail, flash: moving.matches ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
 }
 function traffic(dt) { // somebody coming the other way
   for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } place(o); }

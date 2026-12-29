@@ -4,7 +4,8 @@ export function drawMirror(c, who, { nap, awake, t, look, spin = 0, tail = 0, fl
   const W = 132, H = 46, stir = !awake && nap <= 40, breath = awake ? Math.sin(t * 9) * 0.8 : Math.sin(t * 1.7) * 1.1;
   c.clearRect(0, 0, W, H); c.save(); c.beginPath(); c.roundRect(2, 2, W - 4, H - 4, 15); c.clip();
   c.fillStyle = look.top; c.fillRect(0, 0, W, 20); c.fillStyle = look.low; c.fillRect(0, 13, W, 10); c.fillStyle = look.land; c.fillRect(0, 21, W, 9); // out of the back window
-  c.fillStyle = look.road; c.beginPath(); c.moveTo(63 + spin * 40, 21); c.lineTo(67 + spin * 40, 21); c.lineTo(88, 32); c.lineTo(44, 32); c.fill();
+  const away = Math.max(-6, Math.min(6, spin)) * 40; // turning round, the road behind goes off one side, and the one that was ahead comes in from the other
+  c.fillStyle = look.road; c.beginPath(); c.moveTo(63 + away, 21); c.lineTo(67 + away, 21); c.lineTo(88, 32); c.lineTo(44, 32); c.fill();
   if (tail > 0) behind(c, tail, flash);
   c.fillStyle = '#5b3f33'; c.beginPath(); c.roundRect(-6, 26, W + 12, 40, 9); c.fill(); c.fillStyle = '#6d4c3d'; for (const x of [2, 46, 90]) { c.beginPath(); c.roundRect(x, 28, 40, 30, 6); c.fill(); }
   c.lineCap = c.lineJoin = 'round';

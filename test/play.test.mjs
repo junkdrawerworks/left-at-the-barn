@@ -191,6 +191,14 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   assert.match(arrow.join(''), /^1{10,12}0{10,12}1{10,12}0{10,12}/); assert.deepEqual(seen, ['1', '0.22']); assert.deepEqual(after, [false, '1']);
   await page.emulateMedia({ reducedMotion: 'reduce' }); assert.deepEqual((await wait()).seen, ['1'], 'steady for anybody who’d rather'); await out(); await page.emulateMedia({ reducedMotion: 'no-preference' });
 }
+// Whoever was coming the other way is behind you once you've turned round, and not on the road in front.
+{
+  await page.evaluate(() => barn.go('barlow-1')); const [before, after, uturns] = await page.evaluate(() => {
+    const { car } = barn, I = car.inside, t = I.trip, coming = () => { let n; I.scene.render = (p, o) => { n = o.cars.length; }; I.draw(); delete I.scene.render; return n; }; car.setOff(); I.stop();
+    for (let i = 0; i < 9000 && !(coming() && t.canTurn()) && t.state !== 'arrived'; i++) { car.tick(1 / 30); if (t.ready && !t.call) { const { path } = I.built.par, w = t.ways(), next = Object.keys(w).find(k => w[k] === path[path.indexOf(t.e.id) + 1]); if (next) car.call(next); } }
+    const n = coming(); car.round(); return [n, coming(), t.uturns];
+  }); assert.deepEqual([before, after, uturns], [1, 0, 1]); await out();
+}
 // Asleep they can be heard breathing, and when they're about to wake it stops. In the rain the wipers can be heard, as often as they're seen to turn.
 {
   await page.evaluate(() => { const make = AudioContext.prototype.createBufferSource; AudioContext.prototype.createBufferSource = function () { window.noises++; return make.call(this); }; });
