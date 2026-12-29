@@ -80,6 +80,31 @@ for (const [what, act, size] of [
   });
   assert.deepEqual(printed.over, []); assert.ok(printed.crossings > 200); assert.deepEqual(printed.bare.filter(b => b[2] > 2.5), [], 'long stretches with no number'); assert.deepEqual(printed.both, [24, 7]); await page.context().close();
 }
+{ // No writing's over a landmark, and on all but a few of the maps you'll see, nothing you'd want to read is under a pencil circle or the word beside it
+  const page = await open('#barlow-1', PHONE), { maps, over, under, sheets } = await page.evaluate(async () => {
+    const { MAPS, tripSpec, daySpec, buildTrip } = await import('./js/trips.js'), { map } = barn.car.inside, c = document.createElement('canvas').getContext('2d'), U = 1 / 30, R = 13 * U, over = [], under = [], sheets = {}; barn.car.inside.stop();
+    const specs = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...Array.from({ length: 60 }, (_, i) => daySpec(new Date(Date.UTC(2026, 11, 29 + i, 12)).toISOString().slice(0, 10)))];
+    for (const spec of specs) {
+      const { w, copy } = buildTrip(spec); map.show(w, copy); const { labels } = map, bad = new Set(), ink = []; if (spec.sheet) (sheets[spec.sheet] ??= new Set()).add(JSON.stringify([labels, w.rose]));
+      // Everything that's written: what it says, where the middle of it is, how far it goes each way, and how it's turned.
+      for (const l of labels) { c.font = (l.font ?? '').replace('SIZE', l.size); ink.push({ text: l.text ?? `Route ${l.shield}`, x: l.x, y: l.y, a: l.rot || 0, wide: l.shield ? 0.22 : (c.measureText(l.text).width + (l.space ?? 0) * l.text.length) * U / 2, high: l.shield ? 0.22 : l.size * 0.36 * U }); }
+      const printed = ink.length, circles = [copy.circle, copy.start].filter(Boolean); c.font = '15px "Patrick Hand"';
+      for (const o of circles) { const tw = c.measureText(o.note).width * U, [dx, dy] = o.at; ink.push({ text: `“${o.note}”`, x: o.x + dx * (R * 1.25 + tw / 2), y: o.y + dy * (R + 9 * U), a: 0, wide: tw / 2, high: 0.17 }); }
+      const on = (l, x, y, by = 0) => { const dx = x - l.x, dy = y - l.y; return Math.abs(dx * Math.cos(l.a) + dy * Math.sin(l.a)) < l.wide + by && Math.abs(dy * Math.cos(l.a) - dx * Math.sin(l.a)) < l.high + by; }, some = (n, f) => Array.from({ length: n }, (_, i) => f((i + 0.5) / n));
+      const share = (l, m) => some(13, i => some(13, j => on(l, m.mx + (i - 0.5) * 0.54, m.my + (j - 0.5) * 0.54))).flat().filter(Boolean).length / 169, marks = w.marks.filter(m => !m.fresh);
+      for (const l of ink) for (const m of marks) { const k = share(l, m); if (k > 0.25) over.push(`${spec.id}: ${l.text} over ${Math.round(k * 100)}% of the ${m.kind}`); }
+      for (const o of circles) for (const l of ink.slice(0, printed)) if (some(60, t => on(l, o.x + Math.cos(t * 6.283) * R * 1.12, o.y + Math.sin(t * 6.283) * R)).some(Boolean)) bad.add(`the circle “${o.note}” through ${l.text}`);
+      for (const l of ink.slice(printed)) {
+        const inside = some(24, i => some(7, j => [l.x + (i - 0.5) * 2 * l.wide, l.y + (j - 0.5) * 2 * l.high])).flat(); if (Math.abs(l.x - w.W / 2) + l.wide > w.W / 2 + 0.3 || Math.abs(l.y - w.H / 2) + l.high > w.H / 2 + 0.3) bad.add(`${l.text} off the paper`);
+        for (const p of ink.slice(0, printed)) if (inside.some(([x, y]) => on(p, x, y))) bad.add(`${l.text} over ${p.text}`); for (const m of marks) if (share(l, m) > 0.05) bad.add(`${l.text} over the ${m.kind}`);
+        for (const e of w.edges) if (!e.unmapped) for (const x of e.crossings) if (on(l, x.x, x.y, 0.08)) bad.add(`${l.text} on the ${x.kind === 'river' ? 'bridge' : 'tracks'}`);
+      }
+      if (bad.size) under.push(`${spec.id}: ${[...bad].join(', ')}`);
+    }
+    return { maps: specs.length, over, under, sheets: Object.entries(sheets).filter(([, all]) => all.size > 1).map(([title]) => title) };
+  });
+  assert.equal(maps, 84); assert.deepEqual(over, [], 'landmarks you can’t make out'); assert.ok(under.length < 10, `${under.length} of ${maps}:\n${under.join('\n')}`); assert.deepEqual(sheets, [], 'the same map, printed differently for another trip'); await page.context().close();
+}
 
 // ---- The key ----
 { // It's drawn with the strokes the maps are, so nothing on a map is missing from it or looks any different, and every name starts with a capital

@@ -88,6 +88,11 @@ export function leaving(w, s, printed = false) {
   const e = w.edges[s.first], arm = w.nodes[s.from].arms.find(a => a.edge === s.first);
   return `${placeName(w, s.from, printed) ?? 'the crossroads'}, heading ${compass(arm.bearing)} on ${roadName(e)}`;
 }
+// What's circled on it in pencil: where you're going, and where you start as well on the easy ones, and wherever the note could mean two places.
+function circled(w, t) {
+  const at = (id, note) => ({ x: w.nodes[id].x, y: w.nodes[id].y, note }), start = !t.nod && (t.mark || fits(w, leaving(w, t)) > 1);
+  return [at(t.to, t.circle ?? ''), ...(start ? [at(t.from, 'start')] : [])];
+}
 // How many places on the map a note like that could mean.
 export const fits = (w, line) => w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(w, { from: n.id, first: a.edge }, true) === line)).length;
 
@@ -116,10 +121,9 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   if (!trip && spare && last) { trip = spare; if (trip.since) change(w, trip.since); }
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
   const { setup, met, since } = trip, p = par(w, setup, null, true); setup.start = leave(p, since ? met : p); // the one trip that's worth being sure about
-  const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places
-  const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
+  const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
-  const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: ring ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
+  const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: mine[0], start: mine[1] ?? null, circles, wear: wearFor(w, r, p.path, setup, spec.wear) };
   return { ...spec, w, setup, par: p, copy, nod: !!spec.nod, look: spec.look ?? 'clear', sleeper: spec.sleeper ?? 'baby', compass: spec.compass !== false,
     place: placeName(w, setup.to) ?? 'the crossroads', leaving: line };
 }
@@ -259,5 +263,5 @@ export function randomSpec(seed, level) {
 function worldFor(seed, r, k) { return { seed, cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
 
 // The set trips.
-export const tripSpec = (map, i) => { const m = MAPS.find(x => x.id === map), t = m.trips[i]; return { ...m.all, ...t, id: `${map}-${i + 1}`, world: m.world, sheet: m.title, due: t.due ?? m.all.due }; };
+export const tripSpec = (map, i) => { const m = MAPS.find(x => x.id === map), t = m.trips[i]; return { ...m.all, ...t, id: `${map}-${i + 1}`, world: m.world, sheet: m.title, due: t.due ?? m.all.due, on: m.trips.map(t => ({ ...m.all, ...t })), nth: i }; };
 export { distances };
