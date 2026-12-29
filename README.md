@@ -14,15 +14,15 @@
 
 ## How it plays
 
-- **Read the note, then the map.** It says where you're going and when you're due. Where you are and where you're headed are circled. Tap the note to fold it away and see the road.
+- **Read the note, then the map.** It says where you're going and when you're due. Where you're headed is circled. On the easy ones, so is where you start. Tap the note to fold it away and see the road.
 - **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
-- **Barns, silos, water towers, rivers, tracks and bridges are all where the map says.** So are the curves, the compass on the dash and the miles since the last junction.
-- **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking). They don't have to come from the same drive.
-- **What wakes them:** gravel, railroad tracks taken fast, sudden stops, turning round and being honked at. Go easy over the tracks. They settle again on a smooth road.
+- **Barns, churches, grain elevators, rivers, tracks and bridges are all where the map says.** So are the curves. A water tower has its town's name on it, and the dash has a compass and the miles since the last junction.
+- **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking, no passing the same corner twice). They don't have to come from the same drive.
+- **What wakes them:** gravel, railroad tracks taken fast, turning round, asking, being honked at, and sitting still too long. Go easy on the gravel and over the tracks. They settle again on a smooth road.
 - **Six maps, four trips each.** One's in the rain, one's in the fog, one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to.
 - **Today's trip** is the same for everyone. **Any road** makes up a new county every time.
 - **The map is paper.** Drag it, pinch it, turn it round to face the way you're going, draw on it, or put a penny where you think you are.
-- **Lost?** Ask, and somebody puts an X on the map. It costs six minutes.
+- **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
 - **No hurry**, in the menu, stops the clock while the driver waits for you.
 - On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over, U turns round and Esc is the menu.
 - No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
@@ -50,7 +50,7 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 
 The same seed has to make the same county on every phone, or today's trip wouldn't be everyone's. Browsers don't agree on the last digit of a sine, so `js/steady.js` works out its own from sums they all round the same way. `test/worlds.txt` is a fingerprint of thirty counties. If it changes, so has every trip and every shared link.
 
-Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. The tests check it on every set trip, six weeks of daily ones and a few dozen random ones.
+Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. On an old map there's time to be surprised by a closed road as well. A daily or random trip is passed over if the same word at every junction would do it. The tests check all this on every set trip, weeks of daily ones and a few dozen random ones.
 
 ### Files
 

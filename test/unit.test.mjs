@@ -278,6 +278,9 @@ test('going Easy over the tracks is never told off, on any road, and not slowing
   }
   assert.equal(met.size, 9, 'all three kinds of road have tracks over them somewhere');
 });
+test('stopping short doesn’t wear the nap, and sitting there does', () => { // which is what How it works and the README say
+  const { t } = start(); until(t, t => t.v > 15); const nap = t.nap; t.pullOver(); until(t, t => t.v === 0, 9); assert.ok(t.nap >= nap, 'a hard stop'); until(t, t => t.still > 6); assert.ok(t.nap < nap - 2, 'sitting still'); const was = t.nap; t.ask(); assert.ok(t.nap <= was - 10, 'asking');
+});
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
