@@ -201,7 +201,7 @@ function oneWord(w, setup) {
 
 // ---- One a day, the same for everybody: easy on Monday, harder every day until Sunday ----
 const WEEK = [ // by getDay(), Sunday first
-  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. So did the map.' },
+  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. Work out where you’ve got to.' },
   { size: [4, 4], signs: 2, look: 'clear', mark: true, want: { calls: 4, turns: 2 }, line: 'Signs at every junction. Nice day for it.' },
   { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.' },
   { size: [5, 5], signs: 2, look: 'morning', want: { calls: 5, turns: 3 }, gravel: 0.3, line: 'Early start, and a lot of gravel.' },
