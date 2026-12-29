@@ -60,8 +60,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #mirror::before { content: ''; }
 .knob { position: absolute; top: calc(8px + env(safe-area-inset-top)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(42, 39, 37, .72); color: var(--cream); } .knob svg { width: 23px; height: 23px; }
 #menu { left: 10px; } #sound { right: 10px; } #sound .mute { display: none; } #sound[aria-pressed=false] .mute { display: inline; } #sound[aria-pressed=false] .waves { display: none; }
-#bubble { position: absolute; left: 12px; top: calc(63px + env(safe-area-inset-top)); max-width: min(62%, 330px, 100% - var(--sign, 0px) - 24px); margin: 0; padding: 7px 12px 6px; background: var(--cream); border-radius: 13px 13px 13px 3px; font-size: 15.5px; line-height: 1.22; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); animation: pop .16s ease-out; text-wrap: balance; }
-#bubble.back { left: auto; right: calc(12px + var(--sign, 0px)); border-radius: 13px 13px 3px 13px; background: #ffe2d8; font-family: var(--hand); font-size: 18px; }
+#bubble { position: absolute; left: 12px; top: calc(63px + env(safe-area-inset-top)); max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - 24px); margin: 0; padding: 7px 12px 6px; background: var(--cream); border-radius: 13px 13px 13px 3px; font-size: 15.5px; line-height: 1.22; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); animation: pop .16s ease-out; text-wrap: balance; }
+#bubble.back { left: auto; right: calc(12px + var(--sign-w, 0px)); border-radius: 13px 13px 3px 13px; background: #ffe2d8; font-family: var(--hand); font-size: 18px; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
 #sign { position: absolute; right: 9px; top: calc(63px + env(safe-area-inset-top)); padding: 7px 11px 4px 9px; background: var(--sign); color: var(--cream); border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--sign), inset 0 0 0 3px var(--cream), 0 3px 9px rgba(0, 0, 0, .35); font-weight: 800; font-size: 15px; line-height: 1.1; animation: pop .16s ease-out; }
 #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { display: flex; align-items: center; gap: 6px; min-height: 23px; } #sign svg.a { width: 17px; height: 17px; flex: none; } #sign .n { padding-top: 2px; } #sign .m { margin-left: auto; padding: 2px 0 0 5px; font-weight: 600; } #sign svg.r { width: 23px; height: 21px; flex: none; }
@@ -112,7 +112,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 }
 @media (min-aspect-ratio: 1/1) and (min-height: 620px) {
   #dash { height: 66px; padding: 9px 16px 7px; gap: 12px; } #view { inset: 0 0 60px; height: calc(100% - 60px); } .dial b { font-size: 25px; } .dial small { font-size: 13px; }
-  #bubble { font-size: 19px; top: 74px; left: 18px; padding: 10px 16px 8px; max-width: min(62%, 330px, 100% - var(--sign, 0px) - 42px); } #sign { font-size: 20px; top: 74px; right: 16px; padding: 11px 16px 7px 13px; } #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { min-height: 31px; } #sign svg.a { width: 23px; height: 23px; } #sign svg.r { width: 30px; height: 28px; }
+  #bubble { font-size: 19px; top: 74px; left: 18px; padding: 10px 16px 8px; max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - 42px); } #sign { font-size: 20px; top: 74px; right: 16px; padding: 11px 16px 7px 13px; } #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { min-height: 31px; } #sign svg.a { width: 23px; height: 23px; } #sign svg.r { width: 30px; height: 28px; }
   #mirror { transform: scale(1.35); transform-origin: top; top: 11px; } #calls button { height: 70px; font-size: 21px; } #controls { padding: 12px 16px 14px; } #note, #end { bottom: 84px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {

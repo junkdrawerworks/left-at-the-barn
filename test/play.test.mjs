@@ -44,6 +44,8 @@ s = await state(); assert.deepEqual([s.phase, s.state], ['drive', 'drive']); ass
 await drive(9, false); s = await state(); assert.equal(s.asked, true); assert.match(s.bubble, /way/i);
 assert.ok(await page.isVisible('#sign'), 'the signpost is up close'); assert.match(await page.locator('#sign').innerText(), /Satchel/);
 await page.tap('[data-way=left]'); s = await state(); assert.equal(s.call, 'left'); assert.equal(await page.getAttribute('[data-way=left]', 'aria-pressed'), 'true');
+// The signpost and the calls are road-sign green, boards and all.
+for (const sel of ['#sign', '[data-way=straight]']) assert.deepEqual(await page.locator(sel).evaluate(x => { const c = getComputedStyle(x); return [c.backgroundColor, c.boxShadow !== 'none']; }), ['rgb(36, 102, 79)', true], sel + ' has lost its green');
 await page.tap('[data-pace=easy]'); assert.equal((await state()).pace, 'easy'); await page.tap('[data-pace=cruise]');
 // The menu stops everything, and Back closes it.
 await page.tap('#menu'); s = await state(); await page.waitForTimeout(300); assert.equal((await state()).clock, s.clock, 'paused'); await page.goBack(); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false); assert.equal((await state()).phase, 'drive', 'still in the car');
