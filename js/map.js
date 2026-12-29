@@ -23,13 +23,13 @@ export class PaperMap {
     this.buttons = []; // the middles of the round ones that sit on the map
     this.pad = { l: 0, r: 0, t: 0, b: 0 }; // what's under a notch: the paper can lie there, but it's laid out in the rest
     this.hands = new Map();
-    this.enabled = true;
+    this.enabled = true; this.pens = [];
     this.listen();
   }
   // The county, and what's drawn on this copy of the map: the trip's circles, the reader's pencil and penny.
   show(world, copy) {
-    this.w = world;
-    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, see: [], ...copy };
+    this.dry(); this.w = world;
+    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, drawn: {}, see: [], ...copy };
     this.letter(); this.letGo(); this.view.rot = 0; this.lay('open');
   }
   letter() { // where all the writing goes, which depends on how wide it is, so it's done again when its lettering turns up late
@@ -40,7 +40,7 @@ export class PaperMap {
   resize() {
     const b = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
     if (!b.width) return;
-    if (this.going) { Object.assign(this.view, this.going); this.stop(); } // halfway through moving: it's there
+    this.dry(); if (this.going) { Object.assign(this.view, this.going); this.stop(); } // halfway through moving: it's there
     const old = this.openK;
     const { l, r, t, b: low } = this.pad;
     this.cw = b.width - l - r; this.ch = b.height - t - low; this.ox = l + this.cw / 2; this.oy = t + this.ch / 2; this.d = d;
@@ -90,7 +90,7 @@ export class PaperMap {
   toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.ox + dx * Math.cos(a) - dy * Math.sin(a), this.oy + dx * Math.sin(a) + dy * Math.cos(a)]; }
 
   turn(by) { // a quarter turn, with the paper swinging round
-    const v = this.going ?? this.view, open = near(v.k, this.openK); if (!this.lying && near(v.k, this.fitK)) this.lying = 'flat';
+    this.dry(); const v = this.going ?? this.view, open = near(v.k, this.openK); if (!this.lying && near(v.k, this.fitK)) this.lying = 'flat';
     this.move({ ...v, rot: Math.round((v.rot + by) / 90) * 90 }, open);
   }
   flat() { this.lying = 'flat'; this.move({ rot: Math.round(this.view.rot / 360) * 360 }); } // the whole sheet, the right way up
@@ -114,6 +114,14 @@ export class PaperMap {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) go(Infinity); else this.gliding = requestAnimationFrame(go);
   }
   stop() { cancelAnimationFrame(this.gliding); this.going = null; }
+  // One of the copy's lines goes on as you watch, from its start, once whatever's still being drawn is done. `drawn` is how much of it there is so far.
+  ink(line, secs) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { this.draw(); return; }
+    this.copy.drawn[line] = 0; this.draw(); if (this.pens.push([line, secs]) > 1) return; let from = null;
+    const go = now => { const [k, long] = this.pens[0], t = Math.min(1, (now - (from ??= now)) / 1000 / long); this.copy.drawn[k] = t * t * (3 - 2 * t); if (t === 1) { this.pens.shift(); from = null; } if (!this.going) this.draw(); if (this.pens.length) this.inking = requestAnimationFrame(go); };
+    this.inking = requestAnimationFrame(go);
+  }
+  dry() { cancelAnimationFrame(this.inking); for (const [k] of this.pens) this.copy.drawn[k] = 1; this.pens = []; } // all of it's there
   letGo() { this.hands.clear(); this.down = this.grip = this.stroke = null; } // whoever had hold of it hasn't now
   finish(least = 0) { // the end of a pencil line, which is kept if it's `least` pixels long
     const s = this.stroke, long = s ? s.reduce((t, p, i) => t + (i && Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1])), 0) * this.view.k : 0; this.stroke = null;
@@ -249,7 +257,7 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
   for (const l of w.lakes) PRINT.lake(c, l.pts, u);
   if (w.rail) PRINT.rail(c, w.rail.pts, u);
   const roads = w.edges.filter(e => !e.unmapped);
-  if (copy.best) { trace(c, copy.best); c.strokeStyle = 'rgba(255, 214, 40, .85)'; c.lineWidth = 12 * u; c.stroke(); } // gone over in highlighter
+  if (copy.best) { trace(c, part(copy.best, copy.drawn?.best)); c.strokeStyle = 'rgba(255, 214, 40, .85)'; c.lineWidth = 12 * u; c.stroke(); } // gone over in highlighter
   const of = cls => roads.filter(e => e.cls === cls).map(e => e.pts);
   for (const cls of ['gravel', 'road', 'hwy']) PRINT[cls](c, of(cls), u);
   for (const e of roads) for (const x of e.crossings) if (x.kind === 'river') PRINT.bridge(c, x.x, x.y, x.road, x.covered, u);
@@ -271,7 +279,7 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
 
   // What's been written on it.
   c.lineCap = c.lineJoin = 'round';
-  if (copy.track?.length > 1) { trace(c, copy.track); c.strokeStyle = '#fffdf5'; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.blue; c.lineWidth = 3.2 * u; c.stroke(); }
+  if (copy.track?.length > 1) { trace(c, part(copy.track, copy.drawn?.track)); c.strokeStyle = '#fffdf5'; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.blue; c.lineWidth = 3.2 * u; c.stroke(); }
   for (const s of [...copy.strokes, ...(stroke ? [stroke] : [])]) { trace(c, s); c.strokeStyle = 'rgba(61, 58, 68, .8)'; c.lineWidth = 2.3 * u; c.stroke(); }
   if (copy.start) scrawl(c, w, copy.start, u, C.blue, 'start');
   if (copy.circle) scrawl(c, w, copy.circle, u, C.red, copy.circle.note);
@@ -286,6 +294,12 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
   c.restore();
 }
 
+export function part(pts, share = 1) { // that much of a line, by how long it is
+  if (share >= 1) return pts;
+  const far = pts.map((p, i) => (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0)); let left = far.reduce((a, b) => a + b, 0) * share; const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) { if (far[i] < left) { left -= far[i]; out.push(pts[i]); continue; } const k = far[i] ? left / far[i] : 0, [x, y] = pts[i - 1]; out.push([x + (pts[i][0] - x) * k, y + (pts[i][1] - y) * k]); break; }
+  return out;
+}
 function trace(c, pts) { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); }
 function smooth(c, pts) {
   c.beginPath(); const n = pts.length, mid = i => { const a = pts[i % n], b = pts[(i + 1) % n]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };

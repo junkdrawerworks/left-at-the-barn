@@ -37,7 +37,7 @@ export function openTrip(b, opts = {}) {
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
 export function again() { const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
-function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
+function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = '';
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
@@ -343,10 +343,11 @@ export function card() { // how it went
   $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
-  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
-  $('best').addEventListener('click', () => { showBest(); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
+  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.penny = null;
+  $('best').addEventListener('click', () => { showBest(); map.ink('best', 0.8); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
   on.card?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
+  sound.pencil(0.5); map.ink('track', 1.3); if (bestShown) map.ink('best', 0.8); // your way goes on in pen, and then the good way in highlighter
 }
 const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {

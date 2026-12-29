@@ -35,7 +35,7 @@ export const thump = say(k => { for (const at of [0, 0.16]) { tone(92, 0.32 * k,
 export const planks = say((secs = 0.9) => { for (let i = 0; i < Math.min(48, secs * 10); i++) { tone(120 + (i % 2) * 18, 0.1, 0.08, { to: 80, at: i * 0.1 }); puff(500, 0.08, 0.06, { at: i * 0.1 }); puff(i % 2 ? 820 : 700, 0.75, 0.07, { q: 2, at: i * 0.1 }); } });
 export const honk = say(() => { for (const at of [0, 0.34]) for (const f of [349, 440]) tone(f, 0.075, at ? 0.5 : 0.22, { type: 'sawtooth', at }); });
 export const paper = say(() => { puff(3200, 0.13, 0.2, { q: 0.6, to: 1500 }); puff(4300, 0.08, 0.13, { q: 0.8, at: 0.09 }); });
-export const pencil = say(() => puff(3800, 0.035, 0.06, { q: 1.4 }));
+export const pencil = say((secs = 0.06) => puff(3800, 0.035, secs, { q: 1.4 }));
 export const coin = say(() => { tone(2350, 0.05, 0.3); tone(3520, 0.03, 0.22, { at: 0.012 }); });
 export const stamp = say(i => { tone(150, 0.32, 0.12, { to: 60 }); puff(900, 0.2, 0.07); tone([523, 659, 784][i] ?? 784, 0.07, 0.5, { type: 'triangle', at: 0.05 }); });
 export const chime = say(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.075, 0.7, { type: 'triangle', at: i * 0.1 })));
