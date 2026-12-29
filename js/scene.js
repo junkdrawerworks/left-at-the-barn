@@ -20,6 +20,7 @@ export const LOOKS = {
   night: P({ top: '#0b1230', low: '#27365c', haze: '#111a34', far: 58, land: ['#5d6b46', '#6b6545', '#55663f', '#667050'], verge: '#5f6d43', road: '#514d52', gravel: '#8b7a63', line: '#f0d27a', ridge: ['#141d3a', '#1b2648'], tree: ['#25382f', '#36503a', '#4d6844'], cloud: '#2a375c', water: '#24375a', bank: '#4d4a3a', sun: -1, light: 0.8, clouds: 4, glow: true, night: true }),
 };
 
+export const WIPERS = 2.6; // radians a second: there or back in 1.2 seconds
 export class Scene {
   constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); this.trees = new Map(); }
   resize(w, h, d = Math.min(2, globalThis.devicePixelRatio || 1)) { this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); }
@@ -281,7 +282,7 @@ export class Scene {
   rain(o) {
     const { c, W, H } = this, r = rng(Math.floor(this.t * 24)); c.strokeStyle = 'rgba(225, 235, 238, .34)'; c.lineWidth = 1; c.beginPath(); if (!o.dry) for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, l = 9 + r() * 16; c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } c.stroke();
     // Drops on the glass, and the wipers that take them off.
-    const sweep = 0.5 - 0.5 * Math.cos(this.t * 2.6), going = Math.sin(this.t * 2.6) > 0; const age = (this.t * 2.6 / Math.PI) % 1; const d = rng(Math.floor(this.t * 2.6 / Math.PI) + 5); c.fillStyle = 'rgba(235, 243, 244, .42)';
+    const sweep = 0.5 - 0.5 * Math.cos(this.t * WIPERS), going = Math.sin(this.t * WIPERS) > 0; const age = (this.t * WIPERS / Math.PI) % 1; const d = rng(Math.floor(this.t * WIPERS / Math.PI) + 5); c.fillStyle = 'rgba(235, 243, 244, .42)';
     for (let i = 0; i < 46; i++) { const x = d(), y = d(), a = d(); if (o.dry || a > age) continue; if ((going ? x > sweep : x < sweep)) continue; c.beginPath(); c.ellipse(x * W, y * H, 1 + a * 1.8, 1.4 + a * 2.6, 0, 0, 7); c.fill(); }
     c.strokeStyle = 'rgba(26, 24, 26, .85)'; c.lineCap = 'round'; for (const px of [0.2, 0.62]) { const a = -Math.PI * (0.06 + 0.72 * sweep) - 0.12, x = W * px, y = H * 1.02, l = Math.min(H * 0.86, W * 0.46); c.lineWidth = 3; c.beginPath(); c.moveTo(x + Math.cos(Math.PI + a * -1) * l * 0.1, y); c.lineTo(x - Math.cos(-a) * l, y - Math.sin(-a) * l); c.stroke(); }
   }

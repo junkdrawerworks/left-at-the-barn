@@ -19,7 +19,7 @@ export function quiet() { if (bed) for (const g of [bed.eg, bed.road.g, bed.ston
 export function rest() { quiet(); clearTimeout(napT); napT = setTimeout(() => { if (ac?.state === 'running') ac.suspend().catch(() => {}); }, 1000); } // nobody's in the car: once it's quiet, nothing's left running
 export function drive({ v, gravel, rain }) { // called a few times a second with the car's speed
   if (!ac || !on) return;
-  const k = Math.min(1, v / 26), hz = 34 + k * 40; ease(bed.e1.frequency, hz); ease(bed.e2.frequency, hz * 1.5); ease(bed.el.frequency, 130 + k * 170); ease(bed.eg.gain, 0.075 + k * 0.05); ease(bed.road.g.gain, k * 0.09); ease(bed.stones.g.gain, gravel ? 0.03 + k * 0.17 : 0); ease(bed.rain.g.gain, rain ? 0.028 : 0);
+  const k = Math.min(1, v / 26), hz = 34 + k * 40; ease(bed.e1.frequency, hz); ease(bed.e2.frequency, hz * 1.5); ease(bed.el.frequency, 200 + k * 220); ease(bed.eg.gain, 0.045 + k * 0.03); ease(bed.road.g.gain, k * 0.09); ease(bed.stones.g.gain, gravel ? 0.03 + k * 0.17 : 0); ease(bed.rain.g.gain, rain ? 0.028 : 0);
 }
 function tone(f, vol, len, { type = 'sine', to = 0, at = 0, wob = 0 } = {}) {
   const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + len);
@@ -31,8 +31,8 @@ function puff(f, vol, len, { type = 'bandpass', q = 1, at = 0, to = 0 } = {}) {
 }
 const say = fn => (...a) => { if (ac && on && ac.state === 'running') fn(...a); };
 export const tick = say(hi => puff(hi ? 2600 : 1900, 0.16, 0.035, { q: 3 }));
-export const thump = say(k => { for (const at of [0, 0.16]) { tone(92, 0.32 * k, 0.16, { to: 44, at }); puff(320, 0.3 * k, 0.1, { at }); } });
-export const planks = say((secs = 0.9) => { for (let i = 0; i < Math.min(48, secs * 10); i++) { tone(120 + (i % 2) * 18, 0.1, 0.08, { to: 80, at: i * 0.1 }); puff(500, 0.08, 0.06, { at: i * 0.1 }); } });
+export const thump = say(k => { for (const at of [0, 0.16]) { tone(92, 0.32 * k, 0.16, { to: 44, at }); puff(320, 0.3 * k, 0.1, { at }); puff(680, 0.85 * k, 0.09, { at, q: 1.4 }); tone(560, 0.1 * k, 0.07, { type: 'triangle', to: 380, at }); } }); // the knock is all a phone's speaker has of it
+export const planks = say((secs = 0.9) => { for (let i = 0; i < Math.min(48, secs * 10); i++) { tone(120 + (i % 2) * 18, 0.1, 0.08, { to: 80, at: i * 0.1 }); puff(500, 0.08, 0.06, { at: i * 0.1 }); puff(i % 2 ? 820 : 700, 0.75, 0.07, { q: 2, at: i * 0.1 }); } });
 export const honk = say(() => { for (const at of [0, 0.34]) for (const f of [349, 440]) tone(f, 0.075, at ? 0.5 : 0.22, { type: 'sawtooth', at }); });
 export const paper = say(() => { puff(3200, 0.13, 0.2, { q: 0.6, to: 1500 }); puff(4300, 0.08, 0.13, { q: 0.8, at: 0.09 }); });
 export const pencil = say(() => puff(3800, 0.035, 0.06, { q: 1.4 }));
@@ -40,7 +40,8 @@ export const coin = say(() => { tone(2350, 0.05, 0.3); tone(3520, 0.03, 0.22, { 
 export const stamp = say(i => { tone(150, 0.32, 0.12, { to: 60 }); puff(900, 0.2, 0.07); tone([523, 659, 784][i] ?? 784, 0.07, 0.5, { type: 'triangle', at: 0.05 }); });
 export const chime = say(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.075, 0.7, { type: 'triangle', at: i * 0.1 })));
 export const door = say(() => { tone(110, 0.35, 0.14, { to: 50 }); puff(700, 0.25, 0.1); });
-export const breath = say((who, k) => { if (who === 'grandpa') { puff(210, 0.12 * k, 1, { q: 5, to: 150 }); puff(520, 0.045 * k, 0.8, { at: 1.15, to: 300 }); } else { puff(640, 0.028 * k, 0.9, { to: 420 }); puff(480, 0.02 * k, 0.9, { at: 1.1, to: 300 }); } });
+export const breath = say((who, k = 1) => { if (who === 'grandpa') { puff(340, 0.4 * k, 1, { q: 5, to: 230 }); puff(620, 0.14 * k, 0.8, { at: 1.15, to: 400 }); } else { puff(680, 0.09 * k, 0.9, { to: 460 }); puff(560, 0.065 * k, 0.9, { at: 1.1, to: 360 }); } });
+export const wipe = say(() => puff(1300, 0.16, 0.34, { q: 0.7, to: 620 }));
 export const upset = say(who => {
   if (who === 'baby') for (const at of [0, 0.62]) { tone(430, 0.1, 0.52, { type: 'sawtooth', to: 360, wob: 26, at }); tone(860, 0.045, 0.5, { type: 'triangle', to: 700, wob: 40, at }); }
   else if (who === 'dog') for (const at of [0, 0.26]) { tone(310, 0.18, 0.13, { type: 'sawtooth', to: 130, at }); puff(800, 0.2, 0.1, { at }); }
