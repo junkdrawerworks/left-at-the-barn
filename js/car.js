@@ -162,10 +162,18 @@ function unsure() { asking = 0; $('ask').textContent = 'Ask'; $('ask').classList
 export function zeroMiles() { if (phase === 'drive') { nevermind(); count('you tapped'); sound.tick(false); dials(true); } }
 function count(from) { zero = trip.miles; $('since').textContent = 'since ' + from; } // the miles on the dial, from here on
 export function tool(mode) {
-  const [pencil, rub] = ['pencil', 'rub'].map(t => car.querySelector(`[data-tool=${t}]`)), on = document.activeElement === rub;
-  map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); pencil.setAttribute('aria-pressed', mode === 'pencil'); rub.hidden = mode !== 'pencil' || !map.copy?.strokes.length; if (on && rub.hidden) pencil.focus({ preventScroll: true });
+  const [pencil, rub] = ['pencil', 'rub'].map(t => car.querySelector(`[data-tool=${t}]`)), on = document.activeElement;
+  map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); pencil.setAttribute('aria-pressed', mode === 'pencil'); rub.hidden = mode !== 'pencil' || !map.copy?.strokes.length; if (on.dataset.tool && !on.offsetParent) pencil.focus({ preventScroll: true }); // rubbing out the last line takes its own button away
 }
-export function useTool(t) { nevermind(); if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
+// About the penny, if it's showing, or else the middle. With the cross up on the map it's always the middle, which is where the cross is.
+function lean(by) {
+  const p = map.copy.penny, [x, y] = p ? map.toScreen(...p) : [-1, -1], seen = p && !$('map').matches(':focus-visible') && x > 0 && y > 0 && x < map.ox * 2 && y < map.oy * 2;
+  map.lean(by ? (map.going ?? map.view).k * by : map.next * map.fitK, seen ? p : null); sound.paper();
+}
+map.drawn = () => { const back = map.next === 1, says = back ? 'The whole map' : 'Look closer', b = car.querySelector('[data-tool=near]'); if (b.getAttribute('aria-label') === says) return; b.setAttribute('aria-label', says); b.title = says + (back ? '' : ' (+)'); b.classList.toggle('back', back); };
+export const slide = (right, down) => map.pan(right / 4, down / 4);
+export function aim() { if (!$('map').matches(':focus-visible')) return false; const at = [map.ox, map.oy]; tapped('spot', map.toMap(...at), at); return true; } // the penny goes down where the cross is, or comes up again
+export function useTool(t) { nevermind(); if (t === 'near') lean(); else if (t === 'in') lean(1.5); else if (t === 'out') lean(1 / 1.5); else if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
   if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
   if (!settled()) return; const p = map.copy.penny, q = p && map.toScreen(...p);
@@ -186,7 +194,7 @@ export function resize() {
   skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
   map.buttons = [...car.querySelectorAll('#tools button:not([data-tool=rub])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2 - lap.x, r.y + r.height / 2 - lap.y]; });
-  map.resize(); if (trip) draw();
+  map.resize(); for (const [k, v] of [['--x', map.ox], ['--y', map.oy]]) $('aim').style.setProperty(k, `${v}px`); if (trip) draw();
 }
 let shown = {}, skyline = 0.47;
 const put = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };

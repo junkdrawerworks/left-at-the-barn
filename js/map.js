@@ -95,6 +95,13 @@ export class PaperMap {
   }
   flat() { this.lying = 'flat'; this.move({ rot: Math.round(this.view.rot / 360) * 360 }); } // the whole sheet, the right way up
   zoomTo(x, y, k) { this.lying = null; this.move({ x, y, k }); }
+  // Closer, or further off, with `at` in the middle or else whatever's there now. As far off as it goes is the whole sheet, whichever way up it is.
+  lean(k, at) {
+    const v = this.going ?? this.view, { rot } = v; if (k < this.fitK * 1.05) { this.lying = 'flat'; this.move({ rot }); return; }
+    const [x, y] = at ?? [v.x, v.y]; this.lying = null; this.move({ x, y, k, rot });
+  }
+  get next() { const k = (this.going ?? this.view).k / this.fitK; return k < 1.6 ? Math.max(1.8, k * 1.45) : k < 2.7 ? 3 : 1; } // the button's next step: near enough to read, right up close, and back
+  pan(right, down) { const v = this.going ?? this.view, a = v.rot * Math.PI / 180, x = right * this.cw / v.k, y = down * this.ch / v.k; this.lying = null; this.move({ ...v, x: v.x + x * Math.cos(a) + y * Math.sin(a), y: v.y + y * Math.cos(a) - x * Math.sin(a) }); } // so many lapfuls
   // From how it's lying to how it ought to be. That's worked out first, so there's one place it ends up, however it got there.
   move(to, open) {
     const v = this.view, from = { ...v }; this.stop();
@@ -177,7 +184,7 @@ export class PaperMap {
     const a = v.rot * Math.PI / 180, k = v.k * d;
     c.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), this.ox * d, this.oy * d);
     c.translate(-v.x, -v.y);
-    drawPaper(c, this.w, this.copy, this.labels, v.k, this.stroke);
+    drawPaper(c, this.w, this.copy, this.labels, v.k, this.stroke); this.drawn?.();
   }
 }
 

@@ -153,9 +153,9 @@ function menu() {
 }
 function how() {
   open('how', p => {
-    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it. The pencil draws. Turn the map any way up you like.']) u.append(el('li', '', t));
+    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it. The pencil draws. Look closer, or turn it any way up you like.']) u.append(el('li', '', t));
     const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking and passing the same corner twice all count as lost. You don’t have to get all three at once.'), noHurry(' It’s in the menu as well.'));
-    if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, P is the pencil, K is the key to the map and Esc is the menu.'));
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.'));
     p.append(l);
   });
 }
@@ -199,7 +199,7 @@ function press(el, f) {
 press($('calls'), b => car.call(b.dataset.way)); press($('pace'), b => car.pace(b.dataset.pace)); press($('over'), car.over); press($('round'), car.round);
 $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
 $('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
-const KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey };
+const closer = () => car.useTool('in'), off = () => car.useTool('out'), KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey, '+': closer, '=': closer, '-': off, _: off }, MOVE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const left = () => car.call('left'), straight = () => car.call('straight'), right = () => car.call('right');
 const DRIVING = { ArrowLeft: left, a: left, ArrowUp: straight, w: straight, ArrowRight: right, d: right, 1: () => car.pace('easy'), 2: () => car.pace('cruise'), 3: () => car.pace('step'), ' ': car.over, u: car.round };
 addEventListener('keydown', e => {
@@ -209,8 +209,10 @@ addEventListener('keydown', e => {
   if (!car.inCar()) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if ((k === ' ' || k === 'Enter') && e.target.closest?.('button')) { if (e.repeat && k === 'Enter') e.preventDefault(); return; } // somebody has tabbed to a button: it's that one's
+  if (e.shiftKey && MOVE[k]) { e.preventDefault(); car.slide(...MOVE[k]); return; } // the map's: by themselves the arrows are the calls, wherever you've tabbed to
+  if (k === 'Enter' && !e.repeat && car.aim()) { e.preventDefault(); return; }
   const f = KEYS[k] ?? (car.driving() ? DRIVING[k] : null); if (!f) return;
-  e.preventDefault(); if (!e.repeat) f(); // held down, a key counts once
+  e.preventDefault(); if (!e.repeat || f === closer || f === off) f(); // held down, a key counts once, unless it's to go on looking closer
 });
 // A click or a tap doesn't leave a button waiting for the next Space, which pulls over. One that's been tabbed to keeps it.
 $('car').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }, true);
