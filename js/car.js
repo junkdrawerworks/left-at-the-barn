@@ -30,12 +30,14 @@ export function openTrip(b, opts = {}) {
   sound.paper();
 }
 export function again() { const strokes = map.copy.strokes; setup(); map.show(built.w, { ...built.copy, strokes, xs: [] }); resize(); start(); $('go').focus({ preventScroll: true }); }
-export function closeTrip() { stop(); car.hidden = true; built = null; trip = null; sound.quiet(); }
+export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.quiet(); }
+function tidy() { clearTimeout(sureT); unsure(); tickAt = 0; tickHi = false; car.dataset.blink = ''; } // nothing half done goes on into the next trip
 function setup() {
+  tidy();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); zero = 0; cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); asking = 0; bestShown = false; nagAt = breathAt = 0; tool('hand');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); zero = 0; cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); bestShown = false; nagAt = breathAt = 0; tool('hand');
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; car.style.setProperty('--sign-w', '0px');
-  $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true;
+  $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; $('round').disabled = true;
   const due = clockText(built.setup.due), nod = built.nod;
   $('note').innerHTML = `<h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
@@ -100,7 +102,10 @@ export function call(way) {
   if (same) trip.call = null; else trip.say(way);
   sound.tick(true); $('calls').classList.remove('asking'); if (spoke?.hold) hush(); calls();
 }
-function calls() { for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (trip.call || !trip.asked) $('calls').classList.remove('asking'); }
+function calls() {
+  if (asking === 2 && trip.state !== 'over') unsure(); // told to go on, so nobody's stopping to ask
+  for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (trip.call || !trip.asked) $('calls').classList.remove('asking');
+}
 export function pace(p) { trip.setPace(p); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(LINES.over)); } calls(); }
@@ -201,7 +206,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   for (const e of trip.take()) heard(e);
   if (phase !== 'drive') return;
   jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs();
-  if (asking === 2 && trip.v === 0) { trip.ask(); for (const e of trip.take()) heard(e); unsure(); }
+  if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); for (const e of trip.take()) heard(e); unsure(); }
   if (spoke && !(spoke.hold && !trip.call && trip.asked) && (spoke.left -= dt) < 0) hush();
   if (coach === 1 && trip.t > 5 && once('coach')) say('Watch for things that are on the map. Barns, churches, water towers.', { secs: 5 });
   if (trip.clock > trip.due && once('late')) say(line(LINES.late));
