@@ -258,11 +258,12 @@ car.setHandlers({
     box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));
   },
 });
+let copied = 0;
 async function share(btn, b, mask, why, day) { // what the card says, which is how it went and not which way
   const said = ['🕰️', '💤', '🧭'].map((i, k) => `${mask >> k & 1 ? i : '✖️'} ${why[k]}`).join('\n');
   const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.title}\n${said}\n${SITE}#${b.id}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
+  try { await navigator.clipboard.writeText(text); clearTimeout(copied); btn.textContent = 'Copied'; copied = setTimeout(() => { btn.textContent = 'Share'; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
 }
 
 // ---- Off we go ----

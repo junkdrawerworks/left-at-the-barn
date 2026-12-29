@@ -64,5 +64,11 @@ const shown = page => page.evaluate(() => [...document.querySelectorAll('.map bu
     assert.equal(await end(page, 'lakes-2'), 'Next trip', 'but after another it’s still to do'); await page.tap('#after .big'); assert.equal(await at(page), 'vesper-4'); await page.context().close();
   }
 }
+{ // On a computer Share copies it, and says so for a moment, however often it's clicked
+  const page = await open('#barlow-1', { viewport: { width: 1280, height: 800 }, extra: () => { window.sent = []; navigator.clipboard.writeText = async t => { sent.push(t); }; } }); await page.click('#go'); await driveOn(page, 400);
+  await settled(page); const said = await page.evaluate(async () => { const b = document.querySelectorAll('#after .plain')[1], out = [b.textContent], wait = ms => new Promise(r => setTimeout(r, ms)); for (const ms of [200, 200, 1900]) { if (ms < 1000) b.click(); await wait(ms); out.push(b.textContent); } return out; });
+  assert.deepEqual(said, ['Share', 'Copied', 'Copied', 'Share']);
+  const sent = await page.evaluate(() => window.sent); assert.equal(sent.length, 2); assert.equal(sent[0], sent[1]); assert.match(sent[0], /#barlow-1$/); await page.context().close();
+}
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems along the way');
 await done();
