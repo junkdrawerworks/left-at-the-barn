@@ -264,6 +264,13 @@ for (const [day, title, end, days] of [['2027-02-10', 'Today’s trip', 'Next tr
   assert.equal((await card(page)).next, end, `after ${title}`); await settled(page); if (end === 'Today’s trip') { await page.tap('#after .big'); assert.deepEqual([await page.innerText('#note-title'), await page.evaluate(() => location.hash)], [end, '#day-2027-02-10']); assert.equal((await card(page)).next, 'Next trip', 'and then it has been'); }
   await page.context().close();
 }
+{ // What's shared is what the card said, and nothing about the way: no towns, no roads, no turns, no miles
+  const page = await open('#day-2027-02-10', { ...having({ days: { '2027-02-10': 6 } }), at: '2027-02-10T10:00:00Z', timezoneId: 'UTC' }); await page.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; navigator.clipboard.writeText = async t => { window.sent = t; }; });
+  const send = async () => { await settled(page); await page.tap('#after .plain:last-child'); await page.waitForFunction(() => window.sent); return page.evaluate(() => { const s = window.sent, { w } = barn.car.inside.built, words = [...w.towns.map(i => w.nodes[i].town.name), w.river?.name, 'left', 'right', 'straight', 'mile', 'north', 'south', 'east', 'west', 'Route'].filter(x => x && new RegExp(`\\b${x}\\b`, 'i').test(s.split('\n').slice(1, -1).join(' '))); window.sent = null; return [s.replace(/\d+ minutes?/, 'N minutes'), words]; }); };
+  await card(page); assert.deepEqual(await send(), ['Left at the Barn, February 10\n🕰️ On time, with N minutes to spare\n💤 The baby slept the whole way\n🧭 Never lost\nhttps://left-at-the-barn.junkdrawer.works/#day-2027-02-10', []]);
+  await page.tap('#after .plain'); await card(page, { ...LATE, woke: 2, woken: ['gravel', 'gravel'], uturns: 1, asks: 2 }); assert.deepEqual(await send(), ['Left at the Barn, February 10\n✖️ Late by N minutes\n✖️ The baby woke up twice, on the gravel\n✖️ Turned round once, asked twice\nhttps://left-at-the-barn.junkdrawer.works/#day-2027-02-10', []], 'and what was earned another time isn’t in it');
+  await page.context().close();
+}
 { // A year on there's been another February
   const page = await open('#day-2027-02-10', { ...PHONE, at: '2028-02-10T10:00:00Z', timezoneId: 'UTC' }); assert.equal(await page.innerText('#note-title'), 'The trip for February 10, 2027'); await page.context().close();
 }

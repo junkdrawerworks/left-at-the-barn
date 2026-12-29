@@ -312,7 +312,7 @@ function arrived() {
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
-  on.arrived?.(built, mask); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
+  on.arrived?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
 }
 const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {

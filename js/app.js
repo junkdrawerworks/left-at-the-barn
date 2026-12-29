@@ -225,16 +225,16 @@ addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStar
 
 // ---- The end of a trip ----
 car.setHandlers({
-  arrived(b, mask) {
+  arrived(b, mask, why) {
     const day = b.id.startsWith('day-') ? b.id.slice(4) : null, any = b.id.match(/^any-(\d)/);
     if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(any ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
     const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
     if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
-    box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, day)));
+    box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));
   },
 });
-async function share(btn, b, mask, day) {
-  const said = [['🕰️', 'on time', 'late'], ['💤', 'nobody woke', 'somebody woke'], ['🧭', 'never lost', 'got lost']].map(([i, y, n], k) => `${mask >> k & 1 ? i : '✖️'} ${mask >> k & 1 ? y : n}`).join('\n');
+async function share(btn, b, mask, why, day) { // what the card says, which is how it went and not which way
+  const said = ['🕰️', '💤', '🧭'].map((i, k) => `${mask >> k & 1 ? i : '✖️'} ${why[k]}`).join('\n');
   const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.title}\n${said}\n${SITE}#${b.id}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
