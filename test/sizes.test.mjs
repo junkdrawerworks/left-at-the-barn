@@ -28,5 +28,44 @@ const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); awa
   await driveOn(page, 300); await page.waitForTimeout(400); assert.deepEqual(await under(), [], 'at the end'); await page.context().close();
 }
 
+// ---- Short screens: what a browser's own bars leave, and small phones ----
+// On all 24 trips the map opens big enough to read, with both ends of the trip on it (only the far one if you nodded off). The note and
+// the card at the end show all they have to say, however the trip went, and the end map's the whole sheet.
+for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [320, 568, 8.9]]) {
+  const page = await phone(w, h), wrong = []; await page.emulateMedia({ reducedMotion: 'reduce' });
+  const look = when => page.evaluate(when => {
+    const out = [], { map, built } = barn.car.inside, { w, setup } = built, k = map.view.k, names = Math.min(...map.labels.filter(l => /^[78]00/.test(l.font) && !l.space).map(l => l.size)) * Math.pow(k / 30, 0.62), dash = document.getElementById('dash').getBoundingClientRect(), whole = (id, what) => { const n = document.getElementById(id); if (n.scrollHeight > n.clientHeight) out.push(`${what} is cut off: ${n.scrollHeight} in ${n.clientHeight}`); };
+    for (const id of built.nod ? [setup.to] : [setup.from, setup.to]) { const [x, y] = map.toScreen(w.nodes[id].x, w.nodes[id].y); if (x < 15 || y < 15 || x > map.cw - 15 || y > map.ch - 15) out.push(`${id === setup.to ? 'the finish' : 'the start'} is at ${Math.round(x)}, ${Math.round(y)} of ${map.cw} by ${map.ch}`); }
+    if (when === 'plan') whole('note', 'the note'); else if (when === 'end') { whole('end', 'the card'); if (Math.abs(k / map.fitK - 1) > 0.02) out.push(`the end map is ${k / map.fitK} of the sheet`); }
+    if (when !== 'end') out.push(...names < window.least ? [`names are ${names.toFixed(1)}px`] : []); if (map.ch < 150) out.push(`the map has ${map.ch}px`); if (dash.top < 90) out.push('no road'); return out;
+  }, when);
+  await page.evaluate(least => { window.least = least; }, least);
+  for (const id of await set(page)) for (const how of ['well', 'badly']) {
+    const note = async when => { for (const x of await look(when)) wrong.push(`${id}, ${when}${when === 'end' ? `, driven ${how}` : ''}: ${x}`); };
+    await go(page, id); if (how === 'well') await note('plan'); await page.evaluate(() => barn.car.setOff()); if (how === 'well') await note('drive');
+    if (how === 'badly') await page.evaluate(() => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: 2, woke: 3, clock: trip.due + 11, to: trip.node }); });
+    await driveOn(page, 600); await note('end'); if (how === 'badly') { await page.evaluate(() => document.getElementById('best').click()); await note('end'); }
+  }
+  assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();
+}
+{ // On a tablet all of the sheet can be read, so all of it shows
+  const page = await phone(768, 1024); assert.equal(await page.evaluate(() => { const { map } = barn.car.inside; return map.view.k === map.fitK; }), true); await page.context().close();
+}
+{ // Half a mile of road on the narrowest phone, with the widest signposts: what's said keeps off the sign and off the dash
+  const page = await phone(320, 568), wrong = await page.evaluate(async ids => {
+    const { LINES } = await import('./js/lines.js'), { M } = await import('./js/trip.js'), $ = id => document.getElementById(id), box = id => $(id).getBoundingClientRect(), out = [], seen = new Set(), lines = [...LINES.junction, ...LINES.noway.left, ...LINES.closed, ...LINES.honk, 'Junction. Which way? Left, straight or right, down there.'].sort((a, b) => b.length - a.length).slice(0, 6);
+    for (const id of ids) {
+      barn.go(id); barn.car.setOff(); const I = barn.car.inside, t = I.trip, { w } = I.built; I.stop();
+      for (const n of w.nodes) for (const a of n.arms) {
+        if (n.id === t.to) continue; const e = w.edges[a.edge]; t.e = e; t.dir = e.b === n.id ? 1 : -1; t.s = e.len - 50 / M; t.asked = true; I.signs(); const post = $('sign'), says = post.innerText; if (post.hidden || seen.has(says)) continue; seen.add(says);
+        const s = box('sign'), dash = box('dash').top; if (s.bottom > dash || s.width > 320 * 0.58 || post.scrollWidth > post.clientWidth) out.push(`the sign: ${says}`);
+        for (const text of lines) { I.say(text); const b = box('bubble'); if (b.bottom > dash + 1 || b.left < 0 || b.right > 320 || (b.right > s.left && b.bottom > s.top && b.top < s.bottom)) out.push(`${text} beside ${says}`); }
+      }
+    }
+    return [seen.size > 60, out];
+  }, (await set(page)).filter(id => /-[12]$/.test(id)));
+  assert.deepEqual(wrong, [true, []]); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

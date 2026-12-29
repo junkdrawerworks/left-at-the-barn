@@ -6,6 +6,10 @@ import { rng } from './rng.js';
 const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
 const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
 
+const READS = 40; // screen pixels to a mile: the names are as big as they need to be
+const RING = 30;  // room for a circle, and what's written over it
+const print = k => Math.pow(k / 30, 0.62); // print gets bigger as you lean in, but not as fast as the ground does, so leaning in makes room
+const near = (k, to) => Math.abs(k / to - 1) < 0.03;
 export const FACES = ['800 12px Overpass', '15px "Patrick Hand"', 'italic 500 11px Gelasio']; // print, handwriting, and the names of rivers and lakes
 
 export class PaperMap {
@@ -21,8 +25,8 @@ export class PaperMap {
   // The county, and what's drawn on this copy of the map: the trip's circles, the reader's pencil and penny.
   show(world, copy) {
     this.w = world;
-    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, ...copy };
-    this.letter(); this.letGo(); this.view.rot = 0; this.fit();
+    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, see: [], ...copy };
+    this.letter(); this.letGo(); this.view.rot = 0; this.lay('open');
   }
   letter() { // where all the writing goes, which depends on how wide it is, so it's done again when its lettering turns up late
     const { circle, start } = this.copy, { sides } = this.labels = place(this.w, this.c, [circle, start && { ...start, note: 'start' }].filter(Boolean));
@@ -33,19 +37,27 @@ export class PaperMap {
     const b = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
     if (!b.width) return;
     if (this.going) { Object.assign(this.view, this.going); this.stop(); } // halfway through moving: it's there
-    const old = this.fitK;
+    const old = this.openK;
     const { l, r, t, b: low } = this.pad;
     this.cw = b.width - l - r; this.ch = b.height - t - low; this.ox = l + this.cw / 2; this.oy = t + this.ch / 2; this.d = d;
     this.cv.width = Math.round(b.width * d); this.cv.height = Math.round(b.height * d);
-    if (this.w) { const same = old && Math.abs(this.view.k / old - 1) < 0.02; this.measure(); if (same) this.fit(); else this.settle(); this.draw(); }
+    if (!this.w) return;
+    const same = near(this.view.k, old); this.measure();
+    if (this.lying) this.lay(this.lying); else { if (same) this.view.k = this.openK; this.settle(); this.draw(); }
   }
   measure() {
-    const p = this.paper, side = Math.abs(Math.round(this.view.rot / 90)) % 2, w = side ? p.h : p.w, h = side ? p.w : p.h;
-    this.fitK = Math.min(this.cw / w, this.ch / h) * 0.985;
-    this.fillK = Math.max(this.fitK, Math.min(this.cw / w, this.fitK * 1.3) * 0.985);
+    const p = this.paper, side = Math.abs(Math.round(this.view.rot / 90)) % 2, w = side ? p.h : p.w, h = side ? p.w : p.h, [a, b = a] = this.copy.see;
+    this.fitK = Math.min(this.cw / w, this.ch / h) * 0.985; // all of it
+    // On a short screen all of it is too small to read, so it opens nearly as wide as the lap, as long as both ends of the trip still show.
+    const tall = a ? Math.abs(side ? a.x - b.x : a.y - b.y) : 0, wide = this.cw / w * 0.985;
+    this.openK = this.fitK > wide * 0.88 ? this.fitK : Math.max(this.fitK, Math.min(wide, this.fitK * 1.4, READS, tall ? (this.ch - 2 * RING * print(this.fitK)) / tall : Infinity));
   }
-  get middle() { const p = this.paper; return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
-  fit() { if (!this.cw) return; this.stop(); this.measure(); Object.assign(this.view, this.middle, { k: this.fitK }); this.draw(); }
+  // It's either lying the way it opened, or 'flat' (the whole sheet), or it's however somebody's left it.
+  lay(how) { if (!this.cw) return; this.stop(); this.lying = how; this.measure(); Object.assign(this.view, this.spread(how)); this.settle(); this.draw(); }
+  spread(how) {
+    const p = this.paper, see = this.copy.see, mid = k => see.reduce((t, n) => t + n[k], 0) / see.length;
+    return how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK };
+  }
   settle() { // keep some paper under the glass
     const v = this.view, p = this.paper;
     v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
@@ -57,15 +69,15 @@ export class PaperMap {
   toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.ox + dx * Math.cos(a) - dy * Math.sin(a), this.oy + dx * Math.sin(a) + dy * Math.cos(a)]; }
 
   turn(by) { // a quarter turn, with the paper swinging round
-    const v = this.going ?? this.view, fitted = Math.abs(v.k / this.fitK - 1) < 0.03;
-    this.move({ ...v, rot: Math.round((v.rot + by) / 90) * 90 }, fitted);
+    const v = this.going ?? this.view, open = near(v.k, this.openK); if (!this.lying && near(v.k, this.fitK)) this.lying = 'flat';
+    this.move({ ...v, rot: Math.round((v.rot + by) / 90) * 90 }, open);
   }
-  flat() { this.move({ rot: Math.round(this.view.rot / 360) * 360 }, true); } // the whole sheet, the right way up
-  zoomTo(x, y, k) { this.move({ x, y, k }); }
+  flat() { this.lying = 'flat'; this.move({ rot: Math.round(this.view.rot / 360) * 360 }); } // the whole sheet, the right way up
+  zoomTo(x, y, k) { this.lying = null; this.move({ x, y, k }); }
   // From how it's lying to how it ought to be. That's worked out first, so there's one place it ends up, however it got there.
-  move(to, fitted) {
+  move(to, open) {
     const v = this.view, from = { ...v }; this.stop();
-    Object.assign(v, to); this.measure(); if (fitted) Object.assign(v, this.middle, { k: this.fitK }); this.settle();
+    Object.assign(v, to); this.measure(); if (this.lying) Object.assign(v, this.spread(this.lying)); else if (open) v.k = this.openK; this.settle();
     const end = this.going = { ...v }, t0 = performance.now(); Object.assign(v, from);
     const go = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / 260)), e = t * t * (3 - 2 * t); for (const k in end) v[k] = from[k] + (end[k] - from[k]) * e;
@@ -97,10 +109,10 @@ export class PaperMap {
         if (this.down && !this.down.moved && Math.hypot(p[0] - this.down.p[0], p[1] - this.down.p[1]) < 7) return;
         if (this.down) this.down.moved = true;
         if (this.stroke) { const m = this.toMap(...p), l = this.stroke[this.stroke.length - 1]; if (Math.hypot(m[0] - l[0], m[1] - l[1]) * this.view.k > 2.5) this.stroke.push(m); this.draw(); return; }
-        const a = this.toMap(...was), b = this.toMap(...p);
+        const a = this.toMap(...was), b = this.toMap(...p); this.lying = null;
         this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
       } else if (this.hands.size === 2 && this.grip) {
-        const g = this.pinch(), g0 = this.grip;
+        const g = this.pinch(), g0 = this.grip; this.lying = null;
         this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, g0.k * g.d / g0.d));
         let turn = g.a - g0.a; turn = ((turn + 540) % 360) - 180;
         if (g0.free || Math.abs(turn) > 14) { if (!g0.free) { g0.free = true; g0.a += Math.sign(turn) * 14; turn = g.a - g0.a; } this.view.rot = g0.rot + turn; }
@@ -122,7 +134,7 @@ export class PaperMap {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => {
       if (!this.w || !this.enabled) return;
-      e.preventDefault(); this.stop();
+      e.preventDefault(); this.stop(); this.lying = null;
       const p = spot(e), a = this.toMap(...p);
       this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, this.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))));
       const b = this.toMap(...p); this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
@@ -147,10 +159,9 @@ export class PaperMap {
   }
 }
 
-// Everything on the sheet, in miles. px is how many screen pixels a mile is: print gets bigger as you lean in, but not as
-// fast as the ground does, so leaning in makes room.
+// Everything on the sheet, in miles. px is how many screen pixels a mile is.
 export function drawPaper(c, w, copy, labels, px, stroke) {
-  const u = Math.pow(px / 30, 0.62) / px; // one "print pixel", in miles
+  const u = print(px) / px; // one "print pixel", in miles
   const p = { x: -PAPER.l, y: -PAPER.t, w: w.W + PAPER.l + PAPER.r, h: w.H + PAPER.t + PAPER.b };
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';

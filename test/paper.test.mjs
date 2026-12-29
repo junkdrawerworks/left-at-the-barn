@@ -44,7 +44,7 @@ const print = page => page.evaluate(() => document.getElementById('map').toDataU
   const held = []; let slow = true;
   const page = await open('', PHONE); await page.route('**/*.woff2', route => { if (slow) held.push(route); else route.continue(); }); await page.reload({ waitUntil: 'commit' }); await page.waitForFunction(() => window.barn); await page.locator('.map button').first().tap(); await page.waitForTimeout(200);
   const kept = () => page.evaluate(() => { const { map } = barn.car.inside, { strokes, penny } = map.copy; return { view: map.view, strokes, penny }; }), labels = () => page.evaluate(() => JSON.stringify(barn.car.inside.map.labels));
-  await page.evaluate(() => { const { map } = barn.car.inside; map.copy.strokes.push([[1, 1], [2, 2]]); map.copy.penny = [3, 3]; Object.assign(map.view, { x: 3, y: 3, k: map.fitK * 2.2 }); map.settle(); map.draw(); });
+  await page.evaluate(() => { const { map } = barn.car.inside; map.copy.strokes.push([[1, 1], [2, 2]]); map.copy.penny = [3, 3]; map.zoomTo(3, 3, map.fitK * 2.2); }); await settled(page);
   const was = await kept(), before = await labels(); assert.ok(held.length > 1, 'the lettering was held up'); slow = false; for (const route of held) await route.continue(); await page.waitForFunction(() => document.fonts.check('15px "Patrick Hand"')); await page.waitForTimeout(200);
   assert.deepEqual(await kept(), was); const now = await labels(); assert.notEqual(now, before, 'the names are placed again'); await again(page); assert.equal(now, await labels(), 'by the right widths'); await page.context().close();
 }

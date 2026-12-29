@@ -26,19 +26,20 @@ export const driving = () => inCar() && phase === 'drive';
 export function openTrip(b, opts = {}) {
   built = b; coach = opts.coach ? 1 : 0; car.hidden = false; car.classList.remove('done');
   setup(); scene.show(b.w, b.look); sharp = Math.min(2, devicePixelRatio || 1);
-  map.resize(); map.show(b.w, { ...b.copy, strokes: [], xs: [] });
+  map.resize(); map.show(b.w, copy());
   car.dataset.look = b.look;
   resize(); start();
   sound.paper();
 }
-export function again() { const strokes = map.copy.strokes; setup(); map.show(built.w, { ...built.copy, strokes, xs: [] }); resize(); start(); $('go').focus({ preventScroll: true }); }
+const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
+export function again() { const { strokes } = map.copy; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); tickAt = 0; tickHi = false; car.dataset.blink = ''; } // nothing half done goes on into the next trip
 function setup() {
   tidy();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); zero = 0; cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); bestShown = false; nagAt = breathAt = 0; tool('hand');
-  hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; car.style.setProperty('--sign-w', '0px');
+  hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; $('round').disabled = true;
   const due = clockText(built.setup.due), nod = built.nod;
   $('note').innerHTML = `<h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
@@ -68,8 +69,14 @@ async function screenOn(v) {
 
 // ---- The driver, and the back seat ----
 function say(text, { back = false, hold = false, secs = 0 } = {}) {
-  const b = $('bubble'); b.hidden = true; b.textContent = text; b.classList.toggle('back', back); void b.offsetWidth; b.hidden = false;
+  const b = $('bubble'); b.hidden = true; b.textContent = text; b.classList.toggle('back', back); void b.offsetWidth; b.hidden = false; seat();
   spoke = { hold, left: secs || 2.2 + text.length * 0.045 };
+}
+// Beside the signpost and clear of the dash. On a narrow phone it goes under the sign, or in smaller writing, when there isn't the room.
+function seat() {
+  const b = $('bubble'), glass = $('glass').getBoundingClientRect(), dash = $('dash').getBoundingClientRect().top, post = $('sign'); if (b.hidden) return;
+  const tight = !post.hidden && glass.width - post.offsetWidth < 160; b.classList.remove('under', 'small');
+  for (const how of tight ? [['under'], [], ['under', 'small'], ['small']] : [[], ['small'], ['under', 'small']]) { b.classList.remove('under', 'small'); b.classList.add(...how); if (b.offsetTop + b.offsetHeight + glass.top <= dash) return; }
 }
 function hush() { spoke = null; $('bubble').hidden = true; }
 const once = k => !told.has(k) && told.add(k);
@@ -139,6 +146,7 @@ export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 // ---- What's drawn ----
 export function resize() {
   if (car.hidden || !built) return;
+  if (phase !== 'drive') { const card = `${$(phase === 'end' ? 'end' : 'note').scrollHeight}px`; if (car.style.getPropertyValue('--card') !== card) car.style.setProperty('--card', card); }
   const at = getComputedStyle(car), [top, right, foot, left] = ['--top', '--right', '--foot', '--left'].map(k => parseFloat(at.getPropertyValue(k)) || 0), lap = $('lap').getBoundingClientRect(), all = car.getBoundingClientRect(), under = v => Math.max(0, v);
   map.pad = { l: under(left - lap.left), r: under(right - all.right + lap.right), t: under(top - lap.top), b: under(foot - all.bottom + lap.bottom) };
   const b = $('view').getBoundingClientRect(); if (b.width) scene.resize(b.width, b.height, sharp);
@@ -174,11 +182,12 @@ function signs() {
   const near = phase === 'drive' && !trip.spin && d < far && (n.town || trip.ready), key = near ? trip.node + ':' + trip.e.id : '';
   if (el.dataset.k === key) return; el.dataset.k = key;
   const list = near && trip.node !== trip.to && w.signs ? signFor(w, n, n.arms.find(a => a.edge === trip.e.id)) : [];
-  if (!near || (!list.length && !n.town)) { el.hidden = true; car.style.setProperty('--sign-w', '0px'); return; }
+  if (!near || (!list.length && !n.town)) { el.hidden = true; room(0, 0); seat(); return; }
   el.innerHTML = (n.town ? '<b class="t"></b>' : '') + list.map(s => `<div><svg class="a" viewBox="0 0 24 24" aria-label="${s.way}"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
   if (n.town) el.querySelector('.t').textContent = n.town.name; [...el.querySelectorAll('.n')].forEach((x, i) => { x.textContent = list.filter(s => s.town)[i].town; });
-  el.hidden = false; car.style.setProperty('--sign-w', el.offsetWidth + 6 + 'px'); // what's said keeps clear of it
+  el.hidden = false; room(el.offsetWidth + 6, el.offsetHeight + 5); seat(); // what's said keeps clear of it
 }
+function room(w, h) { car.style.setProperty('--sign-w', w + 'px'); car.style.setProperty('--sign-h', h + 'px'); } // how much of the windshield the signpost takes
 const moving = matchMedia('(prefers-reduced-motion: reduce)');
 function draw() {
   const p = trip.pose(), L = LOOKS[built.look], rough = trip.rough && !moving.matches ? Math.min(1, trip.v / 14) : 0;
@@ -233,7 +242,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; car.style.setProperty('--sign-w', '0px'); tool('hand');
+  phase = 'end'; hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = Math.floor(trip.due - trip.clock), lateBy = Math.ceil(trip.clock - trip.due), mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(lateBy, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
@@ -250,10 +259,11 @@ function showBest() {
   if (bestShown) return; bestShown = true;
   const w = built.w, pts = []; let n = built.setup.from;
   for (const id of built.par.path) { const e = w.edges[id], p = e.a === n ? e.pts : [...e.pts].reverse(); pts.push(...p); n = e.a === n ? e.b : e.a; }
-  map.copy.best = pts; map.draw();
+  map.copy.best = pts;
   const b = built.par, late = Math.round(b.minutes - b.quick.minutes), key = $('end').querySelector('.key');
-  key.innerHTML = `<span><i></i>You</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.round(b.minutes)} minutes</span>`;
+  key.innerHTML = `<span><i></i>You</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.round(b.minutes)} min</span>`;
   if (b.shortcut && late >= 1) { const p = document.createElement('span'); p.className = 'cut'; p.textContent = `There’s a way ${some(late, 'minute')} quicker, but ${b.quick.woke ? `it would’ve woken ${BACK[built.sleeper].who}` : 'it’s rough'}.`; key.append(p); }
+  resize(); // the card's grown
 }
 // For the tests and the tools that take the pictures.
-export const inside = { get trip() { return trip; }, get built() { return built; }, get phase() { return phase; }, scene, map, draw, dials: () => dials(true), signs, stop };
+export const inside = { say, get trip() { return trip; }, get built() { return built; }, get phase() { return phase; }, scene, map, draw, dials: () => dials(true), signs, stop };
