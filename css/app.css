@@ -92,7 +92,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #car[data-blink=left]:not(.lit) [data-way=left] svg, #car[data-blink=right]:not(.lit) [data-way=right] svg { opacity: .22; }
 #calls.asking button[aria-pressed=false] { animation: ask 1s ease-in-out infinite; } @keyframes ask { 50% { background: var(--sign-hi); } }
 #gears { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; } #gears button { min-height: 44px; padding: 3px 9px 0; border: 0; background: var(--vinyl-2); color: #efe5d0; font-size: 14px; font-weight: 700; line-height: 1.05; border-radius: 9px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
-#gears button:disabled { opacity: .4; } #gears > button.sure, #gears > button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
+#gears [aria-disabled=true] { opacity: .4; } #gears > button.sure, #gears > button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 #over, #round { max-width: 58px; } #gears > #ask { width: 70px; padding-inline: 3px; } /* room for “Asking…”, so the rest stay where they are */
 #pace { display: grid; grid-template-columns: 1fr 1.14fr 1.1fr; border-radius: 9px; background: #171514; padding: 3px; gap: 2px; } #pace button { min-height: 38px; padding: 3px 2px 0; background: none; box-shadow: none; border-radius: 7px; font-size: 13.5px; } #pace [aria-pressed=true] { background: #5d554e; color: #fff8e2; }
 #go, .big { min-height: 60px; padding: 4px 18px 0; border: 0; border-radius: 11px; background: var(--yellow); color: var(--ink); font-size: 20px; font-weight: 800; box-shadow: inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
@@ -113,7 +113,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: rgba(24, 20, 18, .82); overflow: auto; }
 #sheet.car { background: #1d1a18; }
 #page textarea { width: 100%; font: inherit; padding: 9px; margin-bottom: 10px; }
-#page { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 18px 20px 20px; background: var(--paper-2); border-radius: 12px; box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
+#page { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 18px 20px 20px; background: linear-gradient(rgba(251, 245, 228, 0), var(--paper-2) 60%) bottom / 100% 60px no-repeat local, linear-gradient(rgba(70, 48, 10, 0), rgba(70, 48, 10, .34)) bottom / 100% 26px no-repeat scroll, var(--paper-2); border-radius: 12px; box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
+@media (min-width: 700px) { #page:has(ul) { width: 560px; } } /* there's a lot to read in that one */
 #page h2 { margin: 0 0 10px; } #page p { margin: 0 0 10px; } #page .list { display: grid; gap: 8px; } #page .list button { min-height: 50px; padding: 5px 16px 2px; border: 0; border-radius: 9px; background: var(--sign); color: var(--cream); font-weight: 800; font-size: 17px; text-align: left; } #page .list button.quiet { background: #e9dcb9; color: var(--ink); }
 #page label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 2px; border-top: 1px solid rgba(120, 90, 40, .22); font-weight: 700; } #page label small { display: block; font-weight: 500; font-size: 14px; line-height: 1.28; color: var(--soft); } #page input { width: 24px; height: 24px; accent-color: var(--sign); flex: none; }
 #page .list + label { margin-top: 10px; border: 0; } #page label + .list { margin-top: 8px; } #page .byhand { margin: 8px 0 14px; }

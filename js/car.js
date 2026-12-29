@@ -43,7 +43,7 @@ function setup() {
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
-  $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; $('round').disabled = true;
+  $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
   $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
@@ -146,7 +146,9 @@ export function pace(p) { nevermind(); trip.setPace(p); if (p === 'easy' && spok
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
 export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else say(line(LINES.cantturn)); // whoever was coming is behind you now
-  $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
+  $('calls').classList.remove('asking'); calls(); turnable(); }
+const mark = (id, k, v) => { if ($(id).getAttribute(k) !== v) $(id).setAttribute(k, v); }; // only when it's changed
+function turnable() { mark('round', 'aria-disabled', `${!trip.canTurn()}`); } // greyed out when there's no room, and not disabled, which would drop a keyboard that's on it
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;
   if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); say(line(LINES.ask)); clearTimeout(sureT); if (!trip.relaxed) sureT = setTimeout(unsure, 8000); return; }
@@ -156,7 +158,10 @@ const nevermind = () => { if (asking === 1) unsure(); }; // pressed anything els
 function unsure() { asking = 0; $('ask').textContent = 'Ask'; $('ask').classList.remove('sure'); }
 export function zeroMiles() { if (phase === 'drive') { nevermind(); count('you tapped'); sound.tick(false); dials(true); } }
 function count(from) { zero = trip.miles; $('since').textContent = 'since ' + from; } // the miles on the dial, from here on
-export function tool(mode) { map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); car.querySelector('[data-tool=pencil]').setAttribute('aria-pressed', mode === 'pencil'); car.querySelector('[data-tool=rub]').hidden = mode !== 'pencil' || !map.copy?.strokes.length; }
+export function tool(mode) {
+  const [pencil, rub] = ['pencil', 'rub'].map(t => car.querySelector(`[data-tool=${t}]`)), on = document.activeElement === rub;
+  map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); pencil.setAttribute('aria-pressed', mode === 'pencil'); rub.hidden = mode !== 'pencil' || !map.copy?.strokes.length; if (on && rub.hidden) pencil.focus({ preventScroll: true });
+}
 export function useTool(t) { nevermind(); if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
   if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
@@ -274,7 +279,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   const roof = trip.bridge, was = under; under = Math.abs(roof) < 12; if (under && !was) sound.planks(24 / Math.max(5, trip.v));
   if (roof < 45 && roof > 12 && free() && once('covered' + trip.e.id)) say(line(LINES.covered));
   tail = Math.min(1, Math.max(0, tail + dt * (trip.waited > 4 ? 0.9 : -1.4))); // somebody's come up behind, a while before they honk
-  $('round').disabled = !trip.canTurn(); hum -= dt; if (hum < 0) { hum = 0.12; sound.drive({ v: trip.v, gravel: trip.rough, rain: LOOKS[built.look].rain && !under }); }
+  turnable(); hum -= dt; if (hum < 0) { hum = 0.12; sound.drive({ v: trip.v, gravel: trip.rough, rain: LOOKS[built.look].rain && !under }); }
 }
 
 // ---- Getting there ----
@@ -284,11 +289,11 @@ function arrived() {
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<h2 id="end-title" tabindex="-1"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
+  $('end').innerHTML = `<h2 id="end-title" tabindex="-1"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
-  $('best').addEventListener('click', showBest); if (mask === 7) showBest();
+  $('best').addEventListener('click', () => { showBest(); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
   on.arrived?.(built, mask); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
 }

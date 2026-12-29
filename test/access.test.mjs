@@ -49,5 +49,23 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   const does = async (key, i, want) => { await page.keyboard.press(key); assert.equal((await now())[i], want, `${key} does as it says`); }; await does('ArrowLeft', 0, 'left'); await does('ArrowUp', 0, 'straight'); await does('ArrowRight', 0, 'right'); await does('1', 1, 'easy'); await does('2', 1, 'cruise'); await does('3', 1, 'step'); await does(' ', 2, 'over'); await does('u', 3, 1); await does('r', 4, 90); await does('p', 5, 'pencil'); await does('k', 6, 'On the map'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await does('Escape', 6, 'You have the rings'); await page.context().close();
 }
 
+// ---- By keyboard, you never lose your place ----
+{
+  const page = await open('', { viewport: { width: 1280, height: 800 }, ...having() }), press = async key => { await page.keyboard.press(key); await page.waitForTimeout(120); }, on = () => page.evaluate(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return a === document.body ? 'nothing' : r.bottom < 0 || r.top > innerHeight ? 'something off the screen' : a.id || Object.values(a.dataset)[0] || a.className || a.textContent; }), home = () => page.waitForFunction(() => !document.getElementById('home').hidden);
+  // Home again, it's on the trip you've left, or today's.
+  for (const [id, leave] of [['barlow-2', 'Back'], ['vesper-3', 'the menu'], ['any-1', 'Back'], ['today', 'the menu']]) {
+    await page.focus(id === 'today' ? '#today' : `[data-id=${id}]`); await press('Enter'); await page.waitForFunction(() => document.activeElement.id === 'go'); if (leave === 'Back') await page.goBack(); else { await press('Escape'); await page.focus('#page .list button:last-child'); await press('Enter'); } await home(); await page.waitForTimeout(150); assert.equal(await on(), id, `home from ${id} by ${leave}`);
+  }
+  await page.focus('[data-id=barlow-1]'); await press('Enter'); await page.evaluate(() => barn.go('vesper-4', true)); await page.goBack(); await home(); await page.waitForTimeout(150); assert.equal(await on(), 'vesper-4', 'having gone on to others');
+  // What's for reading opens at its top, and Tab goes round it.
+  await page.focus('#how'); await press('Enter'); assert.equal(await on(), 'sheet-title'); await press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.type), 'checkbox'); await press('Shift+Tab'); assert.equal(await on(), 'Close'); await press('Tab'); assert.equal(await page.evaluate(() => document.activeElement.type), 'checkbox'); await press('Escape'); assert.equal(await on(), 'how');
+  await page.focus('[data-id=barlow-1]'); await press('Enter'); await settled(page); await press('k'); assert.equal(await on(), 'sheet-title'); await press('Escape'); assert.equal(await on(), 'go'); await press('Enter'); await settled(page);
+  // Turning round greys out its own button for a moment, and rubbing out the last line takes its button away.
+  await driveOn(page, 4, false); await page.focus('#round'); await press('Enter'); assert.deepEqual(await page.evaluate(() => [barn.car.inside.trip.uturns, document.getElementById('round').getAttribute('aria-disabled')]), [1, 'true']); assert.equal(await on(), 'round');
+  await press('p'); const map = await page.locator('#map').boundingBox(); await page.mouse.move(map.x + 90, map.y + 90); await page.mouse.down(); await page.mouse.move(map.x + 190, map.y + 120, { steps: 5 }); await page.mouse.up(); await page.focus('[data-tool=rub]'); await press('Enter'); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.strokes.length), 0); assert.equal(await on(), 'pencil');
+  // And so does being shown a good way: it's on what's come up instead.
+  await driveOn(page, 300); assert.equal(await on(), 'end-title'); await settled(page); await press('Tab'); assert.equal(await on(), 'best'); await press('Enter'); assert.equal(await on(), 'key'); assert.match(await page.evaluate(() => document.activeElement.textContent), /A good way/); await press('Tab'); assert.equal(await on(), 'map'); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

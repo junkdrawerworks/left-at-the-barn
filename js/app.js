@@ -51,11 +51,11 @@ function home() {
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
-    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.append(el('span', '', x.title)); b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.dataset.id = id; b.append(el('span', '', x.title)); b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
-  LEVELS.forEach((name, i) => { const b = button('', '', () => go(`any-${i}-${newSeed()}`)); b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
+  LEVELS.forEach((name, i) => { const b = button('', '', () => go(`any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
 }
 $('today').addEventListener('click', () => go('day-' + today()));
 function redraw() { // with whatever was picked out in it still picked out
@@ -106,7 +106,11 @@ function enter(id) {
   $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { first: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
   $('go').focus({ preventScroll: true });
 }
-function leave() { car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); }
+function leave() { // and you're at the trip you've come back from, or today's
+  const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
+  const b = $('home').querySelector(`[data-id="${id}"]`) ?? $('today'); b.focus({ preventScroll: true });
+  if (document.documentElement.classList.contains('keyboard')) setTimeout(() => { if (document.activeElement === b) b.scrollIntoView({ block: 'nearest' }); }, 60); // once the page is back where it was scrolled to
+}
 function nowhere(id) { // a link to nothing: say so, once, and take it out of the address
   swap({}, location.pathname + location.search); leave(); scrollTo(0, 0);
   $('lost').hidden = false; $('lost').textContent = (dayIn(id) ?? '') > latest() ? 'That trip isn’t out yet. Here’s today’s.' : 'There’s no trip at that address.';
@@ -127,17 +131,18 @@ $('note').addEventListener('click', () => { if (getSelection()?.isCollapsed ?? t
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
 
 // ---- Sheets ----
+const READING = ['how', 'key']; // these open at the top, and not at the button at the end
 function open(name, fill) {
   const p = $('page'); p.replaceChildren(); fill(p);
   if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }); } else swap({ sheet: name, trip: car.inside.built?.id });
-  sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; p.querySelector('button, input')?.focus({ preventScroll: true });
+  sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; (READING.includes(name) ? $('sheet-title') : p.querySelector('button, input'))?.focus({ preventScroll: true });
 }
 function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('home').inert = false; car.pause(false); opener?.focus?.({ preventScroll: true }); }
 function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
 const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.' + more, 'relaxed', car.setRelaxed);
-const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; return h; };
+const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu() {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
