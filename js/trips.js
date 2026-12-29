@@ -45,7 +45,7 @@ export const MAPS = [
   {
     id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, and they’ve built one.',
     world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
-    all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60 },
+    all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
       { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7 },
       { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 23, first: 30, to: 3, due: 17 * 60 },
@@ -90,7 +90,7 @@ export function leaving(w, s) {
 }
 
 // Builds a whole trip from a short description of it.
-// spec: { id, world: {...}, signs, look, wear, old, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
+// spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
 export function buildTrip(spec) {
   for (let k = 0; ; k++) { // a county laid out from a seed may have no good trip in it, so then it's the next county along
     try { return build(k ? { ...spec, world: { ...spec.world, seed: spec.world.seed + '~' + k } } : spec); } catch (err) { if (k > 7 || spec.from !== undefined) throw err; }
@@ -101,7 +101,7 @@ function build(spec) {
   const r = rng('trip' + spec.id + w.seed), setup = { from: spec.from, first: spec.first, to: spec.to };
   if (setup.from === undefined) Object.assign(setup, pickTrip(w, r, spec.want ?? {}));
   setup.behind = spec.nod ? w.edges[setup.first].len * 0.55 : 0.12;
-  if (spec.old) age(w, r, setup);
+  if (spec.old) change(w, spec.since ?? age(w, r, setup));
   const p = par(w, setup);
   if (!p) throw new Error('no way there: ' + spec.id);
   const slack = spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, due = spec.due ?? 15 * 60, start = due - Math.ceil(slack);
@@ -130,21 +130,25 @@ function stretch(w, id) {
   for (const end of ['a', 'b']) for (let e = w.edges[id], n = e[end]; w.nodes[n].arms.length === 2;) { e = w.edges[w.nodes[n].arms.find(a => a.edge !== e.id).edge]; n = other(e, n); out.push(e.id); }
   return out;
 }
-// Thirteen years of changes the map knows nothing about: a road shut, a road built, and things put up and taken down.
+// Thirteen years of changes the map knows nothing about: a road shut, a road built, and things put up and taken down. A map in the
+// glovebox has its own, the same on every trip (`since`). These are worked out for one trip.
+function change(w, { shut, built, gone, fresh }) {
+  for (const e of shut) w.edges[e].closed = true;
+  if (built !== undefined) { const e = w.edges[built]; e.unmapped = true; if (e.cls === 'gravel') e.cls = 'road'; }
+  for (const m of gone) w.marks[m].gone = true; for (const m of fresh) w.marks[m].fresh = true;
+}
 function age(w, r, s) {
   // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round.
-  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy', at = id => [w.edges[id].a, w.edges[id].b];
+  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy', ends = id => [w.edges[id].a, w.edges[id].b], real = id => ends(id).every(n => w.nodes[n].arms.length > 2); let shut = [], now = plan;
   for (const id of r.shuffle((plan?.path ?? []).slice(1, -1)).sort((a, b) => hwy(a) - hwy(b))) {
-    const shut = stretch(w, id); if (shut.includes(s.first) || (w.nodes[s.to].arms.length === 2 && shut.some(e => at(e).includes(s.to)))) continue; // not the one you're on, and not past the door
-    for (const e of shut) w.edges[e].closed = true; const p = par(w, s);
-    if (p && p.minutes < was * 1.7 && p.calls > 1) break; for (const e of shut) delete w.edges[e].closed;
+    const all = stretch(w, id); if (all.includes(s.first) || (w.nodes[s.to].arms.length === 2 && all.some(e => ends(e).includes(s.to)))) continue; // not the one you're on, and not past the door
+    for (const e of all) w.edges[e].closed = true; const p = par(w, s); for (const e of all) delete w.edges[e].closed;
+    if (p && p.minutes < was * 1.7 && p.calls > 1) { shut = all; now = p; break; }
   }
-  const p = par(w, s), on = new Set(p?.path), nodes = new Set([...on].flatMap(at));
-  const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !e.closed && e.cls !== 'hwy' && e.id !== s.first && (nodes.has(e.a) !== nodes.has(e.b) || nodes.has(e.a))));
-  for (const e of add) { if (w.nodes[e.a].arms.length < 3 || w.nodes[e.b].arms.length < 3) continue; e.unmapped = true; if (e.cls === 'gravel') e.cls = 'road'; break; }
-  const free = r.shuffle(w.marks.filter(m => m.node !== s.to));
-  for (const m of free.slice(0, 2)) m.gone = true;
-  for (const m of free.slice(2, 4)) m.fresh = true;
+  const on = new Set(now?.path), nodes = new Set([...on].flatMap(ends));
+  const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !shut.includes(e.id) && e.cls !== 'hwy' && e.id !== s.first && ends(e.id).some(n => nodes.has(n))));
+  const free = r.shuffle(w.marks.filter(m => m.node !== s.to)).map(m => m.id);
+  return { shut, built: add.find(e => real(e.id))?.id, gone: free.slice(0, 2), fresh: free.slice(2, 4) };
 }
 
 // A good trip on a map nobody's looked at: a handful of calls, some of them turns, and if there's a short way that would

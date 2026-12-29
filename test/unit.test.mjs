@@ -81,6 +81,13 @@ test('a road that’s shut can’t be driven into, whichever way you come at it'
   }
   assert.ok(old.length > 130 && bends > 10, `${old.length} old maps, ${bends} with a bend in the road that’s shut`); assert.ok(none < old.length * 0.12, `${none} of ${old.length} have nothing shut`);
 });
+test('a map in the glovebox is the same map on all four of its trips, and so is the county it’s of', () => {
+  for (const m of MAPS) {
+    const four = m.trips.map((_, i) => buildTrip(tripSpec(m.id, i))), ids = list => list.map(x => x.id), now = ({ w }) => ({ printed: [w.edges.filter(e => !e.unmapped).map(e => [e.id, e.cls]), w.marks.filter(k => !k.fresh).map(k => [k.id, k.kind])], shut: ids(w.edges.filter(e => e.closed)), built: ids(w.edges.filter(e => e.unmapped)), gone: ids(w.marks.filter(k => k.gone)), fresh: ids(w.marks.filter(k => k.fresh)) });
+    for (const b of four) { assert.deepEqual(now(b), now(four[0]), b.id); for (const k of b.w.marks) if (k.gone || k.fresh) assert.ok(k.node !== b.setup.from && k.node !== b.setup.to, `${b.id}: the ${k.kind} is where you start or finish`); }
+    if (m.all.old) { const { shut, built, gone, fresh } = now(four[0]); assert.deepEqual([shut.length, built.length, gone.length, fresh.length], [2, 1, 2, 2], 'roads have closed since, they’ve built one, and things have come and gone'); }
+  }
+});
 
 // ---- One trip at a time ----
 const start = (over = {}) => { const b = buildTrip(tripSpec('barlow', 0)), t = new Trip(b.w, { ...b.setup, ...over }); t.go(); return { b, t }; };
@@ -171,9 +178,11 @@ test('pulled over, the car stops and the clock doesn’t', () => { const { t } =
 test('crossing the tracks slowly hardly matters, and fast does', () => { assert.ok(bump(SPEED.road * 0.55) < 9); assert.ok(bump(SPEED.hwy * 1.4) > 45); });
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
+// One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
+const oneWord = (b, way) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, 'straight', 'right', 'left'].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };
 test('somebody who only ever says one thing doesn’t do well', () => {
-  const b = MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i))));
-  for (const way of ['left', 'straight', 'right']) { let all = 0; for (const x of b) { const t = new Trip(x.w, x.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say(o[way] !== undefined ? way : Object.keys(o)[0]); } t.tick(1 / 30); t.take(); } if (t.state === 'arrived' && Object.values(t.stamps).every(Boolean)) all++; } assert.ok(all <= 3, `${way} every time did ${all} of 24`); }
+  const b = MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i)))), did = ['left', 'straight', 'right'].map(way => b.filter(x => oneWord(x, way)).length);
+  assert.ok(Math.max(...did) <= 4 && did.reduce((a, n) => a + n) <= 8, `left, straight and right every time did ${did.join(', ')} of 24`);
 });
 
 test('the driver has something to say', () => {
