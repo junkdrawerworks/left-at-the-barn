@@ -36,6 +36,17 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   const page = await open('#barlow-1', { ...PHONE, ...having() }), honk = () => page.evaluate(() => { const { car } = barn, t = car.inside.trip; car.setOff(); car.inside.stop(); const seen = new Set(), b = document.getElementById('bubble'); while (!t.call) { car.tick(1 / 30); if (!b.hidden) seen.add(b.textContent); } return [...seen].join(' / '); }), tip = /There’s No hurry in the menu, if you’d like longer\./;
   assert.match(await honk(), tip); await page.evaluate(() => barn.car.again()); assert.doesNotMatch(await honk(), tip); await page.reload(); await page.waitForFunction(() => window.barn); assert.doesNotMatch(await honk(), tip, 'nor another day'); await page.context().close();
 }
+{ // What woke them is the first thing said, and then who's up. Anything else there was to know comes after it, and the card says how often and at what
+  const page = await open('#barlow-1', { ...PHONE, ...having({ honked: false }) }), hear = (way, nap) => page.evaluate(([way, nap]) => {
+    const { car } = barn, seen = [], b = document.getElementById('bubble'), look = () => { if (!b.hidden && !b.classList.contains('tucked') && b.textContent !== seen.at(-1)) seen.push(b.textContent); }, go = ok => { while (!ok()) { car.tick(1 / 30); look(); } }; let t = car.inside.trip; if (car.inside.phase !== 'drive') { car.setOff(); car.inside.stop(); t = car.inside.trip; }
+    if (way === 'honk') { go(() => t.waited > 1); t.nap = nap; go(() => t.call); } else if (way === 'ask') { go(() => t.v > 9 && t.canTurn()); car.ask(); car.ask(); go(() => t.v < 1); t.nap = nap; go(() => t.asks); for (let i = 0; i < 330; i++) { car.tick(1 / 30); look(); } }
+    else { go(() => t.v > 9 && t.canTurn()); t.nap = nap; car.round(); go(() => t.awake); for (let i = 0; i < 60; i++) { car.tick(1 / 30); look(); } } return seen;
+  }, [way, nap]);
+  const honk = await hear('honk', 20), up = honk.findIndex(s => /^(That was somebody honking at us|Somebody had to honk)\. .*baby/.test(s)); assert.ok(up > 0 && /No hurry in the menu/.test(honk[up + 1]), 'the horn: ' + honk.join(' / '));
+  await page.evaluate(() => barn.car.again()); const ask = await hear('ask', 8), hush = ask.findIndex(s => /^(That was all the talking|We should’ve whispered)\. .*baby/.test(s)); assert.ok(hush > 0 && /X|marked/.test(ask[hush + 1]), 'asking: ' + ask.join(' / '));
+  await page.evaluate(() => barn.car.again()); const turn = await hear('turn', 7); assert.match(turn.at(-1), /^(That was the U-turn|That’s turning round for you)\. .*baby/, turn.join(' / '));
+  await page.evaluate(() => { const t = barn.car.inside.trip; t.to = t.node; }); await driveOn(page, 200, false); assert.match(await page.locator('#end .book').innerText(), /The baby woke up once, at the U-turn/); await page.context().close();
+}
 { // That's kept beside everything else, and what was kept before there was any such thing is all still there
   const was = { done: { 'barlow-1': 7, 'lakes-2': 3 }, days: { '2026-12-28': 5 }, sound: false, relaxed: false, last: 'lakes-2', drove: 9 }, page = await open('#barlow-1', { ...PHONE, ...having(was) }), now = () => page.evaluate(() => JSON.parse(localStorage.getItem('left-at-the-barn.v1')));
   const whole = { ...was, last: 'barlow-1' }; assert.deepEqual(await page.evaluate(() => ({ ...barn.kept })), { ...whole, honked: false }); // the last trip's the one that's open now

@@ -21,7 +21,7 @@ export class Trip {
     this.e = world.edges[first]; this.dir = this.e.a === from ? 1 : -1;
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
-    this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
+    this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.woken = []; this.lost = []; this.calm = 0; this.stirred = false; // `woken` is what did it, each time, and `lost` is where the sleep's been going
     this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
     this.roads = [first]; this.nodes = slept ? [] : [from]; // every road they've been on, and every corner they've passed. Somebody who slept through the last junction can't be blamed for it
     this.track = [this.spot(0)]; this.events = []; this.spin = this.veer = 0; this.calls = 0;
@@ -74,23 +74,29 @@ export class Trip {
   canTurn() { return !this.spin && (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
   uturn() {
     if (!this.canTurn()) return false;
-    this.uturns++; this.jolt(8); this.roads.push(this.e.id);
+    this.uturns++; this.jolt(8, 'turn'); this.roads.push(this.e.id);
     this.dir = -this.dir; this.s = this.e.len - this.s; this.prev = null; this.call = null; this.asked = false; this.waited = 0; this.v = 0;
     this.spin = 1; this.state = 'drive'; this.passed = this.crossed();
     this.tell('uturn');
     return true;
   }
   ask() { // somebody in a yard points at the map. It takes six minutes, and the car standing still doesn't help the nap.
-    this.asks++; this.clock += 6; this.jolt(10);
+    this.asks++; this.clock += 6; this.jolt(10, 'ask');
     const p = this.spot(0); this.tell('asked', { x: p[0], y: p[1], h: this.headingAt(0) });
     return { x: p[0], y: p[1], h: this.headingAt(0) };
   }
-  jolt(n) { this.lose(n); this.stirred = true; }
-  lose(n) {
+  // Sleep's lost all at once (over the tracks, or to a honk) or bit by bit (on gravel, or standing still), and `why` is one of those.
+  jolt(n, why) { this.lose(n, why, true); this.stirred = true; }
+  lose(n, why = null, sudden = false) {
     if (this.awake) { this.calm = 0; return; }
+    const l = this.lost.at(-1); if (!sudden && l?.why === why && this.t - l.to < 0.1) { l.n += n; l.to = this.t; } else this.lost.push({ why, n, from: this.t, to: this.t });
     const was = this.nap; this.nap = Math.max(0, this.nap - n); this.low = Math.min(this.low, this.nap);
     if (was > 40 && this.nap <= 40) this.tell('stir');
-    if (!this.nap) { this.awake = true; this.woke++; this.calm = 0; this.tell('woke'); }
+    if (!this.nap) { const by = sudden ? why : this.blame(); this.awake = true; this.woke++; this.woken.push(by); this.calm = 0; this.tell('woke', { why: by }); }
+  }
+  blame() { // what's cost them the most sleep over the last ten seconds
+    const since = this.t - 10, by = new Map(); for (const { why, n, from, to } of this.lost) if (to >= since) by.set(why, (by.get(why) ?? 0) + (from < since ? n * (to - since) / (to - from) : n));
+    return [...by].reduce((a, b) => (b[1] > a[1] ? b : a), [null, 0])[0];
   }
   far(kind) { const at = this.dir > 0 ? this.s : this.e.len - this.s; return Math.min(...this.e.crossings.filter(c => c.kind === kind && (this.dir > 0 ? c.s > at : c.s < at)).map(c => Math.abs(c.s - at) * M), Infinity); } // metres to the next river or railroad on this road
   get bridge() { const d = this.e.crossings.filter(c => c.covered).map(c => ((this.dir > 0 ? c.s : this.e.len - c.s) - this.s) * M); return d.length ? d.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : Infinity; } // metres to the middle of the nearest covered bridge on this road, less than nothing once it's behind
@@ -135,7 +141,7 @@ export class Trip {
       if (!this.waited) this.tell('wait');
       const was = this.relaxed ? Math.min(this.waited, 1) : this.waited; this.waited = was + dt; // with no hurry nothing's counted up, so switching it off starts the wait from here
       if (!this.relaxed) {
-        if (was < 7 && this.waited >= 7) { this.jolt(12); this.tell('honk'); }
+        if (was < 7 && this.waited >= 7) { this.jolt(12, 'honk'); this.tell('honk'); }
         if (was < 13 && this.waited >= 13) { const o = this.open(), way = ['straight', 'right', 'left'].find(k => o[k] !== undefined); if (way) { this.call = way; this.tell('picked', { way }); } }
       }
     }
@@ -149,18 +155,18 @@ export class Trip {
     if (over > this.passed) {
       this.passed = over;
       const at = this.dir > 0 ? this.s : this.e.len - this.s, c = this.e.crossings.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
-      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, pace: this.pace, slowed: this.v < SPEED[this.e.cls] * 0.75 }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
+      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, pace: this.pace, slowed: this.v < SPEED[this.e.cls] * 0.75 }); this.jolt(hit, 'tracks'); } else this.tell('bridge', { covered: !!c.covered });
     }
 
     // The nap.
     const rough = this.e.cls === 'gravel';
     if (rough !== this.rough) { this.rough = rough; this.tell(rough ? 'gravel' : 'smooth'); }
     this.still = this.v < 0.3 && !waits ? this.still + dt : 0;
-    if (this.still > 2.5) this.lose((this.state === 'over' ? 0.9 : 2.2) * dt);
-    else if (rough && this.v > 0.3) this.lose(RATTLE[this.pace] * dt);
+    if (this.still > 2.5) this.lose((this.state === 'over' ? 0.9 : 2.2) * dt, 'still');
+    else if (rough && this.v > 0.3) this.lose(RATTLE[this.pace] * dt, 'gravel');
     else if (this.v > 5) {
       if (!this.awake) this.nap = Math.min(100, this.nap + SOOTHE[this.pace] * dt);
-      else if ((this.calm += dt) > 15) { this.awake = false; this.nap = 45; this.tell('asleep'); }
+      else if ((this.calm += dt) > 15) { this.awake = false; this.nap = 45; this.lost = []; this.tell('asleep'); }
     }
     if (this.nap > 55) this.stirred = false;
 

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, MPH } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK, line, overTracks, verdict } from '../js/lines.js';
+import { LINES, BACK, line, overTracks, verdict, wokeUp } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -146,6 +146,7 @@ test('and it never says you did worse than you did', () => {
   const gently = { minutes: 20.2, woke: 0, repeat: false, gravel: true, tracks: false }, par = { path: [1, 2, 3], minutes: 24.9, shortcut: true, quick: { path: [1, 4], gently } }, did = (roads, mins, woke = 0) => ({ roads, start: 600, clock: 600 + mins, woke }), say = (t, over = {}, g = {}) => verdict({ ...par, ...over, quick: { ...par.quick, gently: { ...gently, ...g } } }, t, 'the baby');
   assert.equal(say(did([1, 2, 3], 24.9)), 'There’s a way 4 minutes quicker, if you go easy on the gravel.'); assert.equal(say(did([1, 2, 3], 24.9), {}, { tracks: true, minutes: 23.8 }), 'There’s a way 1 minute quicker, if you go easy on the gravel and over the tracks.'); assert.equal(say(did([1, 5, 3], 31), {}, { gravel: false, tracks: true }), 'There’s a way 4 minutes quicker, if you go easy over the tracks.');
   assert.equal(say(did([1, 4], 20.2)), 'You took the short way, and gently enough. It was quicker, too.'); assert.equal(say(did([1, 4], 26)), 'You took the short way, and gently enough.'); assert.equal(say(did([1, 4], 17, 1)), 'That was the short way. Easy on the gravel, and the baby would’ve slept.'); assert.equal(say(did([1, 4], 17, 1), {}, { woke: 1 }), 'That was the short way. The baby noticed.');
+  for (const by of ['honk', 'turn', 'ask', 'still']) { const was = { ...did([1, 4], 20.2, 1), woken: [by] }; assert.equal(say(was), 'You took the short way. It was quicker, too.', 'it wasn’t the road that woke them'); assert.equal(say({ ...was, roads: [1, 5, 3] }), 'Yours was quicker.'); assert.match(say({ ...was, woke: 2, woken: [by, 'gravel'] }), /^That was the short way/); }
   assert.equal(say(did([1, 5, 3], 23.9)), 'Yours was quicker.'); assert.equal(say(did([1, 5, 3], 23.9, 2)), 'Yours was quicker. The baby noticed.'); assert.equal(say(did([1, 5, 3], 23.9), { shortcut: false }), 'Yours was quicker.');
   assert.equal(say(did([1, 5, 3], 30), {}, { repeat: true }), 'There’s a way 4 minutes quicker, but it goes past the same corner twice.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 25.2 }), 'The short way’s rough. Taken gently, it’s about the same.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 28 }), 'The short way’s rough. Taken gently, it’s no quicker.'); assert.equal(say(did([1, 5, 3], 30), {}, { woke: 1 }), 'The short way’s rough. Even taken gently, it wakes the baby.');
   assert.equal(say(did([1, 2, 3], 24.95), { shortcut: false }), null); assert.equal(say(did([1, 2, 3], 24.2)), 'There’s a way 4 minutes quicker, if you go easy on the gravel.', 'the good way is never quicker than itself');
@@ -357,6 +358,33 @@ test('a covered bridge is known about before the middle of it, whichever way it�
   assert.ok(n >= 10, String(n)); assert.equal(new Trip(worlds[0], { from: worlds[0].nodes[0].id, first: worlds[0].nodes[0].arms.find(a => !worlds[0].edges[a.edge].crossings.some(c => c.covered)).edge, to: -1 }).bridge, Infinity);
 });
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
+
+// ---- What woke them ----
+{
+  const w = worlds[0], road = cls => w.edges.find(e => e.cls === cls && !e.crossings.length && e.len > 1.2), on = (e, over = {}) => { const t = new Trip(w, { from: e.a, first: e.id, to: -1, ...over }); t.go(); return t; }, woke = (t, secs = 60) => until(t, (t, s) => s.some(e => e.type === 'woke'), secs).find(e => e.type === 'woke').why;
+  const track = w.edges.find(e => e.crossings.some(c => c.kind === 'rail' && c.s > 0.5)), rails = track.crossings.find(c => c.kind === 'rail').s;
+  const did = {
+    tracks: () => { const t = on(track, { behind: rails - 0.35 }); until(t, t => t.v > 12); t.nap = 10; return [t, woke(t)]; },
+    gravel: () => { const t = on(road('gravel')); t.nap = 9; return [t, woke(t)]; },
+    honk: () => { const t = on(road('road')); until(t, t => t.v === 0 && t.waited > 0); t.nap = 20; return [t, woke(t)]; },
+    turn: () => { const t = on(road('road')); until(t, t => t.canTurn() && t.v > 8); t.nap = 7; t.uturn(); return [t, t.take().find(e => e.type === 'woke')?.why]; },
+    ask: () => { const t = on(road('road')); until(t, t => t.v > 8); t.pullOver(); until(t, t => !t.v); t.nap = 8; t.ask(); return [t, t.take().find(e => e.type === 'woke')?.why]; },
+    still: () => { const t = on(road('road')); until(t, t => t.v > 8); t.pullOver(); t.nap = 9; return [t, woke(t)]; },
+  }, card = { tracks: 'at the tracks', gravel: 'on the gravel', honk: 'at the honking', turn: 'at the U-turn', ask: 'while you asked', still: 'while stopped' };
+  for (const why in did) test(`what woke them: ${why}`, () => {
+    const [t, by] = did[why](); assert.equal(by, why); assert.deepEqual([t.woke, t.woken], [1, [why]]); assert.equal(wokeUp(BACK.baby.awake, t), 'The baby woke up once, ' + card[why]); assert.ok(LINES.woke[why].length > 1);
+  });
+  test('what woke them: it’s whatever cost the most, and not whatever came last', () => {
+    const e = road('gravel'), t = on(e); until(t, t => t.v > 10); t.nap = 50; t.jolt(44, 'tracks'); assert.equal(woke(t), 'tracks', 'a big jolt, and then a second or two of gravel');
+    const u = on(e); until(u, t => t.v > 10); u.nap = 24; u.jolt(6, 'tracks'); assert.equal(woke(u), 'gravel', 'a small one, and then a lot of it');
+    const v = on(road('road')); until(v, t => t.v > 8); v.nap = 60; v.jolt(40, 'tracks'); v.pullOver(); until(v, t => t.t > 20 && t.still > 14, 40); assert.equal(v.awake ? v.woken[0] : woke(v), 'still', 'and one that was long enough ago is forgotten');
+  });
+  test('and the card says how often, and at what', () => {
+    const say = (...woken) => wokeUp('Grandpa woke up', { woke: woken.length, woken }); assert.equal(say('gravel', 'gravel'), 'Grandpa woke up twice, on the gravel'); assert.equal(say('honk', 'tracks'), 'Grandpa woke up twice, last at the tracks'); assert.equal(say('tracks', 'tracks', 'still'), 'Grandpa woke up 3 times, last while stopped');
+    assert.equal(wokeUp('Grandpa woke up', { woke: 1, woken: [null] }), 'Grandpa woke up once');
+    for (const b of Object.values(BACK)) for (const said of b.woke) for (const why of Object.values(LINES.woke).flat()) assert.ok(`${why} ${said}`.length < 84, `${why} ${said}`);
+  });
+}
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
 const oneWord = (b, way, others = ['straight', 'right', 'left']) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, ...others].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };

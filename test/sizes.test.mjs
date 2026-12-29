@@ -36,14 +36,14 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
   const look = when => page.evaluate(when => {
     const out = [], { map, built } = barn.car.inside, { w, setup } = built, k = map.view.k, names = Math.min(...map.labels.filter(l => /^[78]00/.test(l.font) && !l.space).map(l => l.size)) * Math.pow(k / 30, 0.62), dash = document.getElementById('dash').getBoundingClientRect(), whole = (id, what) => { const n = document.getElementById(id); if (n.scrollHeight > n.clientHeight) out.push(`${what} is cut off: ${n.scrollHeight} in ${n.clientHeight}`); };
     for (const id of built.nod ? [setup.to] : [setup.from, setup.to]) { const [x, y] = map.toScreen(w.nodes[id].x, w.nodes[id].y); if (x < 15 || y < 15 || x > map.cw - 15 || y > map.ch - 15) out.push(`${id === setup.to ? 'the finish' : 'the start'} is at ${Math.round(x)}, ${Math.round(y)} of ${map.cw} by ${map.ch}`); }
-    if (when === 'plan') whole('note', 'the note'); else if (when === 'end') { whole('end', 'the card'); if (Math.abs(k / map.fitK - 1) > 0.02) out.push(`the end map is ${k / map.fitK} of the sheet`); }
+    if (when === 'plan') whole('note', 'the note'); else if (when === 'end') { whole('end', 'the card'); for (const x of document.querySelectorAll('#end .book span')) { const n = Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight)); if (n > 3) out.push(`“${x.textContent}” takes ${n} lines`); } if (Math.abs(k / map.fitK - 1) > 0.02) out.push(`the end map is ${k / map.fitK} of the sheet`); }
     if (when !== 'end') out.push(...names < window.least ? [`names are ${names.toFixed(1)}px`] : []); if (map.ch < 150) out.push(`the map has ${map.ch}px`); if (dash.top < 90) out.push('no road'); return out;
   }, when);
   await page.evaluate(least => { window.least = least; }, least);
   for (const id of await set(page)) for (const how of ['well', 'badly']) {
     const note = async when => { for (const x of await look(when)) wrong.push(`${id}, ${when}${when === 'end' ? `, driven ${how}` : ''}: ${x}`); };
     await go(page, id); if (how === 'well') await note('plan'); await page.evaluate(() => barn.car.setOff()); if (how === 'well') await note('drive');
-    if (how === 'badly') await page.evaluate(() => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: 2, woke: 3, clock: trip.due + 11, to: trip.node }); });
+    if (how === 'badly') await page.evaluate(() => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); });
     await driveOn(page, 600); await note('end'); if (how === 'badly') { await page.evaluate(() => document.getElementById('best').click()); await note('end'); }
   }
   assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();

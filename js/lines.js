@@ -25,14 +25,16 @@ export const LINES = {
   ask: ['We don’t need to ask. That’s six minutes. Press again if you mean it.', 'I’m not asking, you ask. That’s six minutes. Press again if you mean it.'],
   asked: ['They put an X on your map. I heard laughing.', '“You’re right here,” they said. Then they drew an X.', 'They knew exactly where we are. It’s marked.'],
   cantturn: ['Not here. Give me some road.'],
+  // What woke them, said first, and then who's awake.
+  woke: { tracks: ['That was the tracks.', 'Those tracks did it.'], gravel: ['That was the gravel.', 'That’s gravel for you.'], honk: ['That was somebody honking at us.', 'Somebody had to honk.'], turn: ['That was the U-turn.', 'That’s turning round for you.'], ask: ['That was all the talking.', 'We should’ve whispered.'], still: ['We sat here too long.', 'That’s what stopping does.'] },
   same: ['We’ve been here before.', 'Haven’t we seen this already?', 'This looks familiar.'],
 };
 // By who's in the back.
 export const BACK = {
-  baby: { who: 'the baby', off: ['Everybody in? Shh. Off we go.', 'Forty minutes that took. Nobody sneeze.', 'The baby’s down. Close the door like it’s made of glass.', 'Seat’s buckled, eyes are shut. Off we go.'], stir: ['The baby’s stirring. Easy.', 'Little noises from the back.'], woke: ['And the baby’s up. Hear that? Everybody can.', 'That did it. The baby’s awake.'], asleep: ['Gone again. Nobody breathe.', 'Back to sleep. Good.'], nag: ['Waaaah.', 'Waah. Waah.', 'WAAAH.'], slept: 'The baby slept the whole way', awake: 'The baby woke up' },
+  baby: { who: 'the baby', off: ['Everybody in? Shh. Off we go.', 'Forty minutes that took. Nobody sneeze.', 'The baby’s down. Close the door like it’s made of glass.', 'Seat’s buckled, eyes are shut. Off we go.'], stir: ['The baby’s stirring. Easy.', 'Little noises from the back.'], woke: ['And the baby’s up. Hear that? Everybody can.', 'The baby’s awake. So’s everybody.'], asleep: ['Gone again. Nobody breathe.', 'Back to sleep. Good.'], nag: ['Waaaah.', 'Waah. Waah.', 'WAAAH.'], slept: 'The baby slept the whole way', awake: 'The baby woke up' },
   dog: { who: 'the dog', off: ['Everybody in? Dog’s out cold. Off we go.', 'He was asleep before I’d found the keys. Off we go.', 'He’s got the whole back seat. Off we go.', 'Whatever you do, don’t say “walk”.'], stir: ['The dog’s got one ear up.', 'I heard a tail.'], woke: ['Dog’s awake. He thinks we’re there.', 'Dog’s up. He’d like the window down.'], asleep: ['He’s lying down again.', 'He’s out. Look at that.'], nag: ['Woof.', 'Woof woof.', '(licks your ear)'], slept: 'The dog never moved', awake: 'The dog woke up' },
   grandpa: { who: 'Grandpa', off: ['He’s asleep already. Off we go.', 'He says he’s only resting his eyes. Off we go.', 'That’s Grandpa snoring. The car’s fine. Off we go.', 'Let him sleep. He’ll only want to help.'], stir: ['Grandpa’s stopped snoring. Careful.', 'He’s muttering back there.'], woke: ['Grandpa’s awake, and he knows a better way.', 'He’s up. Here come the directions.'], asleep: ['He’s off again. Mid-sentence.', 'Snoring. Thank goodness.'], nag: ['“I’d have taken the old road.”', '“This was all orchards.”', '“You want to be a lot further west.”'], slept: 'Grandpa snored the whole way', awake: 'Grandpa woke up' },
-  cat: { who: 'the cat', off: ['Not a sound from the carrier. Off we go.', 'She’s stopped singing. Off we go, while it lasts.', 'The cat’s asleep. I’ve got the scratches to prove it.', 'Carrier’s belted in, cat’s asleep. Off we go.'], stir: ['The cat’s eyes are open. A bit.', 'Something moved in the carrier.'], woke: ['The cat’s awake. You’ll be hearing about it.', 'That’s the cat. That’s the noise.'], asleep: ['She’s curled up again.', 'Quiet from the carrier. Good.'], nag: ['Mrrrrow.', 'MROW.', 'Mrow. Mrow. Mrow.'], slept: 'The cat slept the whole way', awake: 'The cat woke up' },
+  cat: { who: 'the cat', off: ['Not a sound from the carrier. Off we go.', 'She’s stopped singing. Off we go, while it lasts.', 'The cat’s asleep. I’ve got the scratches to prove it.', 'Carrier’s belted in, cat’s asleep. Off we go.'], stir: ['The cat’s eyes are open. A bit.', 'Something moved in the carrier.'], woke: ['The cat’s awake. You’ll be hearing about it.', 'And that noise is the cat.'], asleep: ['She’s curled up again.', 'Quiet from the carrier. Good.'], nag: ['Mrrrrow.', 'MROW.', 'Mrow. Mrow. Mrow.'], slept: 'The cat slept the whole way', awake: 'The cat woke up' },
 };
 // Dealt like a pack of cards: every line in a list comes up before any of them does again, and it's never the same one twice running.
 const packs = new Map();
@@ -42,15 +44,20 @@ export function line(list) {
   const from = left.cards.length > 1 ? left.cards.filter(s => s !== left.last) : left.cards;
   left.last = from[Math.floor(Math.random() * from.length)]; left.cards.splice(left.cards.indexOf(left.last), 1); return left.last;
 }
+export const times = n => ['', 'once', 'twice'][n] ?? n + ' times';
+// The card's word on it: how often they woke up, and at what. If it wasn't the same thing every time, it's what did it last.
+const AT = { tracks: 'at the tracks', gravel: 'on the gravel', honk: 'at the honking', turn: 'at the U-turn', ask: 'while you asked', still: 'while stopped' };
+export const wokeUp = (awake, { woke, woken }) => `${awake} ${times(woke)}${AT[woken.at(-1)] ? `, ${new Set(woken).size > 1 ? 'last ' : ''}${AT[woken.at(-1)]}` : ''}`;
 // Going Easy over the tracks is the right thing to do, though on a highway it's still a fair bump. Pressed as the wheels get there, it's no use.
 export const overTracks = ({ hit, pace, slowed }) => (hit < 9 || (pace === 'easy' && slowed) ? LINES.railSoft : LINES.railHard);
 // On the card at the end, about the way you went and the ways you didn't. It only says what's so: `gently` is the quick way as it
 // goes for somebody who takes it at Easy where it's rough. Minutes are counted off the dash, where 17.9 is still 17.
 export function verdict({ path, minutes, shortcut, quick }, trip, who) {
   const mine = Math.floor(trip.clock) - trip.start, good = Math.floor(minutes), went = way => way.join() === trip.roads.join(), quicker = mine < good && !went(path), The = who[0].toUpperCase() + who.slice(1);
+  const road = !trip.woken?.some(Boolean) || trip.woken.some(k => k === 'gravel' || k === 'tracks'), noticed = trip.woke && road ? ` ${The} noticed.` : ''; // the way they went is only to blame if it was the road that woke them
   const g = shortcut ? quick.gently : null, rough = g && [g.gravel && 'on the gravel', g.tracks && 'over the tracks'].filter(Boolean).join(' and '), less = g && good - Math.floor(g.minutes);
-  if (g && went(quick.path)) return !trip.woke ? `You took the short way, and gently enough.${quicker ? ' It was quicker, too.' : ''}` : `That was the short way. ${g.woke || !rough ? `${The} noticed.` : `Easy ${rough}, and ${who} would’ve slept.`}`;
-  if (quicker) return `Yours was quicker.${trip.woke ? ` ${The} noticed.` : ''}`;
+  if (g && went(quick.path)) return trip.woke && road ? `That was the short way.${g.woke || !rough ? noticed : ` Easy ${rough}, and ${who} would’ve slept.`}` : `You took the short way${trip.woke ? '' : ', and gently enough'}.${quicker ? ' It was quicker, too.' : ''}`;
+  if (quicker) return `Yours was quicker.${noticed}`;
   if (!g || (!rough && !g.repeat)) return null;
   if (g.woke) return `The short way’s rough. Even taken gently, it wakes ${who}.`;
   const saved = minutes - g.minutes; if (saved >= 1 && less > 0) return `There’s a way ${less} minute${less > 1 ? 's' : ''} quicker, ${g.repeat ? 'but it goes past the same corner twice' : `if you go easy ${rough}`}.`;
