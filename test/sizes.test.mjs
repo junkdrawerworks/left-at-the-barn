@@ -104,6 +104,12 @@ for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [852, 393, { t
   const corner = await page.evaluate(() => { barn.go('pickett-1'); const { map } = barn.car.inside, p = map.paper; map.zoomTo(p.x + p.w + 9, p.y + p.h + 9, map.fitK * 2); return new Promise(r => setTimeout(() => { const [x, y] = map.toScreen(p.x + p.w, p.y + p.h); r(map.buttons.every(([bx, by]) => bx - 22 > x || by - 22 > y)); }, 700)); });
   assert.equal(corner, true); await page.context().close();
 }
+// ---- Sheets ----
+{ // Everything you can open, on the narrowest phone: nothing runs off the side of its sheet
+  const page = await phone(320, 568), wide = () => page.evaluate(() => { const p = document.getElementById('page'), r = p.getBoundingClientRect(), s = getComputedStyle(p), most = r.right - parseFloat(s.paddingRight); return [p.scrollWidth <= p.clientWidth, document.documentElement.scrollWidth, ...[...p.querySelectorAll('*')].filter(e => { const w = document.createRange(); w.selectNodeContents(e); return Math.max(e.getBoundingClientRect().right, w.getBoundingClientRect().right) > most + 1; }).map(e => e.textContent.slice(0, 30))]; });
+  await page.tap('[data-tool=key]'); assert.deepEqual(await wide(), [true, 320], 'the key'); await page.keyboard.press('Escape'); await page.tap('#menu'); assert.deepEqual(await wide(), [true, 320], 'the menu');
+  await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(200); await page.tap('#how'); assert.deepEqual(await wide(), [true, 320], 'how it goes'); await page.context().close();
+}
 
 // ---- Two fingers ----
 { // In the car they're for the map, and the page stays the size it is. Anywhere there's something to read, they zoom it.

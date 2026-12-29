@@ -5,6 +5,7 @@ import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld, KINDS } from './world.js';
 import { drawIcon } from './icons.js';
+import { PRINT } from './map.js';
 import { guardEdges } from './edge-guard.js';
 import * as car from './car.js';
 import * as sound from './sound.js';
@@ -151,10 +152,13 @@ function how() {
 }
 function mapKey() {
   open('key', p => {
-    const g = el('div', 'keys'), cell = (name, draw) => { const d = el('div'), c = el('canvas'), k = Math.min(3, devicePixelRatio || 1); c.width = 40 * k; c.height = 34 * k; const x = c.getContext('2d'); x.scale(k, k); draw(x); d.append(c, el('span', '', name)); g.append(d); };
-    const way = (x, color, w, dash) => { x.strokeStyle = color; x.lineWidth = w; x.setLineDash(dash ?? []); x.beginPath(); x.moveTo(2, 22); x.quadraticCurveTo(18, 8, 38, 13); x.stroke(); x.setLineDash([]); };
-    cell('Highway', x => { way(x, '#3a332d', 5.4); way(x, '#d2392a', 3.6); }); cell('County road', x => { way(x, '#4a4038', 3.4); way(x, '#fffdf5', 1.4); }); cell('Gravel', x => way(x, '#7d6f60', 2, [5, 3])); cell('Railroad', x => { way(x, '#2f2a26', 1.3); way(x, '#2f2a26', 6, [1.3, 5]); });
-    cell('River or lake', x => { way(x, '#5b98a4', 6.4); way(x, '#a5cfd3', 4.6); }); cell('Town', x => { x.fillStyle = '#fffdf5'; x.strokeStyle = '#2f2a26'; x.lineWidth = 2; x.beginPath(); x.arc(20, 17, 5, 0, 7); x.fill(); x.stroke(); });
+    const g = el('div', 'keys'), W = 40, H = 34, u = 1.35, cell = (name, draw) => { const d = el('div'), c = el('canvas'), k = Math.min(3, devicePixelRatio || 1); c.width = W * k; c.height = H * k; const x = c.getContext('2d'); x.scale(k, k); x.lineJoin = x.lineCap = 'round'; PRINT.land(x, W, H); draw(x); d.append(c, el('span', '', name[0].toUpperCase() + name.slice(1))); g.append(d); };
+    const across = Array.from({ length: 13 }, (_, i) => [-3 + i * 46 / 12, 21 - Math.sin(i / 12 * 2.6) * 9]), up = [[14, 37], [26, -3]], round = (r, wide = 1) => Array.from({ length: 9 }, (_, i) => [20 + Math.cos(i * 0.698) * r * wide * (i % 3 ? 1 : 0.84), 17 + Math.sin(i * 0.698) * r]);
+    cell('Highway', x => PRINT.hwy(x, [across], u)); cell('County road', x => PRINT.road(x, [across], u)); cell('Gravel road', x => PRINT.gravel(x, [across], u)); cell('Railroad', x => PRINT.rail(x, across, u));
+    for (const covered of [false, true]) cell(covered ? 'Covered bridge' : 'Bridge', x => { PRINT.river(x, [[-3, 17], [43, 17]], u); PRINT.road(x, [up], u); PRINT.bridge(x, 20, 17, 16.7, covered, u); });
+    cell('River', x => PRINT.river(x, across, u)); cell('Lake', x => PRINT.lake(x, round(11, 1.3), u));
+    cell('Town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 2, u); }); cell('Big town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 3, u); });
+    cell('Woods', x => PRINT.woods(x, round(13, 1.25))); cell('Mountains', x => { for (const [a, b, s] of [[14, 12, 8], [28, 13, 7], [20, 24, 8]]) PRINT.hill(x, a, b, s, u); });
     for (const [k, v] of Object.entries(KINDS)) cell(v.name, x => drawIcon(x, k, 20, 17, 27));
     const l = el('div', 'list'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, l);
   });

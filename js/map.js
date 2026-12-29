@@ -181,6 +181,46 @@ export class PaperMap {
   }
 }
 
+// How each thing is printed, `u` being one pixel of print. The key is drawn with these too, so it can't show anything the map doesn't.
+export const PRINT = {
+  land(c, w, h) { c.fillStyle = C.land; c.fillRect(0, 0, w, h); },
+  woods(c, pts) { smooth(c, pts); c.fillStyle = C.woods; c.fill(); },
+  hill(c, x, y, s, u) {
+    c.lineWidth = 0.9 * u; c.strokeStyle = 'rgba(110, 84, 58, .75)';
+    c.beginPath(); c.moveTo(x - s, y + s * 0.5); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s, y + s * 0.5); c.fillStyle = '#e4d3ac'; c.fill(); c.stroke();
+    c.beginPath(); for (const [q1, q2] of [[0.15, -0.45], [0.42, -0.12], [0.66, 0.18]]) { c.moveTo(x + s * q1, y + s * q2); c.lineTo(x + s * (q1 - 0.12), y + s * 0.42); } c.stroke();
+  },
+  river(c, pts, u) { trace(c, pts); c.strokeStyle = C.shore; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.water; c.lineWidth = 3.8 * u; c.stroke(); },
+  lake(c, pts, u) { smooth(c, pts); c.fillStyle = C.water; c.fill(); c.strokeStyle = C.shore; c.lineWidth = 0.9 * u; c.stroke(); },
+  rail(c, pts, u) {
+    trace(c, pts); c.strokeStyle = C.ink; c.lineWidth = 1.1 * u; c.stroke();
+    let run = 0; c.beginPath();
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], l = Math.hypot(bx - ax, by - ay), gap = 8 * u;
+      for (; run < l; run += gap) { const t = run / l, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, nx = -(by - ay) / l * 2.9 * u, ny = (bx - ax) / l * 2.9 * u; c.moveTo(x - nx, y - ny); c.lineTo(x + nx, y + ny); }
+      run -= l;
+    }
+    c.lineWidth = 1 * u; c.lineCap = 'butt'; c.stroke(); c.lineCap = 'round';
+  },
+  // Roads go down all of a kind together, so they run into each other where they meet.
+  gravel(c, roads, u) { c.lineCap = 'butt'; for (const pts of roads) { trace(c, pts); c.strokeStyle = C.gravel; c.lineWidth = 3.6 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 2 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 4 * u; c.setLineDash([2.2 * u, 5 * u]); c.stroke(); c.setLineDash([]); } c.lineCap = 'round'; },
+  road(c, roads, u) { for (const pts of roads) { trace(c, pts); c.strokeStyle = C.road; c.lineWidth = 2.1 * u; c.stroke(); } },
+  hwy(c, roads, u) { for (const [color, w] of [[C.dark, 4.9], [C.hwy, 3.3]]) for (const pts of roads) { trace(c, pts); c.strokeStyle = color; c.lineWidth = w * u; c.stroke(); } },
+  bridge(c, x, y, way, covered, u) {
+    c.save(); c.translate(x, y); c.rotate(way * Math.PI / 180);
+    c.strokeStyle = C.ink; c.lineWidth = 1.1 * u;
+    const g = 4 * u, h = 5 * u, f = 1.8 * u;
+    if (covered) { c.fillStyle = '#a9713f'; c.fillRect(-g, -h, 2 * g, 2 * h); c.strokeRect(-g, -h, 2 * g, 2 * h); c.beginPath(); c.moveTo(0, -h); c.lineTo(0, h); c.stroke(); }
+    else { c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * (g + f), -h - f); c.lineTo(s * g, -h); c.lineTo(s * g, h); c.lineTo(s * (g + f), h + f); } c.stroke(); }
+    c.restore();
+  },
+  town(c, x, y, size, u) {
+    const r = [0, 2.7, 3.5, 4.4][size] * u;
+    c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#fffdf5'; c.fill(); c.strokeStyle = C.ink; c.lineWidth = 1.5 * u; c.stroke();
+    if (size > 2) { c.beginPath(); c.arc(x, y, r * 0.42, 0, 7); c.fillStyle = C.ink; c.fill(); }
+  },
+};
+
 // Everything on the sheet, in miles. px is how many screen pixels a mile is.
 export function drawPaper(c, w, copy, labels, px, stroke) {
   const u = print(px) / px; // one "print pixel", in miles
@@ -196,41 +236,17 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
   c.save();
   c.beginPath(); c.rect(0, 0, w.W, w.H); c.clip();
   c.fillStyle = C.land; c.fillRect(0, 0, w.W, w.H);
-  for (const b of w.woods) { smooth(c, b.pts); c.fillStyle = C.woods; c.fill(); }
+  for (const b of w.woods) PRINT.woods(c, b.pts);
   ridge(c, w, u);
-  if (w.river) { trace(c, w.river.pts); c.strokeStyle = C.shore; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.water; c.lineWidth = 3.8 * u; c.stroke(); }
-  for (const l of w.lakes) { smooth(c, l.pts); c.fillStyle = C.water; c.fill(); c.strokeStyle = C.shore; c.lineWidth = 0.9 * u; c.stroke(); }
-  if (w.rail) {
-    trace(c, w.rail.pts); c.strokeStyle = C.ink; c.lineWidth = 1.1 * u; c.stroke();
-    let run = 0; c.beginPath();
-    for (let i = 1; i < w.rail.pts.length; i++) {
-      const [ax, ay] = w.rail.pts[i - 1], [bx, by] = w.rail.pts[i], l = Math.hypot(bx - ax, by - ay), gap = 8 * u;
-      for (; run < l; run += gap) { const t = run / l, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, nx = -(by - ay) / l * 2.9 * u, ny = (bx - ax) / l * 2.9 * u; c.moveTo(x - nx, y - ny); c.lineTo(x + nx, y + ny); }
-      run -= l;
-    }
-    c.lineWidth = 1 * u; c.lineCap = 'butt'; c.stroke(); c.lineCap = 'round';
-  }
+  if (w.river) PRINT.river(c, w.river.pts, u);
+  for (const l of w.lakes) PRINT.lake(c, l.pts, u);
+  if (w.rail) PRINT.rail(c, w.rail.pts, u);
   const roads = w.edges.filter(e => !e.unmapped);
   if (copy.best) { trace(c, copy.best); c.strokeStyle = 'rgba(255, 214, 40, .85)'; c.lineWidth = 12 * u; c.stroke(); } // gone over in highlighter
-  c.lineCap = 'butt';
-  for (const e of roads) if (e.cls === 'gravel') { trace(c, e.pts); c.strokeStyle = C.gravel; c.lineWidth = 3.6 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 2 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 4 * u; c.setLineDash([2.2 * u, 5 * u]); c.stroke(); c.setLineDash([]); }
-  c.lineCap = 'round';
-  for (const e of roads) if (e.cls === 'road') { trace(c, e.pts); c.strokeStyle = C.road; c.lineWidth = 2.1 * u; c.stroke(); }
-  for (const e of roads) if (e.cls === 'hwy') { trace(c, e.pts); c.strokeStyle = C.dark; c.lineWidth = 4.9 * u; c.stroke(); }
-  for (const e of roads) if (e.cls === 'hwy') { trace(c, e.pts); c.strokeStyle = C.hwy; c.lineWidth = 3.3 * u; c.stroke(); }
-  for (const e of roads) for (const x of e.crossings) if (x.kind === 'river') { // a bridge
-    c.save(); c.translate(x.x, x.y); c.rotate(x.road * Math.PI / 180);
-    c.strokeStyle = C.ink; c.lineWidth = 1.1 * u;
-    const g = 4 * u, h = 5 * u, f = 1.8 * u;
-    if (x.covered) { c.fillStyle = '#a9713f'; c.fillRect(-g, -h, 2 * g, 2 * h); c.strokeRect(-g, -h, 2 * g, 2 * h); c.beginPath(); c.moveTo(0, -h); c.lineTo(0, h); c.stroke(); }
-    else { c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * (g + f), -h - f); c.lineTo(s * g, -h); c.lineTo(s * g, h); c.lineTo(s * (g + f), h + f); } c.stroke(); }
-    c.restore();
-  }
-  for (const n of w.nodes) if (n.town) {
-    const r = [0, 2.7, 3.5, 4.4][n.town.size] * u;
-    c.beginPath(); c.arc(n.x, n.y, r, 0, 7); c.fillStyle = '#fffdf5'; c.fill(); c.strokeStyle = C.ink; c.lineWidth = 1.5 * u; c.stroke();
-    if (n.town.size > 2) { c.beginPath(); c.arc(n.x, n.y, r * 0.42, 0, 7); c.fillStyle = C.ink; c.fill(); }
-  }
+  const of = cls => roads.filter(e => e.cls === cls).map(e => e.pts);
+  for (const cls of ['gravel', 'road', 'hwy']) PRINT[cls](c, of(cls), u);
+  for (const e of roads) for (const x of e.crossings) if (x.kind === 'river') PRINT.bridge(c, x.x, x.y, x.road, x.covered, u);
+  for (const n of w.nodes) if (n.town) PRINT.town(c, n.x, n.y, n.town.size, u);
   for (const m of w.marks) if (!m.fresh) drawIcon(c, m.kind, m.mx, m.my, 17 * u);
   for (const l of labels) {
     if (l.shield) { shield(c, l.x, l.y, l.shield, 14.5 * u); continue; }
@@ -274,12 +290,10 @@ function sheet(c, p, kind) {
 }
 function ridge(c, w, u) { // little hills along the side the mountains are on, the way old maps drew them
   const r = rng('ridge' + w.seed), side = w.ridge, long = side % 2 ? w.H : w.W;
-  c.lineWidth = 0.9 * u; c.strokeStyle = 'rgba(110, 84, 58, .75)';
   for (let row = 0; row < 2; row++) for (let t = 0.2 + row * 0.25; t < long - 0.1; t += 0.5) {
     const a = t + r.range(-0.08, 0.08), b = 0.2 + row * 0.26 + r.range(-0.04, 0.04), s = r.range(0.13, 0.2);
     const [x, y] = side === 0 ? [a, b + 0.1] : side === 2 ? [a, w.H - b + 0.1] : side === 1 ? [w.W - b, a] : [b, a];
-    c.beginPath(); c.moveTo(x - s, y + s * 0.5); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s, y + s * 0.5); c.fillStyle = '#e4d3ac'; c.fill(); c.stroke();
-    c.beginPath(); for (const [q1, q2] of [[0.15, -0.45], [0.42, -0.12], [0.66, 0.18]]) { c.moveTo(x + s * q1, y + s * q2); c.lineTo(x + s * (q1 - 0.12), y + s * 0.42); } c.stroke();
+    PRINT.hill(c, x, y, s, u);
   }
 }
 function frame(c, w, copy, u, px) {
