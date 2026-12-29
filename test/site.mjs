@@ -61,9 +61,10 @@ export const until = async (ok, ms, what) => {
 
 export const browser = await pw.chromium.launch();
 export const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
-// In the car a press doesn't count just after the buttons have changed for others. So here a tap waits till they've settled, as somebody would who'd looked.
-export const settled = on => on.waitForFunction(() => !globalThis.barn || barn.car.settled());
-const patient = page => { for (const how of ['tap', 'click', 'dblclick']) { const press = page[how].bind(page); page[how] = async (...a) => { await settled(page); return press(...a); }; } };
+// In the car a press doesn't count just after the buttons have changed for others, and a button for a trip stays down till the trip's open.
+// So here a tap waits till they've settled, as somebody would who'd looked, and then for what it opens.
+export const settled = on => on.waitForFunction(() => !globalThis.barn || (barn.car.settled() && !document.querySelector('.down')));
+const patient = page => { for (const how of ['tap', 'click', 'dblclick']) { const press = page[how].bind(page); page[how] = async (...a) => { await settled(page); await press(...a); await page.waitForFunction(() => !document.querySelector('.down')); }; } };
 ctx.on('page', patient);
 export const page = await ctx.newPage(); page.setDefaultTimeout(9000);
 export const problems = [];

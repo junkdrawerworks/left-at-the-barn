@@ -53,13 +53,13 @@ function home() {
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
-    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
-  LEVELS.forEach((name, i) => { const b = button('', '', () => go(`any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
+  LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
 }
-$('today').addEventListener('click', () => go('day-' + today()));
+$('today').addEventListener('click', e => pick(e, 'day-' + today()));
 function redraw() { // with whatever was picked out in it still picked out
   if ($('home').hidden) return;
   const all = () => [...$('home').querySelectorAll('button')], i = all().indexOf(document.activeElement); home(); if (i >= 0) all()[i].focus({ preventScroll: true });
@@ -100,8 +100,16 @@ function go(id, replace) { // `first` is a trip opened from a link: there's noth
   if (replace) swap({ trip: id, first: history.state?.first }, '#' + id); else push({ trip: id }, '#' + id);
   enter(id);
 }
+// Working a trip out takes a slow phone a second or more, and nothing's drawn meanwhile. So a button for one goes down and is seen to, and then
+// it's worked out. Until then nothing else counts, and if you've gone somewhere else first, that's where you are.
+let picked = null;
+function pick({ currentTarget: b }, id, replace) {
+  if (picked) return; picked = b; b.classList.add('down'); sound.setSound(kept.sound); sound.wake(); // a phone only allows sound from the tap itself
+  requestAnimationFrame(() => setTimeout(() => { if (picked === b) go(id, replace); }));
+}
+function unpick() { picked?.classList.remove('down'); picked = null; }
 function enter(id) {
-  const spec = specFor(id); if (!spec) { nowhere(id); return; }
+  unpick(); const spec = specFor(id); if (!spec) { nowhere(id); return; }
   sound.setSound(kept.sound); sound.wake();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
@@ -123,7 +131,7 @@ function toHome() {
   if (history.state?.trip && !history.state.first) back(out, 400); else out();
 }
 addEventListener('popstate', e => {
-  const ours = mine, id = car.inside.built?.id, s = e.state ?? {}; mine = null; clearTimeout(ours?.wait);
+  const ours = mine, id = car.inside.built?.id, s = e.state ?? {}; mine = null; clearTimeout(ours?.wait); unpick();
   if (!ours && id && guard.slip()) { push(sheet ? { sheet, trip: id } : { trip: id }, '#' + id); return; }
   if (sheet && !s.sheet) hide();
   if (s.sheet && !sheet) back(); // Forward, onto a sheet that's been closed: there's only what was under it
@@ -136,7 +144,7 @@ $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff
 // ---- Sheets ----
 const READING = ['how', 'key']; // these open at the top, and not at the button at the end
 function open(name, fill) {
-  const p = $('page'); p.replaceChildren(); fill(p);
+  unpick(); const p = $('page'); p.replaceChildren(); fill(p);
   if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }); } else swap({ sheet: name, trip: car.inside.built?.id });
   sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; (READING.includes(name) ? $('sheet-title') : p.querySelector('button, input'))?.focus({ preventScroll: true });
 }
@@ -180,6 +188,12 @@ $('menu').addEventListener('click', menu);
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
 $('how').addEventListener('click', how);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.wake(); } });
+
+// ---- What's under a finger looks pressed, until it lifts or slides off ----
+const under = new Map(), up = e => { const b = under.get(e.pointerId); under.delete(e.pointerId); if (b && b !== picked) b.classList.remove('down'); };
+addEventListener('pointerdown', e => { const b = e.target.closest?.('button'); if (b && !e.button) { under.set(e.pointerId, b); b.classList.add('down'); } });
+addEventListener('pointermove', e => { const b = under.get(e.pointerId), r = b?.getBoundingClientRect(); if (r && b !== picked) b.classList.toggle('down', e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom); });
+addEventListener('pointerup', up); addEventListener('pointercancel', up);
 
 // ---- The car's buttons ----
 // Just after they've changed for others, a press doesn't count. One that takes a while goes by when it began, so a finger that went down on Easy can't come up on Next trip.
@@ -238,7 +252,7 @@ car.setHandlers({
   card(b, mask, why) { // and the buttons that come with the card, by what's kept now
     const day = dayOf(b), any = b.id.match(/^any-(\d)/);
     const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
-    if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
+    if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', e => pick(e, next, true))); else box.append(button('Glovebox', 'big', toHome));
     box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));
   },
 });

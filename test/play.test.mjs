@@ -67,7 +67,7 @@ await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisi
 
 // Today's trip, a random road, a link to either, and a link to nothing.
 await page.tap('#today'); s = await state(); assert.match(s.id, /^day-\d{4}-\d\d-\d\d$/); const url = page.url(); await page.tap('#go'); await drive(300); s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.days[s.id.slice(4)], 7); await page.goBack(); await page.waitForTimeout(150);
-for (let i = 0; i < 3; i++) { await page.locator('#levels button').nth(i).tap(); assert.match((await state()).id, new RegExp(`^any-${i}-`)); await page.tap('#go'); await drive(400); assert.equal((await state()).phase, 'end'); await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); }
+for (let i = 0; i < 3; i++) { await page.locator('#levels button').nth(i).tap(); await settled(page); assert.match((await state()).id, new RegExp(`^any-${i}-`)); await page.tap('#go'); await drive(400); assert.equal((await state()).phase, 'end'); await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); }
 await page.goto('about:blank'); await page.goto(url); await page.waitForFunction(() => window.barn); assert.match((await state()).id, /^day-/); await page.tap('#menu'); await page.locator('#page .list button').last().tap(); await page.waitForTimeout(200); assert.ok(await page.isVisible('#home'), 'out to the glovebox from a link');
 await page.goto('about:blank'); await page.goto(base + '#%E0%A4%A'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
 await page.goto('about:blank'); await page.goto(base + '#nowhere-9'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
