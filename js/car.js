@@ -15,7 +15,7 @@ const some = (n, one, many = one + 's') => (n === 1 ? `1 ${one}` : `${n} ${many}
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '';
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '';
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -28,7 +28,7 @@ export const settled = (at = performance.now()) => at - changed > 450;
 // ---- Getting in ----
 export function openTrip(b, opts = {}) {
   built = b; first = !!opts.first; car.hidden = false; car.classList.remove('done');
-  setup(); scene.show(b.w, b.look); sharp = Math.min(most, devicePixelRatio || 1); cost = frames = 0;
+  setup(); scene.show(b.w, b.look);
   map.resize(); map.show(b.w, copy());
   car.dataset.look = b.look;
   resize(); start();
@@ -39,7 +39,7 @@ export function again() { const { strokes } = map.copy; if (phase === 'end' || p
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
-  tidy(); changed = performance.now(); last = '';
+  tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
@@ -210,7 +210,7 @@ export function resize() {
   }
   const at = getComputedStyle(car), [top, right, foot, left] = ['--top', '--right', '--foot', '--left'].map(k => parseFloat(at.getPropertyValue(k)) || 0), lap = $('lap').getBoundingClientRect(), all = car.getBoundingClientRect(), under = v => Math.max(0, v);
   map.pad = { l: under(left - lap.left), r: under(right - all.right + lap.right), t: under(top - lap.top), b: under(foot - all.bottom + lap.bottom) };
-  const b = $('view').getBoundingClientRect(); if (b.width) scene.resize(b.width, b.height, sharp);
+  const b = $('view').getBoundingClientRect(); sharpen(sharp);
   skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
   map.buttons = [...car.querySelectorAll('#tools button:not([data-tool=rub])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2 - lap.x, r.y + r.height / 2 - lap.y]; });
@@ -283,16 +283,24 @@ export function pause(v) { if (!built || paused === v) return; paused = v; never
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
-  const dt = Math.min(0.1, Math.max(0, (now - was) / 1000)); was = now;
-  if (paused || document.hidden) return;
+  const lap = now - was, dt = Math.min(0.1, Math.max(0, lap / 1000)); was = now;
+  if (paused || document.hidden) { skip = 5; return; }
   const live = phase === 'drive' || phase === 'there';
   if (live) tick(dt); else idle += dt;
   // Parked, the view hardly changes, so it's drawn a few times a second. Stopped on the way it's about twenty, unless there's somebody coming, and on the move it's every frame.
   const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length; beat += dt; if (beat < (!live ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
-  // If it's taking too long to draw, it's drawn less sharp, before this frame and not after it: changing the size wipes the glass.
-  if (frames === 45) { const each = cost / frames; cost = frames = 0; if (each > 13 && sharp > 1) { sharp = most = Math.max(1, sharp - 0.4); const b = $('view').getBoundingClientRect(); scene.resize(b.width, b.height, sharp); } }
-  const t0 = performance.now(); draw(); if (live) dials();
-  cost += performance.now() - t0; frames++;
+  if (phase !== 'drive' || still || lap > 250) skip = 5; else if (skip) skip--; else timed(lap); // before it's drawn and not after: changing the size wipes the glass
+  draw(); if (live) dials();
+}
+// How sharp the windshield is. Most of the work of drawing it is done after draw() has finished, so what tells is the time from one frame to the next, on the move, leaving out the
+// first few after anything that's held it up. If they're slow it's drawn less sharp, once. If that hasn't made them quicker then it's something else, like a phone that's saving its
+// battery by drawing thirty a second, and it goes back to how it was. Each trip starts out as sharp as it can be.
+const full = () => Math.min(2, devicePixelRatio || 1); let sharp = full(), laps = [], skip = 5, slow = 0, tried = false; // `slow` is how long a frame took before it was less sharp
+function sharpen(v) { sharp = v; laps = []; skip = 5; const b = $('view').getBoundingClientRect(); if (b.width) scene.resize(b.width, b.height, sharp); }
+function timed(lap) {
+  if (tried || laps.push(lap) < 30) return;
+  const each = laps.sort((a, b) => a - b).slice(0, 27).reduce((a, b) => a + b) / 27; laps = []; // but for the odd hitch
+  if (slow) { tried = true; if (each > slow * 0.9) sharpen(full()); } else if (each > 21 && sharp > 1) { slow = each; sharpen(Math.max(1, sharp * Math.max(0.6, Math.sqrt(17 / each)))); }
 }
 let hum = 0;
 function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e, all); } // whoever's woken up comes after what woke them

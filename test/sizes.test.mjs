@@ -148,13 +148,27 @@ for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [667, 375], [8
 }
 
 // ---- Slow phones ----
-{ // When it takes too long to draw, the windshield gets less sharp, and never goes blank on the way there. The next trip opens the way this one was left.
-  const page = await phone(360, 740), slow = await page.evaluate(() => new Promise(done => {
-    const { car } = barn, { scene } = car.inside, view = document.getElementById('view'), c = view.getContext('2d'), draws = scene.render, wide = [view.width], blank = []; let n = 0;
-    scene.render = function (...a) { draws.apply(this, a); const t = performance.now(); while (performance.now() - t < 14); }; car.setOff();
-    const seen = () => { if (wide.at(-1) !== view.width) wide.push(view.width); if (!c.getImageData(view.width >> 1, view.height >> 1, 1, 1).data[3]) blank.push([n, view.width]); if (n++ < 400 && wide.length < 4) requestAnimationFrame(seen); else { scene.render = draws; barn.go('barlow-2'); done({ wide, blank, next: view.width, css: view.clientWidth }); } }; requestAnimationFrame(seen);
-  }));
-  assert.deepEqual(slow, { wide: [720, 576, 432, 360], blank: [], next: 360, css: 360 }); await page.context().close();
+{ // Slow frames make the windshield less sharp, once a trip, and only if that makes them quicker. Changing it never leaves it blank. The clock's ours: each frame takes as long as `lap` says, going by how sharp it is
+  const page = await phone(360, 740); await page.evaluate(() => {
+    const waiting = new Map(), cancel = cancelAnimationFrame, view = document.getElementById('view'), c = view.getContext('2d'); let clock = 1e6, id = 1e9;
+    performance.now = () => clock; window.requestAnimationFrame = f => { waiting.set(++id, f); return id; }; window.cancelAnimationFrame = i => { if (!waiting.delete(i)) cancel.call(window, i); };
+    window.drive = (trip, lap, act = () => {}) => {
+      const { car } = barn, wide = []; let blank = 0; if (trip) barn.go(trip); else car.again(); car.setOff();
+      for (let n = 0; n < 900; n++) {
+        const t = car.inside.trip, { path } = car.inside.built.par; if (t.ready && !t.call) { const o = t.ways(), way = Object.keys(o).find(w => o[w] === path[path.indexOf(t.e.id) + 1]); if (way) car.call(way); }
+        act(n); clock += lap(view.width / 360, n, t); for (const i of [...waiting.keys()]) { const f = waiting.get(i); waiting.delete(i); f?.(clock); }
+        if (wide.at(-1) !== view.width) wide.push(view.width); if (!c.getImageData(view.width >> 1, view.height >> 1, 1, 1).data[3]) blank++;
+      }
+      return [...wide, blank];
+    };
+  });
+  const drives = await page.evaluate(() => { const { drive } = window, over = n => { if (n === 60 || n === 160) document.getElementById('over').click(); }; return {
+    'a phone that can’t keep up': drive('barlow-1', d => d * 25), 'the next trip': drive('barlow-2', d => d * 25), 'and again, once it can': drive(null, () => 16.7),
+    'when it’s no quicker for it': drive('barlow-1', d => 48 + d), 'thirty a second, to save the battery': drive('barlow-1', () => 33.4), 'one that keeps up': drive('barlow-1', () => 16.7),
+    'the odd hitch, and a minute away': drive('barlow-1', (d, n) => (n === 200 ? 60000 : n % 20 === 7 ? 180 : 16.7)), 'slow only when it’s stopped': drive('barlow-1', (d, n, t) => (t.v ? 16.7 : 50), over),
+  }; });
+  assert.deepEqual(drives, { 'a phone that can’t keep up': [720, 432, 0], 'the next trip': [720, 432, 0], 'and again, once it can': [720, 0], 'when it’s no quicker for it': [720, 432, 720, 0], 'thirty a second, to save the battery': [720, 514, 720, 0], 'one that keeps up': [720, 0], 'the odd hitch, and a minute away': [720, 0], 'slow only when it’s stopped': [720, 0] });
+  await page.context().close();
 }
 { // On the move the road's drawn every frame. Stopped, with nobody coming, it's about twenty times a second, and it's every frame again as soon as they've set off
   const page = await phone(360, 740); await page.evaluate(() => { Math.random = () => 0.99; barn.go('barlow-1'); const { scene } = barn.car.inside, draws = scene.render; window.drawn = 0; scene.render = function (...a) { window.drawn++; draws.apply(this, a); }; });
