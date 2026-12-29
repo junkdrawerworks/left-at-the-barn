@@ -1,7 +1,7 @@
 // The inside of the car: the windshield, the dashboard, the map in your lap and the buttons, for one trip at a time.
 import { Trip, M } from './trip.js';
 import { Scene, signFor, LOOKS } from './scene.js';
-import { PaperMap } from './map.js';
+import { PaperMap, FACES } from './map.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line } from './lines.js';
@@ -17,6 +17,8 @@ const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
 let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, coach = 0;
 export const setHandlers = h => { on = h; };
+// The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
+export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
 export const inCar = () => !!built && !car.hidden;
 export const driving = () => inCar() && phase === 'drive';
 

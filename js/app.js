@@ -220,6 +220,6 @@ soundOn(); sound.rest();
 const link = inHash(), first = specFor(link)?.id, here = history.state; // a reload is still where it was
 if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
 if (here?.sheet) back(); // but the sheet it had open is gone
-document.fonts?.ready.then(() => { if (car.inCar()) car.resize(); });
+car.lettering();
 if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }
 globalThis.barn = { car, go, specFor, kept }; // for the tests, and the tools that take the pictures

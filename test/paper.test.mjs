@@ -34,5 +34,20 @@ for (const [what, act, size] of [
   const { zoom, rot } = await lies(page); assert.ok(Math.abs(zoom - 1) < 0.02 && rot === 0, `with a finger on it: ${zoom}, ${rot}`); await page.context().close();
 }
 
+// ---- The lettering ----
+const print = page => page.evaluate(() => document.getElementById('map').toDataURL()), again = page => page.evaluate(() => { const { map } = barn.car.inside; map.show(map.w, map.copy); });
+{ // The first map out of the glovebox is lettered like all the rest
+  const page = await open('', PHONE); await page.locator('.map button').first().tap(); await page.waitForTimeout(1200);
+  const first = await print(page); await again(page); assert.equal(await print(page) === first, true, 'the first map you open is in the wrong lettering'); await page.context().close();
+}
+{ // On a slow line the map's there before its lettering is. When that comes, nothing you've done to the map is lost.
+  const held = []; let slow = true;
+  const page = await open('', PHONE); await page.route('**/*.woff2', route => { if (slow) held.push(route); else route.continue(); }); await page.reload({ waitUntil: 'commit' }); await page.waitForFunction(() => window.barn); await page.locator('.map button').first().tap(); await page.waitForTimeout(200);
+  const kept = () => page.evaluate(() => { const { map } = barn.car.inside, { strokes, penny } = map.copy; return { view: map.view, strokes, penny }; }), labels = () => page.evaluate(() => JSON.stringify(barn.car.inside.map.labels));
+  await page.evaluate(() => { const { map } = barn.car.inside; map.copy.strokes.push([[1, 1], [2, 2]]); map.copy.penny = [3, 3]; Object.assign(map.view, { x: 3, y: 3, k: map.fitK * 2.2 }); map.settle(); map.draw(); });
+  const was = await kept(), before = await labels(); assert.ok(held.length > 1, 'the lettering was held up'); slow = false; for (const route of held) await route.continue(); await page.waitForFunction(() => document.fonts.check('15px "Patrick Hand"')); await page.waitForTimeout(200);
+  assert.deepEqual(await kept(), was); const now = await labels(); assert.notEqual(now, before, 'the names are placed again'); await again(page); assert.equal(now, await labels(), 'by the right widths'); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

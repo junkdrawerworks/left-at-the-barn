@@ -6,6 +6,8 @@ import { rng } from './rng.js';
 const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
 const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
 
+export const FACES = ['800 12px Overpass', '15px "Patrick Hand"', 'italic 500 11px Gelasio']; // print, handwriting, and the names of rivers and lakes
+
 export class PaperMap {
   constructor(canvas, onTap) {
     this.cv = canvas; this.c = canvas.getContext('2d'); this.onTap = onTap;
@@ -20,10 +22,11 @@ export class PaperMap {
   show(world, copy) {
     this.w = world;
     this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, ...copy };
-    this.labels = place(world, this.c, [this.copy.circle, this.copy.start && { ...this.copy.start, note: 'start' }].filter(Boolean));
-    if (this.copy.start) this.copy.start.at = this.labels.sides.at(-1);
-    if (this.copy.circle) this.copy.circle.at = this.labels.sides[0];
-    this.letGo(); this.view.rot = 0; this.fit();
+    this.letter(); this.letGo(); this.view.rot = 0; this.fit();
+  }
+  letter() { // where all the writing goes, which depends on how wide it is, so it's done again when its lettering turns up late
+    const { circle, start } = this.copy, { sides } = this.labels = place(this.w, this.c, [circle, start && { ...start, note: 'start' }].filter(Boolean));
+    if (start) start.at = sides.at(-1); if (circle) circle.at = sides[0];
   }
   get paper() { const { W, H } = this.w; return { x: -PAPER.l, y: -PAPER.t, w: W + PAPER.l + PAPER.r, h: H + PAPER.t + PAPER.b }; }
   resize() {
