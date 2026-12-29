@@ -61,7 +61,22 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
     await page.waitForTimeout(700); await tap('[data-way=right]'); assert.equal((await now()).call, 'right'); await tap('[data-way=straight]', { slideTo: '[data-way=left]' }); assert.equal((await now()).call, 'right', `a finger that slides off before it lifts, ${said}`);
     await tap('[data-pace=easy]'); assert.equal((await now()).pace, 'easy'); await tap('[data-pace=cruise]'); await tap('#over'); assert.equal((await now()).state, 'over', `Pull over, ${said}`); await tap('#over'); assert.equal((await now()).state, 'drive');
     const { uturns } = await now(); await driveOn(page, 3, false); await tap('#round'); assert.equal((await now()).uturns, uturns + 1, `Turn round, ${said}`); await driveOn(page, 3, false);
-    if (holding) { await send('touchEnd', [points.pop()]); await pause(); }
+    // And everything else you can press, once for each tap. What opens stays open: nothing lands on what's come up under the finger.
+    const look = f => page.evaluate(f), text = sel => page.innerText(sel); await tap('#trip'); assert.equal(await text('#since'), 'since you tapped', `the miles, ${said}`);
+    await tap('#ask'); assert.deepEqual([await text('#ask'), (await now()).state], ['Sure? 6 min', 'drive'], `Ask, once, ${said}`); await pause(); assert.equal(await text('#ask'), 'Sure? 6 min'); await tap('#ask'); assert.deepEqual([await text('#ask'), (await now()).state], ['Asking…', 'over'], `and twice, ${said}`); await tap('#over'); assert.equal(await text('#ask'), 'Ask');
+    const rot = await look(() => barn.car.map.view.rot); await tap('[data-tool=turn]'); await page.waitForTimeout(400); assert.equal(await look(() => barn.car.map.view.rot), (rot + 90) % 360, `Turn the map, ${said}`);
+    const was = await look(() => barn.kept.sound); await tap('#sound'); assert.equal(await look(() => barn.kept.sound), !was, `Sound, ${said}`); await tap('#sound');
+    for (const [sel, back] of [['[data-tool=key]', '.list button:first-child'], ['#menu', '.list button:first-child'], ['#menu', null]]) { await tap(sel); await page.waitForTimeout(450); assert.equal(await page.isVisible('#sheet'), true, `${sel}, ${said}`); if (back) await tap(`#page ${back}`); else { points.push({ x: 5, y: 5, id: 1 }); await send('touchStart'); await pause(); await send('touchEnd', [points.pop()]); } await page.waitForTimeout(100); assert.equal(await page.isVisible('#sheet'), false, `and out of it, ${said}`); }
+    await look(() => { const { map } = barn.car; map.zoomTo(3, 3, map.fitK * 3); }); await page.waitForTimeout(400); const [x, y] = await look(() => barn.car.map.toMap(180, 200)); await tap('[data-tool=pencil]'); assert.equal(await look(() => barn.car.map.mode), 'pencil', `Pencil, ${said}`);
+    if (holding) { for (let i = 0; i < 5; i++) { points[0].x -= 12; await send('touchMove'); } await pause(); const [a, b] = await look(() => barn.car.map.toMap(180, 200)); assert.ok(Math.hypot(a - x, b - y) > 0.2, 'the finger that was holding the map goes on moving it'); await send('touchEnd', [points.pop()]); await pause(); assert.deepEqual(await look(() => { const { map } = barn.car; return [map.copy.strokes.length, map.stroke, map.copy.penny, map.hands.size]; }), [0, null, null, 0], 'and hasn’t drawn a line'); }
+    await tap('[data-tool=pencil]');
+  }
+  // A thumb that's only been holding the map while the other one pressed something doesn't put the penny down when it lifts.
+  points.push({ x: 180, y: 480, id: 0 }); await send('touchStart'); await tap('[data-way=left]'); await send('touchEnd', [points.pop()]); await pause(); assert.equal(await page.evaluate(() => barn.car.map.copy.penny), null);
+  // Setting off, and going on to the next one.
+  for (const holding of [true, false]) {
+    await page.evaluate(() => { barn.go('barlow-1'); }); await settled(page); const hold = async () => { if (holding) { points.push({ x: 180, y: 480, id: 0 }); await send('touchStart'); await pause(); } }, off = async () => { if (holding) { await send('touchEnd', [points.pop()]); await pause(); } };
+    await hold(); await tap('#go'); assert.deepEqual([(await now()).phase, (await now()).call, (await now()).state], ['drive', null, 'drive'], 'Set off'); await off(); await driveOn(page, 300); await settled(page); await hold(); await tap('#after .big'); await page.waitForFunction(() => barn.car.inside.built.id === 'barlow-2'); await page.waitForTimeout(450); assert.equal((await now()).phase, 'plan', 'Next trip'); await off();
   }
   await page.context().close();
 }

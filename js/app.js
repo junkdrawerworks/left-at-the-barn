@@ -185,21 +185,25 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 // Just after they've changed for others, a press doesn't count. One that takes a while goes by when it began, so a finger that went down on Easy can't come up on Next trip.
 let began = 0, ended = -Infinity;
 addEventListener('pointerdown', () => { began = performance.now(); }, true); addEventListener('pointerup', () => { ended = performance.now(); }, true);
-$('controls').addEventListener('pointerdown', e => { if (!car.settled()) e.stopPropagation(); }, true);
 $('car').addEventListener('click', e => { const now = performance.now(); if (!car.settled(e.detail && now - ended < 500 ? began : now)) e.stopPropagation(); }, true);
-// With a finger already on the map, Chromium sends no click for the one that taps a button. So the buttons you drive with work
-// as a finger or a pen lifts off them, and the click that comes after most taps isn't counted again. A mouse and a keyboard click.
-function press(el, f) {
-  const down = new Map(); let last = null, at = 0;
-  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') down.set(e.pointerId, e.target.closest('button')); });
+// With a finger already on the map, Chromium sends no click for another one that taps a button. So taps are followed by hand: `f` gets the button that a finger or a pen has just lifted off.
+function lifts(el, f) {
+  const down = new Map();
+  el.addEventListener('pointerdown', e => { const b = e.target === $('sheet') ? e.target : e.target.closest('button, label'); if (b && e.pointerType !== 'mouse' && (car.settled() || sheet)) down.set(e.pointerId, b); });
   el.addEventListener('pointercancel', e => { down.delete(e.pointerId); });
-  el.addEventListener('pointerup', e => {
-    const b = down.get(e.pointerId), r = b?.getBoundingClientRect(); down.delete(e.pointerId);
-    if (r && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { last = b; at = performance.now(); f(b); }
-  });
+  el.addEventListener('pointerup', e => { const b = down.get(e.pointerId), r = b?.getBoundingClientRect(); down.delete(e.pointerId); if (r && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) f(b, e); });
+}
+// The buttons you drive with work as it lifts, and the click that comes after most taps isn't counted again. A mouse and a keyboard click.
+function press(el, f) {
+  let last = null, at = 0; lifts(el, b => { last = b; at = performance.now(); f(b); });
   el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !(b === last && performance.now() - at < 600)) f(b); });
 }
 press($('calls'), b => car.call(b.dataset.way)); press($('pace'), b => car.pace(b.dataset.pace)); press($('over'), car.over); press($('round'), car.round);
+// The rest are left to their clicks, since some of them put something else where they were, and the click would land on that. With another finger down
+// there's no click coming, so they're given one, and if some browser sends its own as well, that one's dropped.
+let given = null;
+for (const id of ['car', 'sheet']) lifts($(id), (b, e) => { if (e.isPrimary && !car.map.hands.size) return; car.map.rest(); if (!b.closest('#calls, #pace, #over, #round')) { given = { at: performance.now(), x: e.clientX, y: e.clientY }; b.click(); } });
+addEventListener('click', e => { if (given && e.isTrusted && performance.now() - given.at < 400 && Math.hypot(e.clientX - given.x, e.clientY - given.y) < 24) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
 $('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
 const closer = () => car.useTool('in'), off = () => car.useTool('out'), KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey, '+': closer, '=': closer, '-': off, _: off }, MOVE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

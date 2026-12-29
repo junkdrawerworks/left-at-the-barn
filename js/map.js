@@ -122,6 +122,7 @@ export class PaperMap {
     this.inking = requestAnimationFrame(go);
   }
   dry() { cancelAnimationFrame(this.inking); for (const [k] of this.pens) this.copy.drawn[k] = 1; this.pens = []; } // all of it's there
+  rest() { if (this.down) this.down.rests = true; } // a finger that's holding the map while another one presses something isn't about to put the penny down
   letGo() { this.hands.clear(); this.down = this.grip = this.stroke = null; } // whoever had hold of it hasn't now
   finish(least = 0) { // the end of a pencil line, which is kept if it's `least` pixels long
     const s = this.stroke, long = s ? s.reduce((t, p, i) => t + (i && Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1])), 0) * this.view.k : 0; this.stroke = null;
@@ -165,7 +166,7 @@ export class PaperMap {
       if (this.hands.size) { if (this.hands.size === 2) this.grip = this.pinch(); return; } // one of three has gone: the two that are left take hold where they are
       const d = this.down; this.down = null; this.grip = null;
       if (this.stroke) { this.finish(e.type === 'pointerup' ? 0 : SLIP); this.draw(); return; }
-      if (d && !d.moved && e.type === 'pointerup' && this.mode === 'hand') { this.onTap?.('spot', this.toMap(...d.p), d.p); }
+      if (d && !d.moved && !d.rests && e.type === 'pointerup' && this.mode === 'hand') { this.onTap?.('spot', this.toMap(...d.p), d.p); }
       this.square();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
