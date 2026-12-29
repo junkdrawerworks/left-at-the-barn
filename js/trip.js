@@ -19,8 +19,8 @@ export class Trip {
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
-    this.miles = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
-    this.nodes = slept ? [] : [from]; // somebody who slept through the last junction can't be blamed for it
+    this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
+    this.roads = [first]; this.nodes = slept ? [] : [from]; // every road they've been on, and every corner they've passed. Somebody who slept through the last junction can't be blamed for it
     this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.calls = 0;
     this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
   }
@@ -61,7 +61,7 @@ export class Trip {
   canTurn() { return !this.spin && (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
   uturn() {
     if (!this.canTurn()) return false;
-    this.uturns++; this.jolt(8);
+    this.uturns++; this.jolt(8); this.roads.push(this.e.id);
     this.dir = -this.dir; this.s = this.e.len - this.s; this.prev = null; this.call = null; this.asked = false; this.waited = 0; this.v = 0;
     this.spin = 1; this.state = 'drive'; this.passed = this.crossed();
     this.tell('uturn');
@@ -79,6 +79,7 @@ export class Trip {
     if (was > 40 && this.nap <= 40) this.tell('stir');
     if (!this.nap) { this.awake = true; this.woke++; this.calm = 0; this.tell('woke'); }
   }
+  far(kind) { const at = this.dir > 0 ? this.s : this.e.len - this.s; return Math.min(...this.e.crossings.filter(c => c.kind === kind && (this.dir > 0 ? c.s > at : c.s < at)).map(c => Math.abs(c.s - at) * M), Infinity); } // metres to the next river or railroad on this road
   crossed() { const at = this.dir > 0 ? this.s : this.e.len - this.s; return this.e.crossings.filter(c => (this.dir > 0 ? c.s < at : c.s > at)).length; }
 
   step(dt) {
@@ -133,7 +134,7 @@ export class Trip {
     if (over > this.passed) {
       this.passed = over;
       const at = this.dir > 0 ? this.s : this.e.len - this.s, c = this.e.crossings.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
-      if (c.kind === 'rail') { const hit = bump(this.v); this.tell('rail', { hit, v: this.v }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
+      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, v: this.v }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
     }
 
     // The nap.
@@ -154,7 +155,7 @@ export class Trip {
     const n = this.node, o = this.ways(), way = Object.keys(o).find(k => o[k] === next), big = this.ready;
     const over = (this.s - this.e.len);
     if (this.nodes.includes(n)) this.repeat = true;
-    this.nodes.push(n);
+    this.nodes.push(n); this.roads.push(next);
     this.prev = { e: this.e, dir: this.dir };
     this.e = this.w.edges[next]; this.dir = this.e.a === n ? 1 : -1; this.s = Math.max(0, over); this.passed = 0;
     this.track.push([this.w.nodes[n].x, this.w.nodes[n].y]);
@@ -206,13 +207,14 @@ export function route(w, from, first, to, care = 0, been = new Set()) {
   for (let at = to; at !== n;) { const e = prev[at]; path.unshift(e); at = other(w.edges[e], at); }
   return [first, ...path];
 }
-// Somebody who knows the road, driving it: the trip as it would go with every call made in time.
-export function driven(w, setup, path) {
+// Somebody who knows the road, driving it: the trip as it would go with every call made in time. `gently` is at Easy on gravel and over the tracks.
+export function driven(w, setup, path, gently = false) {
   const t = new Trip(w, setup); let i = 0; t.go();
   for (let k = 0; k < 30 * 1200 && t.state !== 'arrived'; k++) {
     if (t.e.id === path[i + 1]) i++;
     if (t.e.id !== path[i]) return null;
     if (t.node !== t.to && t.ready && !t.call) { const o = t.ways(); t.call = Object.keys(o).find(x => o[x] === path[i + 1]) ?? null; if (!t.call) return null; }
+    if (gently) t.setPace(t.rough || t.far('rail') < 30 ? 'easy' : 'cruise');
     t.tick(1 / 30); t.events.length = 0;
   }
   return t.state === 'arrived' ? t : null;
@@ -233,7 +235,12 @@ export function par(w, setup, so = null) {
     quick ??= took;
     if (!took.woke && took.low > 18 && !t.repeat && (!best || took.minutes < best.minutes)) best = took;
   }
-  return best && { ...best, quick, shortcut: quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3 };
+  const shortcut = !!best && quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3;
+  if (shortcut) { // is it still the quick way for somebody going easy on it?
+    const t = driven(w, setup, quick.path, true);
+    quick.gently = { minutes: t.clock - t.start, woke: t.woke, repeat: t.repeat, gravel: quick.path.some(e => w.edges[e].cls === 'gravel'), tracks: t.tracks > 0 };
+  }
+  return best && { ...best, quick, shortcut };
 }
 // Somebody with an old map, and only what it says to go by. They take the best way it shows as far as the barrier, and the best way
 // on from there. It's null if that means passing the same corner twice, or waking somebody.

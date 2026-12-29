@@ -36,3 +36,15 @@ export function line(list, key = '') { // never the same one twice running
   if (typeof list === 'string') return list;
   let i = Math.floor(Math.random() * list.length); const k = key || list[0]; if (list.length > 1 && i === last[k]) i = (i + 1) % list.length; last[k] = i; return list[i];
 }
+// On the card at the end, about the way you went and the ways you didn't. It only says what's so: `gently` is the quick way as it
+// goes for somebody who takes it at Easy where it's rough. Minutes are counted off the dash, where 17.9 is still 17.
+export function verdict({ path, minutes, shortcut, quick }, trip, who) {
+  const mine = Math.floor(trip.clock) - trip.start, good = Math.floor(minutes), went = way => way.join() === trip.roads.join(), quicker = mine < good && !went(path), The = who[0].toUpperCase() + who.slice(1);
+  const g = shortcut ? quick.gently : null, rough = g && [g.gravel && 'on the gravel', g.tracks && 'over the tracks'].filter(Boolean).join(' and '), less = g && good - Math.floor(g.minutes);
+  if (g && went(quick.path)) return !trip.woke ? `You took the short way, and gently enough.${quicker ? ' It was quicker, too.' : ''}` : `That was the short way. ${g.woke || !rough ? `${The} noticed.` : `Easy ${rough}, and ${who} would’ve slept.`}`;
+  if (quicker) return `Yours was quicker.${trip.woke ? ` ${The} noticed.` : ''}`;
+  if (!g || (!rough && !g.repeat)) return null;
+  if (g.woke) return `The short way’s rough. Even taken gently, it wakes ${who}.`;
+  const saved = minutes - g.minutes; if (saved >= 1 && less > 0) return `There’s a way ${less} minute${less > 1 ? 's' : ''} quicker, ${g.repeat ? 'but it goes past the same corner twice' : `if you go easy ${rough}`}.`;
+  return rough ? `The short way’s rough. Taken gently, it’s ${Math.abs(saved) < 1 ? 'about the same' : 'no quicker'}.` : null;
+}

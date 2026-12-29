@@ -81,7 +81,7 @@ function heroFrame(now) {
   hero.raf = requestAnimationFrame(heroFrame); const dt = (now - hero.was) / 1000; if (dt < 0.03) return; hero.was = now;
   if (!hero.seen || document.hidden || !$('sheet').hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const t = hero.trip; if (t.asked && !t.call) { const o = Object.keys(t.open()); t.say(o[Math.floor(Math.random() * o.length)]); } if (t.events.length) t.take();
-  t.step(Math.min(0.1, dt)); if (t.track.length > 50) t.track.splice(0, 40); if (t.nodes.length > 30) t.nodes.splice(0, 20); heroDraw();
+  t.step(Math.min(0.1, dt)); if (t.track.length > 50) t.track.splice(0, 40); for (const l of [t.nodes, t.roads]) if (l.length > 30) l.splice(0, 20); heroDraw();
 }
 new IntersectionObserver(e => { hero.seen = e[0].isIntersecting; }).observe($('hero'));
 

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK } from '../js/lines.js';
+import { LINES, BACK, verdict } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -88,6 +88,41 @@ test('the note says where you are, or it’s circled', () => {
 test('no other county has the name of one in the glovebox', () => {
   const names = MAPS.map(m => m.title); for (const s of sets) assert.ok(names.includes(trip(s).copy.title), s.id);
   for (const s of [...days('2026-12-29', 365).map(daySpec), ...any(0, 100), ...any(1, 100), ...any(2, 100)]) { const { w, copy } = trip(s); assert.ok(!names.includes(copy.title), `${s.id} is ${copy.title}`); assert.ok(w.towns.some(n => w.nodes[n].town.name + ' County' === copy.title), s.id); }
+});
+
+// ---- The card at the end ----
+// Drives `path` the way anybody could, with the buttons: the right word when the driver asks, and Easy on gravel and from a little before the tracks if it's `gently`.
+const drive = (b, path, gently) => {
+  const t = new Trip(b.w, b.setup); t.go();
+  for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
+    if (t.asked && !t.call) { const o = t.ways(); t.say(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); }
+    const at = t.dir > 0 ? t.s : t.e.len - t.s; if (gently) t.setPace(t.e.cls === 'gravel' || t.e.crossings.some(c => c.kind === 'rail' && (t.dir > 0 ? c.s - at : at - c.s) > -0.02 && Math.abs(c.s - at) * 135 < 28) ? 'easy' : 'cruise');
+    t.tick(1 / 30); t.take();
+  }
+  assert.equal(t.state, 'arrived', b.id); assert.deepEqual(t.roads, path, b.id); return t;
+};
+test('what the card says about the short way is what happens if you drive it', () => {
+  const said = {}, minutes = t => Math.floor(t.clock) - t.start;
+  for (const b of [...sets, ...days('2026-12-29', 60).map(daySpec), ...any(1, 20), ...any(2, 20)].map(trip)) {
+    const who = BACK[b.sleeper].who, good = drive(b, b.par.path), line = verdict(b.par, good, who); assert.equal(good.woke, 0, b.id); assert.equal(minutes(good), Math.floor(b.par.minutes), b.id + ': the minutes on the card are the minutes on the dash');
+    if (!b.par.shortcut) { assert.equal(line, null, b.id); continue; }
+    const path = b.par.quick.path, soft = drive(b, path, true), hard = drive(b, path), saved = b.par.minutes - (soft.clock - soft.start), what = `${b.id}: ${line} (${saved.toFixed(1)} minutes saved, woke ${soft.woke})`;
+    const n = +(line?.match(/There’s a way (\d+) minutes? quicker/)?.[1] ?? 0); if (n) assert.ok(n === minutes(good) - minutes(soft) && saved > 0.9 && !soft.woke, what);
+    if (n) assert.equal(/same corner twice/.test(line), soft.repeat, what); if (/if you go easy/.test(line)) { assert.equal(/on the gravel/.test(line), path.some(e => b.w.edges[e].cls === 'gravel'), what); assert.equal(/over the tracks/.test(line), soft.tracks > 0, what); }
+    if (/about the same/.test(line)) assert.ok(Math.abs(saved) < 1.1 && !soft.woke, what); if (/no quicker/.test(line)) assert.ok(saved < -0.9 && !soft.woke, what); if (/Even taken gently/.test(line)) assert.ok(soft.woke > 0, what);
+    assert.match(verdict(b.par, soft, who), soft.woke ? /^That was the short way/ : minutes(soft) < minutes(good) ? /^You took the short way, and gently enough. It was quicker, too.$/ : /^You took the short way, and gently enough.$/, what);
+    assert.match(verdict(b.par, hard, who), hard.woke ? /^That was the short way/ : /^You took the short way, and gently enough/, what);
+    const kind = line?.replace(/\d+ minutes?/, 'N minutes').replace(who, 'them'); said[kind] = (said[kind] ?? 0) + 1;
+  }
+  for (const k of [/if you go easy on the gravel/, /over the tracks/, /no quicker/, /about the same/, /same corner twice/]) assert.ok(Object.keys(said).some(s => k.test(s)), `${k} never comes up: ${JSON.stringify(said)}`);
+});
+test('and it never says you did worse than you did', () => {
+  const gently = { minutes: 20.2, woke: 0, repeat: false, gravel: true, tracks: false }, par = { path: [1, 2, 3], minutes: 24.9, shortcut: true, quick: { path: [1, 4], gently } }, did = (roads, mins, woke = 0) => ({ roads, start: 600, clock: 600 + mins, woke }), say = (t, over = {}, g = {}) => verdict({ ...par, ...over, quick: { ...par.quick, gently: { ...gently, ...g } } }, t, 'the baby');
+  assert.equal(say(did([1, 2, 3], 24.9)), 'There’s a way 4 minutes quicker, if you go easy on the gravel.'); assert.equal(say(did([1, 2, 3], 24.9), {}, { tracks: true, minutes: 23.8 }), 'There’s a way 1 minute quicker, if you go easy on the gravel and over the tracks.'); assert.equal(say(did([1, 5, 3], 31), {}, { gravel: false, tracks: true }), 'There’s a way 4 minutes quicker, if you go easy over the tracks.');
+  assert.equal(say(did([1, 4], 20.2)), 'You took the short way, and gently enough. It was quicker, too.'); assert.equal(say(did([1, 4], 26)), 'You took the short way, and gently enough.'); assert.equal(say(did([1, 4], 17, 1)), 'That was the short way. Easy on the gravel, and the baby would’ve slept.'); assert.equal(say(did([1, 4], 17, 1), {}, { woke: 1 }), 'That was the short way. The baby noticed.');
+  assert.equal(say(did([1, 5, 3], 23.9)), 'Yours was quicker.'); assert.equal(say(did([1, 5, 3], 23.9, 2)), 'Yours was quicker. The baby noticed.'); assert.equal(say(did([1, 5, 3], 23.9), { shortcut: false }), 'Yours was quicker.');
+  assert.equal(say(did([1, 5, 3], 30), {}, { repeat: true }), 'There’s a way 4 minutes quicker, but it goes past the same corner twice.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 25.2 }), 'The short way’s rough. Taken gently, it’s about the same.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 28 }), 'The short way’s rough. Taken gently, it’s no quicker.'); assert.equal(say(did([1, 5, 3], 30), {}, { woke: 1 }), 'The short way’s rough. Even taken gently, it wakes the baby.');
+  assert.equal(say(did([1, 2, 3], 24.95), { shortcut: false }), null); assert.equal(say(did([1, 2, 3], 24.2)), 'There’s a way 4 minutes quicker, if you go easy on the gravel.', 'the good way is never quicker than itself');
 });
 
 // What goes past between setting off and the first junction: the landmarks that are on the map and still there, the bridges, the tracks and the towns.

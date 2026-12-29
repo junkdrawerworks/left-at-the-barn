@@ -4,7 +4,7 @@ import { Scene, signFor, LOOKS } from './scene.js';
 import { PaperMap, FACES } from './map.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
-import { LINES, BACK, line } from './lines.js';
+import { LINES, BACK, line, verdict } from './lines.js';
 import { STAMPS, stamp, bits, kept } from './store.js';
 import * as sound from './sound.js';
 
@@ -259,23 +259,24 @@ function arrived() {
   const s = trip.stamps, back = BACK[built.sleeper], left = Math.floor(trip.due - trip.clock), lateBy = Math.ceil(trip.clock - trip.due), mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(lateBy, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
-  const quick = built.par.quick.path.join(), mine = trip.nodes.join(), head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<h2 id="end-title"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>You</span><button type="button" id="best">Show a good way</button></p>`;
+  const head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
+  $('end').innerHTML = `<h2 id="end-title"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
   $('best').addEventListener('click', showBest); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
-  on.arrived?.(built, mask, { trip, quick, mine }); resize(); map.flat(); $('after').querySelector('button')?.focus({ preventScroll: true });
+  on.arrived?.(built, mask); resize(); map.flat(); $('after').querySelector('button')?.focus({ preventScroll: true });
 }
+const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {
   if (bestShown) return; bestShown = true;
   const w = built.w, pts = []; let n = built.setup.from;
   for (const id of built.par.path) { const e = w.edges[id], p = e.a === n ? e.pts : [...e.pts].reverse(); pts.push(...p); n = e.a === n ? e.b : e.a; }
   map.copy.best = pts;
-  const b = built.par, late = Math.round(b.minutes - b.quick.minutes), key = $('end').querySelector('.key');
-  key.innerHTML = `<span><i></i>You</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.round(b.minutes)} min</span>`;
-  if (b.shortcut && late >= 1) { const p = document.createElement('span'); p.className = 'cut'; p.textContent = `There’s a way ${some(late, 'minute')} quicker, but ${b.quick.woke ? `it would’ve woken ${BACK[built.sleeper].who}` : 'it’s rough'}.`; key.append(p); }
+  const b = built.par, key = $('end').querySelector('.key'), said = verdict(b, trip, BACK[built.sleeper].who);
+  key.innerHTML = `<span><i></i>${yours()}</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.floor(b.minutes)} min</span>`;
+  if (said) { const p = document.createElement('span'); p.className = 'cut'; p.textContent = said; key.append(p); }
   resize(); // the card's grown
 }
 // For the tests and the tools that take the pictures.
