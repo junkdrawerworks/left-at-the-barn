@@ -221,6 +221,14 @@ export function driven(w, setup, path, gently = false) {
   }
   return t.state === 'arrived' ? t : null;
 }
+// What a way takes, for somebody who knows it. Working out a trip asks about the same ones over and over, so they're only driven once.
+const took = new WeakMap();
+function takes(w, setup, path) {
+  const known = took.get(setup) ?? took.set(setup, new Map()).get(setup), key = path.map(e => e + w.edges[e].cls[0]).join(); if (known.has(key)) return known.get(key);
+  const t = driven(w, setup, path); let calls = 0, turns = 0; if (!t) return null;
+  path.slice(0, -1).forEach((e, i) => { const n = w.edges[e].a === w.edges[path[i + 1]].a || w.edges[e].a === w.edges[path[i + 1]].b ? w.edges[e].a : w.edges[e].b; if (w.nodes[n].arms.length > 2) { calls++; if (ways(w, n, e).straight !== path[i + 1]) turns++; } });
+  const it = { path, minutes: t.clock - t.start, miles: t.miles, low: t.low, woke: t.woke, secs: t.t, calls, turns, repeat: t.repeat }; known.set(key, it); return it;
+}
 // The quickest way there that lets them sleep, and what it takes: the trip's best route, and what its due time is set by.
 // With some of the roads driven already (`so`), it's the best of what's left, without going back past anywhere they've been.
 export function par(w, setup, so = null) {
@@ -230,17 +238,14 @@ export function par(w, setup, so = null) {
     const rest = route(w, from, roads.at(-1), setup.to, care, been), path = rest && [...roads.slice(0, -1), ...rest];
     if (!path) return null;
     if (seen.has(path.join())) continue; seen.add(path.join());
-    const t = driven(w, setup, path);
-    if (!t) return null;
-    const took = { path, minutes: t.clock - t.start, miles: t.miles, low: t.low, woke: t.woke, secs: t.t, calls: 0, turns: 0 };
-    path.slice(0, -1).forEach((e, i) => { const n = w.edges[e].a === w.edges[path[i + 1]].a || w.edges[e].a === w.edges[path[i + 1]].b ? w.edges[e].a : w.edges[e].b; if (w.nodes[n].arms.length > 2) { took.calls++; const o = ways(w, n, e); if (o.straight !== path[i + 1]) took.turns++; } });
-    quick ??= took;
-    if (!took.woke && took.low > 18 && !t.repeat && (!best || took.minutes < best.minutes)) best = took;
+    const t = takes(w, setup, path); if (!t) return null;
+    quick ??= t;
+    if (!t.woke && t.low > 18 && !t.repeat && (!best || t.minutes < best.minutes)) best = t;
   }
   const shortcut = !!best && quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3;
-  if (shortcut) { // is it still the quick way for somebody going easy on it?
-    const t = driven(w, setup, quick.path, true);
-    quick.gently = { minutes: t.clock - t.start, woke: t.woke, repeat: t.repeat, gravel: quick.path.some(e => w.edges[e].cls === 'gravel'), tracks: t.tracks > 0 };
+  if (shortcut) { // is it still the quick way for somebody going easy on it? It's worked out when it's asked for, once they've got there
+    const { path } = quick, rough = path.some(e => w.edges[e].cls === 'gravel');
+    quick = { ...quick, get gently() { const t = driven(w, setup, path, true); return { minutes: t.clock - t.start, woke: t.woke, repeat: t.repeat, gravel: rough, tracks: t.tracks > 0 }; } };
   }
   return best && { ...best, quick, shortcut };
 }
