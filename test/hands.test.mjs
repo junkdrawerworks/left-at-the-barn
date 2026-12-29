@@ -69,5 +69,11 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   await page.waitForTimeout(1200); await hear('running', 'on the way'); await menu(3); await page.waitForTimeout(500); assert.equal(await page.isVisible('#home'), true); assert.equal(await locks(), 0, 'home'); await hear('suspended', 'home');
   await page.evaluate(() => { window.refuse = true; barn.go('barlow-1'); }); await page.tap('#go'); assert.equal(await locks(), 0); await driveOn(page, 2); assert.equal((await trip(page)).phase, 'drive', 'a phone that won’t is driven just the same'); await page.context().close();
 }
+{ // Straight from one trip to another, by a link or by Back: the engine isn't left running while the note's being read
+  const page = await open('#barlow-1', { ...PHONE, extra: () => { window.gains = []; const make = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = make.call(this), aim = g.gain.setTargetAtTime; g.gain.setTargetAtTime = function (v, ...when) { g.aim = v; return aim.call(this, v, ...when); }; gains.push(g); return g; }; } });
+  const running = () => page.evaluate(() => gains.some(g => g.aim > 0)), on = id => page.waitForFunction(id => barn.car.inside.built?.id === id, id);
+  for (const [id, go] of [['barlow-2', () => page.evaluate(() => { location.hash = 'barlow-2'; })], ['barlow-1', () => page.goBack()]]) { await page.tap('#go'); await driveOn(page, 4); assert.equal(await running(), true, 'under way'); await go(); await on(id); assert.deepEqual([await running(), (await trip(page)).phase], [false, 'plan'], `parked, on ${id}`); }
+  await page.context().close();
+}
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

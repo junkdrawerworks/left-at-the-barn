@@ -34,7 +34,7 @@ export function openTrip(b, opts = {}) {
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
 export function again() { const { strokes } = map.copy; if (phase === 'end') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
-function tidy() { clearTimeout(sureT); unsure(); screenOn(false); tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
+function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
