@@ -1,5 +1,5 @@
 // Installs it, then takes the network away in every way a phone does:  node test/offline.test.mjs  (needs Playwright)
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -10,6 +10,8 @@ import { root, net, base, unstall, until, settled, ctx, page, problems, cdp, bro
 // index.html; the first 8 hex of the sha1 of those).
 const sw = await readFile(join(root, 'sw.js'), 'utf8');
 const shell = [...sw.match(/SHELL = \[([^\]]*)\]/)[1].replace(/\/\/.*/g, '').matchAll(/'([^']*)'/g)].map(m => m[1]);
+const kept = []; for (const dir of ['js', 'css', 'fonts', 'covers']) for (const f of await readdir(join(root, dir))) if (!f.startsWith('.')) kept.push(`${dir}/${f}`);
+assert.deepEqual(kept.filter(f => !shell.includes(f)), [], 'files the game uses that aren’t in SHELL in sw.js, so it wouldn’t have them offline');
 const all = createHash('sha1');
 for (const f of shell) all.update(createHash('sha1').update(await readFile(join(root, f.endsWith('/') ? f + 'index.html' : f))).digest());
 const files = all.digest('hex').slice(0, 8);
@@ -18,6 +20,13 @@ assert.equal(sw.match(/const FILES = '([0-9a-f]*)'/)?.[1], files, `a file sw.js 
 // It can be installed.
 assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e => e.errorId !== 'in-incognito'), []);
 await page.goto(base);
+
+// A link to it shows its picture, from its own address, and each picture is the size it's said to be.
+const text = f => readFile(join(root, f), 'utf8'), size = async f => { const b = await readFile(join(root, f)); assert.equal(b.toString('latin1', 1, 4), 'PNG', f); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
+const here = `https://${(await text('CNAME')).trim()}/`, og = Object.fromEntries([...(await text('index.html')).matchAll(/<meta property="og:(\w+)" content="([^"]*)"/g)].map(m => [m[1], m[2]]));
+assert.deepEqual([og.url, og.image], [here, here + 'og.png'], 'the address in CNAME'); assert.equal(await size('og.png'), '1200x630');
+const icons = JSON.parse(await text('manifest.webmanifest')).icons.filter(i => i.type === 'image/png'); assert.ok(icons.length >= 3);
+for (const i of icons) assert.equal(await size(i.src), i.sizes, i.src);
 
 // Fits a phone: nothing scrolls sideways.
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the page scrolls sideways on a phone');

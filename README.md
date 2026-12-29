@@ -55,7 +55,7 @@ Before a trip is offered, `par()` in `js/trip.js` drives every sensible way ther
 
 ### Files
 
-- `js/world.js`: a county, and the sums for getting around in it. `js/names.js` has the towns and rivers.
+- `js/world.js`: a county, and the sums for getting around in it. `js/names.js` has the towns and rivers. `js/rng.js` has the random numbers, the same ones on every phone.
 - `js/trip.js`: the car, the clock, the sleeper and the stamps, with nothing to do with the screen.
 - `js/trips.js`: the six maps and their trips, today's trip and the random ones.
 - `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it.

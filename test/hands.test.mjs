@@ -145,6 +145,18 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   await page.waitForTimeout(1200); await hear('running', 'on the way'); await menu(3); await page.waitForTimeout(500); assert.equal(await page.isVisible('#home'), true); assert.equal(await locks(), 0, 'home'); await hear('suspended', 'home');
   await page.evaluate(() => { window.refuse = true; barn.go('barlow-1'); }); await page.tap('#go'); assert.equal(await locks(), 0); await driveOn(page, 2); assert.equal((await trip(page)).phase, 'drive', 'a phone that won’t is driven just the same'); await page.context().close();
 }
+{ // Opened from a link, or from somewhere else and back, nobody's tapped anything yet, so it doesn't ask for sound, which a browser would only refuse and complain about. Set off, and there's the car, and a call
+  const page = await open('#barlow-1', { ...PHONE, extra: () => { window.ears = window.puffs = 0; window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); ears++; window.ac = this; } createBiquadFilter() { puffs++; return super.createBiquadFilter(); } }; } }), grumbles = []; page.on('console', m => { if (/audio/i.test(m.text())) grumbles.push(m.text()); });
+  await page.reload(); await page.waitForFunction(() => window.barn); await page.evaluate(() => { location.hash = 'barlow-2'; }); await page.waitForFunction(() => barn.car.inside.built?.id === 'barlow-2'); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(300);
+  assert.deepEqual([await page.evaluate(() => ears), grumbles], [0, []], 'on a link');
+  await page.tap('#go'); await page.waitForFunction(() => ac.state === 'running'); await driveOn(page, 6, false); const before = await page.evaluate(() => puffs); await page.tap('[data-way=left]'); assert.ok(await page.evaluate(() => puffs) > before, 'a call you can hear'); assert.equal(await page.evaluate(() => ears), 1); assert.deepEqual(grumbles, [], 'all the way');
+  // With the sound off there's none, and none's asked for: switched back on, by the button or in the menu, it's there from then on.
+  for (const on of ['the button', 'the menu']) {
+    if (await page.getAttribute('#sound', 'aria-pressed') === 'true') await page.tap('#sound'); await page.reload(); await page.waitForFunction(() => window.barn?.car.inCar()); await page.tap('#go'); await driveOn(page, 2, false); assert.equal(await page.evaluate(() => ears), 0, 'switched off');
+    if (on === 'the button') await page.tap('#sound'); else { await page.tap('#menu'); await page.getByText('Sound', { exact: true }).tap(); } await page.waitForFunction(() => window.ac?.state === 'running', null, { timeout: 3000 }).catch(() => assert.fail(`${on} didn’t bring the sound back`));
+  }
+  assert.deepEqual(grumbles, [], 'switching it off and on'); await page.context().close();
+}
 { // Straight from one trip to another, by a link or by Back: the engine isn't left running while the note's being read
   const page = await open('#barlow-1', { ...PHONE, extra: () => { window.gains = []; const make = AudioContext.prototype.createGain; AudioContext.prototype.createGain = function () { const g = make.call(this), aim = g.gain.setTargetAtTime; g.gain.setTargetAtTime = function (v, ...when) { g.aim = v; return aim.call(this, v, ...when); }; gains.push(g); return g; }; } });
   const running = () => page.evaluate(() => gains.some(g => g.aim > 0)), on = id => page.waitForFunction(id => barn.car.inside.built?.id === id, id);

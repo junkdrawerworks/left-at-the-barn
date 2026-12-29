@@ -14,6 +14,7 @@ export function wake() { // browsers only allow sound after a tap, so this is ca
   }
   if (ac.state !== 'closed') ac.resume().catch(() => {}); // it may be suspended, or on its way there, or 'interrupted', which is what iOS calls it after a phone call
 }
+export const again = () => { if (ac) wake(); }; // for when it isn't a tap that's brought you here: sound that's been allowed before comes back, and any that hasn't waits for a tap
 const ease = (p, v, t = 0.12) => p.setTargetAtTime(v, ac.currentTime, t);
 export function quiet() { if (bed) for (const g of [bed.eg, bed.road.g, bed.stones.g, bed.rain.g]) ease(g.gain, 0, 0.08); }
 export function rest() { quiet(); clearTimeout(napT); napT = setTimeout(() => { if (ac?.state === 'running') ac.suspend().catch(() => {}); }, 1000); } // nobody's in the car: once it's quiet, nothing's left running

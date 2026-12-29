@@ -112,7 +112,7 @@ function pick({ currentTarget: b }, id, replace) {
 function unpick() { picked?.classList.remove('down'); picked = null; }
 function enter(id) {
   unpick(); const spec = specFor(id); if (!spec) { nowhere(id); return; }
-  sound.setSound(kept.sound); sound.wake();
+  sound.setSound(kept.sound); sound.again();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
   const day = dayIn(b.id); if (day) b.title = dayTitle(day);
@@ -185,11 +185,11 @@ function mapKey() {
     const l = el('div', 'list'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, l);
   });
 }
-function soundOn() { sound.setSound(kept.sound); if (kept.sound) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
+function soundOn(tapped = true) { sound.setSound(kept.sound); if (tapped) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
 $('menu').addEventListener('click', menu);
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
 $('how').addEventListener('click', how);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.wake(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.again(); } });
 
 // ---- What's under a finger looks pressed, until it lifts or slides off ----
 const under = new Map(), up = e => { const b = under.get(e.pointerId); under.delete(e.pointerId); if (b && b !== picked) b.classList.remove('down'); };
@@ -267,7 +267,7 @@ async function share(btn, b, mask, why, day) { // what the card says, which is h
 }
 
 // ---- Off we go ----
-soundOn(); sound.rest();
+soundOn(false);
 const link = inHash(), first = specFor(link)?.id, here = history.state; // a reload is still where it was
 if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
 if (here?.sheet) back(); // but the sheet it had open is gone
