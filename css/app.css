@@ -14,7 +14,7 @@ body { font: 500 16px/1.45 Overpass, system-ui, sans-serif; color: var(--ink); b
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid #1f6fd1; outline-offset: 2px; }
 [tabindex='-1']:focus-visible { outline: none; } /* somewhere to carry on from, and nothing to press */
-@media (pointer: coarse) { :root:not(.keyboard) :focus-visible { outline: none; } } /* a finger needs no ring to say where it is, and one on a call looks like it's been made */
+@media (pointer: coarse) { :root:not(.keyboard) :focus-visible { outline: none; } :root:not(.keyboard) #car :focus-visible { --ring: 0 0 transparent; } } /* a finger needs no ring to say where it is, and one on a call looks like it's been made */
 .nojs { padding: 40px 20px; text-align: center; }
 canvas { display: block; }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -103,7 +103,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #after { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .big { padding-inline: 5px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; box-shadow: var(--ring); }
 
 /* On paper the ring's blue. In the car it's over anything from the sky to the dash, so it's cream with a dark line either side. */
-#car :focus-visible { outline-color: var(--cream); --ring: 0 0 0 6.5px #171412; } #car :is(#note, #end) :focus-visible { outline-color: #1f6fd1; --ring: 0 0 transparent; } #pace :focus-visible { outline-offset: -2px; } #fold:focus-visible { outline-offset: -4px; }
+#car :focus-visible { outline-color: var(--cream); } #car :focus-visible:not([tabindex='-1']) { --ring: 0 0 0 6.5px #171412; } #car :is(#note, #end) :focus-visible { outline-color: #1f6fd1; --ring: 0 0 transparent; } #pace :focus-visible { outline-offset: -2px; } #fold:focus-visible { outline-offset: -4px; }
 
 /* A note on the dashboard, and the end of a trip */
 #note, #end { --in: max(13px, var(--left)); position: absolute; left: calc(50% + (var(--in) - 13px) / 2); bottom: 60px; transform: translateX(-50%) rotate(-.7deg); width: min(100% - var(--in) - 13px, 430px); max-height: calc(100% - 122px - var(--top)); overflow: auto; padding: 11px 16px 10px; background: #fffbe9; background-image: repeating-linear-gradient(transparent 0 23px, rgba(80, 130, 170, .2) 23px 24px); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font: 400 18px/24px var(--hand); }
