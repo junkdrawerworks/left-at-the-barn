@@ -85,6 +85,11 @@ test('the note says where you are, or it’s circled', () => {
   assert.ok(circled > 5 && circled < 40, `${circled} circled because the note could mean two places`);
 });
 
+test('no other county has the name of one in the glovebox', () => {
+  const names = MAPS.map(m => m.title); for (const s of sets) assert.ok(names.includes(trip(s).copy.title), s.id);
+  for (const s of [...days('2026-12-29', 365).map(daySpec), ...any(0, 100), ...any(1, 100), ...any(2, 100)]) { const { w, copy } = trip(s); assert.ok(!names.includes(copy.title), `${s.id} is ${copy.title}`); assert.ok(w.towns.some(n => w.nodes[n].town.name + ' County' === copy.title), s.id); }
+});
+
 // What goes past between setting off and the first junction: the landmarks that are on the map and still there, the bridges, the tracks and the towns.
 const ahead = ({ w, setup }) => {
   const out = [], t = new Trip(w, setup), there = k => !k.gone && !k.fresh;

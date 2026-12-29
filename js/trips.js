@@ -118,7 +118,8 @@ function build(spec) {
   const { setup, p } = trip;
   const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places
   const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
-  const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: ring ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
+  const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
+  const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: ring ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
   return { ...spec, w, setup, par: p, copy, nod: !!spec.nod, look: spec.look ?? 'clear', sleeper: spec.sleeper ?? 'baby', compass: spec.compass !== false,
     place: placeName(w, setup.to) ?? 'the crossroads', leaving: line };
 }
