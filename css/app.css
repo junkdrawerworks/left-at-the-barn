@@ -141,7 +141,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
   #mirror { transform: scale(1.35); transform-origin: top; top: calc(11px + var(--top)); } #chip { right: calc(50% + 102px); top: calc(21px + var(--top)); font-size: 16px; padding: 7px 11px 5px; } #calls button { height: 70px; font-size: 21px; } #controls { padding: 12px 16px calc(14px + var(--foot)) max(16px, var(--left)); } #note, #end { bottom: 84px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
-  #calls button { height: 46px; } #controls { gap: 6px; padding-top: 6px; } #gears button { min-height: 40px; } #go { min-height: 60px; } #note, #end { bottom: 4px; max-height: calc(100% - 8px); z-index: 2; } #note.folded { bottom: 58px; } #sign { top: 58px; } #mirror { transform: scale(.88); transform-origin: top; }
+  #calls button { height: 46px; } #controls { gap: 6px; padding-top: 6px; } #gears button { min-height: 40px; } #go { min-height: 60px; } #note, #end { bottom: 4px; max-height: calc(100% - 8px); z-index: 2; } #note.folded { bottom: 58px; } #sign { top: 58px; } #mirror { transform: scale(.88); transform-origin: top; } #chip { right: calc(50% + 65px); padding-inline: 7px; font-size: 12.5px; }
 }
 /* Upright, on a small phone or with a browser's bars above and below: the map comes first */
 @media (max-aspect-ratio: 1/1) and (max-height: 740px) {
@@ -157,8 +157,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 @media (max-aspect-ratio: 1/1) and (max-height: 552px) { /* four in a column would be up over the dash, so they're two and two, and rubbing out takes turns with looking closer */
   #tools { display: grid; grid-template-columns: 44px 44px; gap: 7px; } #tools [data-tool=near], #tools [data-tool=rub] { position: static; grid-area: 1 / 1; } #tools [data-tool=turn] { grid-area: 1 / 2; } #tools [data-tool=pencil] { grid-area: 2 / 1; } #tools [data-tool=near]:has(~ [data-tool=rub]:not([hidden])) { display: none; }
 }
-@media (max-width: 379px) { #calls button { gap: 4px; } #calls svg { width: 23px; } }
-@media (max-width: 339px) { #bubble:not([hidden], .tucked) + #chip { display: none; } #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
+@media (max-width: 379px) { #chip { right: calc(50% + 71px); padding-inline: 7px; font-size: 12.5px; } #calls button { gap: 4px; } #calls svg { width: 23px; } }
+@media (max-width: 359px), (min-aspect-ratio: 1/1) and (max-width: 649px) { #bubble:not([hidden], .tucked) + #chip { display: none; } #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
 @media (max-width: 359px) { .dial small { letter-spacing: -.02em; } .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 5px; } #calls button { font-size: 15px; } #gears button { padding: 3px 6px 0; font-size: 13px; } #over, #round { max-width: 50px; } #gears > #ask { width: 59px; padding-inline: 1px; } #pace button { padding: 3px 2px 0; font-size: 12.5px; } }
 @media (min-width: 900px) { .hero { height: 400px; } }

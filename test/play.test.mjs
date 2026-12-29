@@ -87,7 +87,7 @@ for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
   for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { barn.car.inside.say('Left, straight or right? Take your time, there’s nobody behind us.', { back }); const p = document.getElementById('bubble').getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left || p.top >= q.bottom, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
   await out();
 }
-// By the road, only the boards that face the car have words on them. The rest are for whoever's coming the other way, and would send you wrong.
+// By the road, only the boards that face the car have words on them. The rest are for whoever's coming the other way, and would send you wrong. And the one that's up on the windshield to be read isn't there twice.
 const boards = await page.evaluate(async () => {
   const [{ Scene, signFor }, { MAPS }, { makeWorld, along, bearing }, { M }] = await Promise.all(['scene', 'trips', 'world', 'trip'].map(f => import(`./js/${f}.js`))), cv = document.createElement('canvas'), s = new Scene(cv), said = [], wrong = []; let signs = 0, towns = 0, here = null;
   s.resize(600, 400, 1); s.sky = s.ground = s.roads = s.hazeOver = () => {}; s.c.fillText = t => said.push(t); s.mesh = function (it, ...a) { if (Math.hypot(it.x - here.x * M, it.y - here.y * M) < 90) Scene.prototype.mesh.call(this, it, ...a); }; // wide, so everything at this junction is in view, and nothing from the next one
@@ -95,9 +95,9 @@ const boards = await page.evaluate(async () => {
     const w = makeWorld(m.world); w.signs = 2; s.show(w, 'clear');
     for (const n of w.nodes) for (const a of n.arms) {
       here = n;
-      const e = w.edges[a.edge], look = (metres, out) => { const at = metres / M, p = along(e, e.a === n.id ? at : e.len - at), away = e.a === n.id === out ? 0 : 180; said.length = 0; s.render({ x: p.x * M, y: p.y * M, h: bearing(p.dx, p.dy) + away }, { t: 1 }); return [said.filter(t => /^[←↑→]/.test(t)).map(t => t.slice(2)).sort().join(), said.filter(t => /^POP/.test(t)).join()]; };
+      const e = w.edges[a.edge], look = (metres, out, read) => { const at = metres / M, p = along(e, e.a === n.id ? at : e.len - at), away = e.a === n.id === out ? 0 : 180; said.length = 0; s.render({ x: p.x * M, y: p.y * M, h: bearing(p.dx, p.dy) + away }, { t: 1, read: read ? `${n.id}:${a.edge}` : '' }); return [said.filter(t => /^[←↑→]/.test(t)).map(t => t.slice(2)).sort().join(), said.filter(t => /^POP/.test(t)).join()]; };
       const mine = n.arms.length > 2 ? signFor(w, n, a).map(x => x.short).sort().join() : ''; if (mine) signs++; if (n.town) towns++;
-      for (const [metres, out, want] of [[55, false, [mine, '']], [110, false, [mine, n.town ? 'POP. ' + n.town.pop : '']], [14, true, ['', '']], [50, true, ['', '']]]) { const got = look(metres, out); if (got.join('|') !== want.join('|')) wrong.push([m.id, n.id, a.edge, metres, out ? 'leaving' : 'coming in', got, want]); }
+      for (const [metres, out, want, read] of [[55, false, [mine, '']], [110, false, [mine, n.town ? 'POP. ' + n.town.pop : '']], [14, true, ['', '']], [50, true, ['', '']], [44, false, ['', ''], true]]) { const got = look(metres, out, read); if (got.join('|') !== want.join('|')) wrong.push([m.id, n.id, a.edge, metres, out ? 'leaving' : 'coming in', got, want]); }
     }
   }
   return { signs, towns, wrong };

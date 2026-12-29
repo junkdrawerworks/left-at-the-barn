@@ -74,7 +74,7 @@ export class Scene {
   render(pose, o = {}) {
     const { c, W, H, L } = this;
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
-    this.t = o.t ?? 0;
+    this.t = o.t ?? 0; this.read = o.read; // the signpost that's up on the windshield to be read, if there is one
     this.h = pose.h; this.sn = Math.sin(pose.h * RAD); this.cs = Math.cos(pose.h * RAD);
     this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, H * 0.86);
     this.sunB = 90 + ((o.clock ?? 840) - 360) / 4; // east at six, south at noon, west at six
@@ -269,6 +269,7 @@ export class Scene {
     const c = this.c, n = it.sign.length;
     this.stand(it, 2 + n * 0.75, 5.6, 1.5 * n, '#8f979a', dark, air, (k, w, h) => {
       if (w < 24) { it.sign.forEach((s, i) => c.fillRect(w * -0.44, h / -2 + (i * 1.5 + 0.55) * k, Math.min(w * 0.88, (s.short.length + 2) * 0.48 * k), 0.5 * k)); return; } // too small for words, so it's a line where they'd be
+      if (it.key === this.read) return;
       c.textAlign = 'left'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, w * -0.44, h / -2 + (i + 0.55) * 1.5 * k, w * 0.9));
     });
   }
@@ -387,7 +388,7 @@ export function dress(w) {
         const e = w.edges[a.edge], out = e.a === n.id ? 1 : -1, p = along(e, out > 0 ? d / M : e.len - d / M), b = bearing(p.dx * out, p.dy * out), x = p.x * M - Math.cos(b * RAD) * off, y = p.y * M - Math.sin(b * RAD) * off;
         const it = { x, y, face: b, m: { faces: [], struts: [], r: 4, tall: 6 }, ...what }; put(it); stake(plot(it, [-wide / 2, wide / 2, 0, 0])); keep(x, y, 5);
       };
-      if (n.arms.length > 2 && w.signs) { const sign = signFor(w, n, a); if (sign.length) board(34, 8.4, 5.6, { sign }); }
+      if (n.arms.length > 2 && w.signs) { const sign = signFor(w, n, a); if (sign.length) board(34, 8.4, 5.6, { sign, key: `${n.id}:${a.edge}` }); }
       if (n.town) { const wide = plate(n.town.name); board(78, set.roads[a.edge].half + 1 + wide / 2, wide, { town: { ...n.town } }); }
     }
     if (n.town && n.town.size > 1) { // its water tower, with its name on, behind the houses
