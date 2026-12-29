@@ -81,5 +81,29 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   for (const [on, off] of [['right', 'left'], ['cruise', 'easy'], ['over', 'left'], ['ask', 'left']]) { assert.notEqual(look[on][0], look[off][0], `${on} and ${off}`); assert.notEqual(look[on][0], look[on][1]); } for (const [k, v] of Object.entries(look)) assert.equal(v[2], '1px', k); await page.context().close();
 }
 
+// ---- What a screen reader gets ----
+{
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 } }), cdp = await page.context().newCDPSession(page); await page.evaluate(() => barn.car.inside.stop());
+  const tree = async () => { // everything it's told, in the order it comes to it
+    const { nodes } = await cdp.send('Accessibility.getFullAXTree'), by = new Map(nodes.map(n => [n.nodeId, n])), walk = n => [n, ...(n.childIds ?? []).flatMap(i => (by.has(i) ? walk(by.get(i)) : []))];
+    return walk(nodes[0]).filter(n => !n.ignored && !['generic', 'none', 'InlineTextBox'].includes(n.role?.value)).map(n => ({ role: n.role.value, name: n.name?.value ?? '', about: n.description?.value ?? '', on: n.properties?.some(p => p.name === 'focused' && p.value.value) }));
+  }, heard = () => page.textContent('#heard'), frames = n => page.evaluate(n => { for (let i = 0; i < n; i++) barn.car.tick(1 / 30); barn.car.inside.draw(); }, n);
+  // Before you go: the note, all of it, on the button that's waiting to be pressed.
+  let t = await tree(); const go = t.find(n => n.name === 'Set off'); assert.ok(go.on); assert.match(go.about, /You have the rings The wedding can’t start without them\. From the corner by the red barn, heading north on the county road\. To the corner by the church, by 3:00/); assert.ok(t.some(n => n.role === 'heading' && n.name === 'You have the rings')); assert.ok(t.some(n => n.name === 'Compass: north')); assert.ok(t.some(n => n.name === 'In the mirror: the baby, fast asleep')); assert.equal(await heard(), '');
+  // At the junction: the question, and the signpost as a sentence, each once and in the one place that's read out.
+  await page.click('#go'); assert.match(await heard(), /Watch for things that are on the map/); await page.evaluate(() => { window.read = []; new MutationObserver(() => window.read.push(document.getElementById('heard').textContent)).observe(document.getElementById('heard'), { childList: true }); }); await page.evaluate(async () => { const { car } = barn, t = car.inside.trip; while (!t.asked) { car.tick(1 / 30); await null; } car.inside.draw(); });
+  const sign = 'Signpost: Left, Ember, Route 24, 5 miles. Straight on, Rushlight, 7 miles. Right, Satchel, Route 24, 2 miles.', read = await page.evaluate(() => window.read); assert.equal(read.filter(x => x.includes(sign)).length, 1, read.join(' / ')); assert.equal(read.filter(x => /Which way\?/.test(x)).length, 1, read.join(' / '));
+  t = await tree(); assert.equal(t.filter(n => n.role === 'image' && n.name === sign).length, 1); assert.equal(t.filter(n => n.role === 'status').length, 1); assert.ok(!t.some(n => n.role === 'StaticText' && /^(Ember|Rushlight|Which way\?)$/.test(n.name)), 'and not in bits as well'); assert.equal(t.filter(n => n.role === 'StaticText' && /Which way\?/.test(n.name)).length, 1);
+  // Said again, it's news again. Said together, it's all there. From the back, it says so.
+  await page.evaluate(async () => { const { say } = barn.car.inside; window.read = []; say('Left it is.'); await null; await null; say('Left it is.'); await null; await null; say('One.'); say('Two.', { back: true }); }); const again = await page.evaluate(() => window.read); assert.deepEqual([again.length, new Set(again).size, again[0].trim(), again[1].trim(), again[2]], [3, 3, 'Left it is.', 'Left it is.', 'One. From the back: Two.']);
+  // The mirror and the compass say what they show, and only change when that does.
+  await page.evaluate(() => { window.marks = []; new MutationObserver(l => window.marks.push(...l.map(m => m.target.id))).observe(document.getElementById('car'), { subtree: true, attributeFilter: ['aria-label'] }); }); await frames(90); assert.deepEqual(await page.evaluate(() => window.marks), []);
+  for (const [nap, says] of [[70, 'asleep'], [50, 'only just asleep'], [35, 'stirring'], [0, 'awake']]) { await page.evaluate(nap => { const { trip: t, draw } = barn.car.inside; t.lose(t.nap - nap); draw(); }, nap); assert.equal((await page.getAttribute('#mirror', 'aria-label')).replace(', and somebody behind you', ''), `In the mirror: the baby, ${says}`); }
+  await page.evaluate(() => { barn.car.call('right'); for (let i = 0; i < 300; i++) barn.car.tick(1 / 30); barn.car.inside.draw(); }); assert.match(await page.getAttribute('#ball', 'aria-label'), /^Compass: (south-|north-)?east$/);
+  // And at the end the result comes straight after the heading it's on, and there's nothing left over from the road.
+  await page.evaluate(() => barn.go('barlow-1', true)); await settled(page); await page.click('#go'); await driveOn(page, 300); t = await tree(); const i = t.findIndex(n => n.role === 'heading'); assert.ok(t[i].on); assert.match(t[i].about, /^On time, with \d+ minutes to spare The baby slept the whole way Never lost$/); assert.match(t.slice(i + 1).filter(n => n.role === 'StaticText' && n.name !== t[i].name).slice(0, 3).map(n => n.name).join('/'), /^On time, with \d+ minutes to spare\/The baby slept the whole way\/Never lost$/); assert.equal(await heard(), '');
+  await page.evaluate(() => barn.go('vesper-3', true)); assert.equal(await page.getAttribute('#ball', 'aria-label'), 'Compass: stuck'); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

@@ -17,6 +17,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 @media (pointer: coarse) { :root:not(.keyboard) :focus-visible { outline: none; } } /* a finger needs no ring to say where it is, and one on a call looks like it's been made */
 .nojs { padding: 40px 20px; text-align: center; }
 canvas { display: block; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- The glovebox ---- */
 .hero { position: relative; height: min(44vh, 380px); overflow: hidden; background: #8ebfd2; }

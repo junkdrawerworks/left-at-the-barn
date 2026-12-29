@@ -42,7 +42,7 @@ function setup() {
   tidy(); changed = performance.now(); last = '';
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
-  hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
+  hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
   $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
@@ -50,7 +50,6 @@ function setup() {
   $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
   $('note').querySelector('.by span').textContent = `${built.place}, by ${due}.${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`;
   $('due').textContent = 'there by ' + due; $('ball').classList.toggle('none', !built.compass);
-  $('mirror').setAttribute('aria-label', '');
   dials(true); calls(); paces();
 }
 export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
@@ -72,12 +71,16 @@ async function screenOn(v) {
 
 // ---- The driver, and the back seat ----
 function say(text, { back = false, hold = false, tip = '', secs = 0, then = '' } = {}) {
-  const b = $('bubble'); b.hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat(); $('chip').hidden = hold || !unanswered(); if (!back) last = text;
+  const b = $('bubble'); b.hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat(); $('chip').hidden = hold || !unanswered(); if (!back) last = text; aloud((back ? 'From the back: ' : '') + text);
   spoke = { hold, tip, then, left: (secs || (hold ? 1.2 : 2.2) + text.length * 0.045) * (trip.relaxed ? 2 : 1) };
 }
 export const lastSaid = () => last;
 const unanswered = () => phase === 'drive' && trip.asked && !trip.call; // the driver's asked which way, and still doesn't know: whatever else is said, that's still up by the mirror
-// Asked, and long enough ago to have been read: it gets out of the road's way, up by the mirror. The words stay in the page for a screen reader, which has no need to hear them twice.
+// For anybody who's listening to the page: one line that's always there, with what's said and what the signpost says. Whatever comes at the same moment goes in together, so none of it's lost.
+let aired = [];
+function aloud(text) { if (aired.push(text) === 1) queueMicrotask(air); }
+function air() { if (!aired.length) return; const text = aired.join(' '); aired = []; $('heard').textContent = text + (text === $('heard').textContent ? '\u00a0' : ''); } // said again, it's news again
+// Asked, and long enough ago to have been read: it gets out of the road's way, up by the mirror.
 function tuck() { $('bubble').classList.add('tucked'); $('chip').hidden = false; }
 // Beside the signpost and clear of the dash. On a narrow phone it goes under the sign, or in smaller writing, when there isn't the room.
 function seat() {
@@ -192,7 +195,7 @@ function dials(force) {
   put('clock', clockText(trip.clock)); put('miles', Math.max(0, trip.miles - zero).toFixed(1));
   $('clock').parentElement.classList.toggle('late', trip.spare < 0);
 }
-const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], NAMES = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 function ball(h) { // the little ball compass stuck to the dash
   const cv = $('compass'), c = cv.getContext('2d'), d = cv.d || 1, W = cv.width / d, H = cv.height / d; c.setTransform(d, 0, 0, d, 0, 0);
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d0c0c'); g.addColorStop(0.5, '#33302d'); g.addColorStop(1, '#0d0c0c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -207,7 +210,7 @@ function ball(h) { // the little ball compass stuck to the dash
   c.globalAlpha = 1; c.fillStyle = '#ffd98a'; c.fillRect(W / 2 - 0.9, 0, 1.8, H * 0.13); c.fillRect(W / 2 - 0.9, H * 0.72, 1.8, H);
 }
 const ARROW = { left: 'M10 3v6h11v6H10v6L1 12z', straight: 'M3 11h6v11h6V11h6L12 1z', right: 'M14 3v6H3v6h11v6l9-9z' };
-const badge = n => `<svg class="r" viewBox="0 0 30 28" aria-label="Route ${n}"><path d="M4 2q5.5 2.4 11 0q5.5 2.4 11 0l2.6 4.4q-1.6 5 .2 9.6Q27 23 15 27Q3 23 1.200 16q1.800-4.6.2-9.6z" fill="#fffdf5" stroke="#2f2a26" stroke-width="1.6"/><text x="15" y="18.5" text-anchor="middle" font-size="${n > 99 ? 11 : 13.5}" font-weight="800" fill="#2f2a26">${n}</text></svg>`;
+const badge = n => `<svg class="r" viewBox="0 0 30 28"><path d="M4 2q5.5 2.4 11 0q5.5 2.4 11 0l2.6 4.4q-1.6 5 .2 9.6Q27 23 15 27Q3 23 1.200 16q1.800-4.6.2-9.6z" fill="#fffdf5" stroke="#2f2a26" stroke-width="1.6"/><text x="15" y="18.5" text-anchor="middle" font-size="${n > 99 ? 11 : 13.5}" font-weight="800" fill="#2f2a26">${n}</text></svg>`;
 const sight = () => (LOOKS[built.look].far < 160 ? 62 : 95); // how many metres off a sign can be read, in this weather
 function signs() {
   const w = built.w, n = w.nodes[trip.node], d = trip.left, far = sight(), el = $('sign');
@@ -216,8 +219,10 @@ function signs() {
   if (el.dataset.k === key) return; el.dataset.k = key;
   const list = near && trip.node !== trip.to && w.signs ? signFor(w, n, n.arms.find(a => a.edge === trip.e.id)) : [];
   if (!near || (!list.length && !n.town)) { el.hidden = true; room(0, 0); seat(); return; }
-  el.innerHTML = (n.town ? '<b class="t"></b>' : '') + list.map(s => `<div><svg class="a" viewBox="0 0 24 24" aria-label="${s.way}"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
+  el.innerHTML = (n.town ? '<b class="t" aria-hidden="true"></b>' : '') + list.map(s => `<div aria-hidden="true"><svg class="a" viewBox="0 0 24 24"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
   if (n.town) el.querySelector('.t').textContent = n.town.name; [...el.querySelectorAll('.n')].forEach((x, i) => { x.textContent = list.filter(s => s.town)[i].town; });
+  const says = `Signpost: ${[n.town?.name, ...list.map(s => [s.way === 'straight' ? 'Straight on' : s.way[0].toUpperCase() + s.way.slice(1), s.town, ...s.routes.map(r => 'Route ' + r), s.town && some(s.miles, 'mile')].filter(Boolean).join(', '))].filter(Boolean).join('. ')}.`;
+  el.setAttribute('aria-label', says); aloud(says);
   el.hidden = false; room(el.offsetWidth + 6, el.offsetHeight + 5); seat(); // what's said keeps clear of it
 }
 function room(w, h) { car.style.setProperty('--sign-w', w + 'px'); car.style.setProperty('--sign-h', h + 'px'); } // how much of the windshield the signpost takes
@@ -227,7 +232,8 @@ function draw() {
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
   scene.render(p, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
-  ball(p.h);
+  ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
+  const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
   drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
 }
@@ -279,17 +285,17 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   const roof = trip.bridge, was = under; under = Math.abs(roof) < 12; if (under && !was) sound.planks(24 / Math.max(5, trip.v));
   if (roof < 45 && roof > 12 && free() && once('covered' + trip.e.id)) say(line(LINES.covered));
   tail = Math.min(1, Math.max(0, tail + dt * (trip.waited > 4 ? 0.9 : -1.4))); // somebody's come up behind, a while before they honk
-  turnable(); hum -= dt; if (hum < 0) { hum = 0.12; sound.drive({ v: trip.v, gravel: trip.rough, rain: LOOKS[built.look].rain && !under }); }
+  turnable(); air(); hum -= dt; if (hum < 0) { hum = 0.12; sound.drive({ v: trip.v, gravel: trip.rough, rain: LOOKS[built.look].rain && !under }); }
 }
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; changed = performance.now(); hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
+  phase = 'end'; changed = performance.now(); hush(); aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<h2 id="end-title" tabindex="-1"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
+  $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;

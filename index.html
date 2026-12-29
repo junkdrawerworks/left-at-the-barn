@@ -47,11 +47,12 @@
   <div id="car" hidden>
     <div id="glass">
       <canvas id="view" aria-hidden="true"></canvas>
-      <canvas id="mirror" role="img" aria-label=""></canvas>
+      <canvas id="mirror" role="img" aria-label="The mirror"></canvas>
       <button id="menu" class="knob" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 5v14" stroke="currentColor" stroke-width="4.4"/></svg></button>
       <button id="sound" class="knob" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
-      <div id="sign" hidden></div>
-      <p id="bubble" role="status" aria-live="polite" hidden></p>
+      <p id="heard" class="unseen" role="status"></p>
+      <div id="sign" role="img" hidden></div>
+      <p id="bubble" aria-hidden="true" hidden></p>
       <p id="chip" aria-hidden="true" hidden>Which way?</p>
       <div id="dash">
         <div class="dial"><b id="clock">2:00</b><small id="due">there by 2:30</small></div>
@@ -83,7 +84,7 @@
         <button type="button" id="round">Turn round</button>
         <button type="button" id="ask">Ask</button>
       </div>
-      <button type="button" id="go" hidden>Set off</button>
+      <button type="button" id="go" hidden aria-describedby="note">Set off</button>
       <div id="after" hidden></div>
     </div>
   </div>
