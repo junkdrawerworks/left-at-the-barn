@@ -7,6 +7,8 @@ const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the co
 const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
 
 const READS = 40; // screen pixels to a mile: the names are as big as they need to be
+const BUTTON = 56; // screen pixels: a round button and the gap beside it
+const NUDGES = []; for (let x = 0; x >= -BUTTON; x -= 4) for (let y = -BUTTON; y <= BUTTON; y += 4) NUDGES.push([Math.abs(x) + Math.abs(y), x, y]); NUDGES.sort((a, b) => a[0] - b[0]);
 const SLIP = 24;  // screen pixels: anything shorter than this wasn't meant for a line
 const RING = 30;  // room for a circle, and what's written over it
 const print = k => Math.pow(k / 30, 0.62); // print gets bigger as you lean in, but not as fast as the ground does, so leaning in makes room
@@ -18,6 +20,7 @@ export class PaperMap {
     this.cv = canvas; this.c = canvas.getContext('2d'); this.onTap = onTap;
     this.view = { x: 0, y: 0, k: 30, rot: 0 };
     this.mode = 'hand'; // or 'pencil'
+    this.buttons = []; // the middles of the round ones that sit on the map
     this.pad = { l: 0, r: 0, t: 0, b: 0 }; // what's under a notch: the paper can lie there, but it's laid out in the rest
     this.hands = new Map();
     this.enabled = true;
@@ -54,17 +57,34 @@ export class PaperMap {
     this.openK = this.fitK > wide * 0.88 ? this.fitK : Math.max(this.fitK, Math.min(wide, this.fitK * 1.4, READS, tall ? (this.ch - 2 * RING * print(this.fitK)) / tall : Infinity));
   }
   // It's either lying the way it opened, or 'flat' (the whole sheet), or it's however somebody's left it.
-  lay(how) { if (!this.cw) return; this.stop(); this.lying = how; this.measure(); Object.assign(this.view, this.spread(how)); this.settle(); this.draw(); }
+  lay(how) { if (!this.cw) return; this.stop(); this.lying = how; this.measure(); this.spread(how); this.draw(); }
   spread(how) {
     const p = this.paper, see = this.copy.see, mid = k => see.reduce((t, n) => t + n[k], 0) / see.length;
-    return how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK };
+    Object.assign(this.view, how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK }); this.settle(); this.dodge();
   }
-  settle() { // keep some paper under the glass
-    const v = this.view, p = this.paper;
-    v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
-    const a = v.rot * Math.PI / 180, cw = Math.abs(Math.cos(a)) * this.cw + Math.abs(Math.sin(a)) * this.ch, ch = Math.abs(Math.sin(a)) * this.cw + Math.abs(Math.cos(a)) * this.ch;
-    const hold = (at, lo, size, seen) => (seen >= size ? lo + size / 2 : Math.max(lo + seen / 2, Math.min(lo + size - seen / 2, at)));
-    v.x = hold(v.x, p.x, p.w, cw / v.k); v.y = hold(v.y, p.y, p.h, ch / v.k);
+  settle() { // keep the paper in your lap: edge to edge if it's big enough, and a little further left or up if you want what's under the buttons
+    const v = this.view, p = this.paper, a = v.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
+    const dx = (p.x + p.w / 2 - v.x) * v.k, dy = (p.y + p.h / 2 - v.y) * v.k; // from the middle of your lap to the middle of the paper
+    const hold = (at, size, seen) => { const over = Math.max(0, (size * v.k - seen) / 2); return Math.max(-over - BUTTON, Math.min(over, at)); }, c = Math.abs(cos), s = Math.abs(sin);
+    const x = hold(dx * cos - dy * sin, p.w * c + p.h * s, this.cw), y = hold(dx * sin + dy * cos, p.w * s + p.h * c, this.ch);
+    v.x = p.x + p.w / 2 - (x * cos + y * sin) / v.k; v.y = p.y + p.h / 2 - (y * cos - x * sin) / v.k;
+  }
+  slide(x, y) { const v = this.view, a = v.rot * Math.PI / 180; v.x -= (x * Math.cos(a) + y * Math.sin(a)) / v.k; v.y -= (y * Math.cos(a) - x * Math.sin(a)) / v.k; } // so many pixels across and down
+  // Laid down, no town and neither circle is under a button: the paper goes over as little as it takes. `buttons` are their middles.
+  dodge() {
+    if (!this.buttons.length) return;
+    const v = this.view, at = { ...v }, g = print(v.k), side = Math.abs(Math.round(v.rot / 90)) % 2, { circle, start, see } = this.copy, ends = new Set(see.map(n => n.id));
+    const dots = this.w.nodes.filter(n => n.town).map(n => [n, 6 * g, ends.has(n.id)]).concat([circle, start].filter(Boolean).map(o => [o, 15 * g, true])), names = this.labels.filter(l => l.wide).map(l => [l, l.wide * 15 * g, l.size * 0.46 * g]);
+    let best = null;
+    for (const [far, x, y] of NUDGES) {
+      if (best && far >= best.bad) break;
+      Object.assign(v, at); this.slide(x, y); const { x: x0, y: y0 } = v; this.settle(); if (Math.hypot(v.x - x0, v.y - y0) * v.k > 1) continue;
+      let bad = far; const under = (px, py, w, h) => this.buttons.some(([bx, by]) => Math.hypot(bx - Math.max(px - w, Math.min(px + w, bx)), by - Math.max(py - h, Math.min(py + h, by))) < 23);
+      for (const [o, r, end] of dots) { const [px, py] = this.toScreen(o.x, o.y); if (under(px, py, r, r) || px < r || px > this.ox * 2 - r) bad += 1000; if (end && (py < r || py > this.oy * 2 - r)) bad += 3000; }
+      for (const [l, w, h] of names) { const [px, py] = this.toScreen(l.x, l.y), [a, b] = side ? [h, w] : [w, h]; if (under(px, py, a, b)) bad += 40; if (px < a) bad += 60; }
+      if (!best || bad < best.bad) best = { bad, x: v.x, y: v.y };
+    }
+    Object.assign(v, at, best && { x: best.x, y: best.y });
   }
   toMap(px, py) { const v = this.view, a = -v.rot * Math.PI / 180, x = (px - this.ox) / v.k, y = (py - this.oy) / v.k; return [v.x + x * Math.cos(a) - y * Math.sin(a), v.y + x * Math.sin(a) + y * Math.cos(a)]; }
   toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.ox + dx * Math.cos(a) - dy * Math.sin(a), this.oy + dx * Math.sin(a) + dy * Math.cos(a)]; }
@@ -78,7 +98,7 @@ export class PaperMap {
   // From how it's lying to how it ought to be. That's worked out first, so there's one place it ends up, however it got there.
   move(to, open) {
     const v = this.view, from = { ...v }; this.stop();
-    Object.assign(v, to); this.measure(); if (this.lying) Object.assign(v, this.spread(this.lying)); else if (open) v.k = this.openK; this.settle();
+    Object.assign(v, to); this.measure(); if (this.lying) this.spread(this.lying); else { if (open) v.k = this.openK; this.settle(); }
     const end = this.going = { ...v }, t0 = performance.now(); Object.assign(v, from);
     const go = now => {
       const t = Math.max(0, Math.min(1, (now - t0) / 260)), e = t * t * (3 - 2 * t); for (const k in end) v[k] = from[k] + (end[k] - from[k]) * e;
@@ -357,7 +377,7 @@ function place(w, c, notes = []) {
       const cx = n.x + dx * (tw / 2 + far * (dy ? 0.6 : 1)), cy = n.y + dy * (h / 2 + far * (dx ? 0.55 : 1)), b = [cx - tw / 2 - 0.02, cy - h / 2, cx + tw / 2 + 0.02, cy + h / 2];
       const k = cost(b) + extra + far * 6; if (!best || k < best.k) best = { k, cx, cy, b };
     }
-    busy.push(best.b); out.push({ text: n.town.name, x: best.cx, y: best.cy, size, font, color: C.ink });
+    busy.push(best.b); out.push({ text: n.town.name, x: best.cx, y: best.cy, size, font, color: C.ink, wide: tw });
   }
   // One or two shields to a highway, on the longest clear stretches.
   for (const num of w.routes ?? []) {

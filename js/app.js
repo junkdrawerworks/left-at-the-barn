@@ -122,6 +122,7 @@ addEventListener('popstate', e => {
   else { const h = inHash(), to = s.trip ?? specFor(h)?.id ?? h; if (to) { if (id !== to) enter(to); } else if (id) leave(); }
   if (ours?.then) setTimeout(ours.then);
 });
+$('note').addEventListener('click', () => { if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere on it
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
 
 // ---- Sheets ----

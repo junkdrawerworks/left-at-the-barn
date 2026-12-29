@@ -42,7 +42,7 @@ function setup() {
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; $('round').disabled = true;
   const due = clockText(built.setup.due), nod = built.nod;
-  $('note').innerHTML = `<h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
+  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
   $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
   $('note').querySelector('.by span').textContent = `${built.place}, by ${due}.${built.compass ? '' : ' The compass is stuck.'}`;
@@ -50,6 +50,7 @@ function setup() {
   $('mirror').setAttribute('aria-label', '');
   dials(true); calls(); paces();
 }
+export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
 export function setOff() {
   if (phase !== 'plan') return;
   phase = 'drive'; car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
@@ -69,16 +70,21 @@ async function screenOn(v) {
 
 // ---- The driver, and the back seat ----
 function say(text, { back = false, hold = false, secs = 0 } = {}) {
-  const b = $('bubble'); b.hidden = true; b.textContent = text; b.classList.toggle('back', back); void b.offsetWidth; b.hidden = false; seat();
-  spoke = { hold, left: secs || 2.2 + text.length * 0.045 };
+  const b = $('bubble'); b.hidden = true; $('chip').hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat();
+  spoke = { hold, left: secs || (hold ? 1.2 : 2.2) + text.length * 0.045 };
 }
+// Asked, and long enough ago to have been read: it gets out of the road's way, up by the mirror. The words stay in the page for a screen reader, which has no need to hear them twice.
+function tuck() { $('bubble').classList.add('tucked'); $('chip').hidden = false; }
 // Beside the signpost and clear of the dash. On a narrow phone it goes under the sign, or in smaller writing, when there isn't the room.
 function seat() {
   const b = $('bubble'), glass = $('glass').getBoundingClientRect(), dash = $('dash').getBoundingClientRect().top, post = $('sign'); if (b.hidden) return;
-  const tight = !post.hidden && glass.width - post.offsetWidth < 160; b.classList.remove('under', 'small');
-  for (const how of tight ? [['under'], [], ['under', 'small'], ['small']] : [[], ['small'], ['under', 'small']]) { b.classList.remove('under', 'small'); b.classList.add(...how); if (b.offsetTop + b.offsetHeight + glass.top <= dash) return; }
+  const tight = !post.hidden && glass.width - post.offsetWidth < 160; b.style.width = '';
+  for (const how of tight ? [['under'], [], ['under', 'small'], ['small']] : [[], ['small'], ['under', 'small']]) { b.classList.remove('under', 'small'); b.classList.add(...how); if (b.offsetTop + b.offsetHeight + glass.top <= dash) break; }
+  // The box is only as wide as its longest line: the lines are evened out, and the box doesn't follow them by itself.
+  const words = document.createRange(), at = getComputedStyle(b), k = b.getBoundingClientRect().width / b.offsetWidth || 1; words.selectNodeContents(b);
+  b.style.width = `${Math.ceil(Math.max(...[...words.getClientRects()].map(r => r.width / k)) + parseFloat(at.paddingLeft) + parseFloat(at.paddingRight)) + 1}px`;
 }
-function hush() { spoke = null; $('bubble').hidden = true; }
+function hush() { spoke = null; $('bubble').hidden = $('chip').hidden = true; }
 const once = k => !told.has(k) && told.add(k);
 
 function heard(e) {
@@ -146,12 +152,16 @@ export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 // ---- What's drawn ----
 export function resize() {
   if (car.hidden || !built) return;
-  if (phase !== 'drive') { const card = `${$(phase === 'end' ? 'end' : 'note').scrollHeight}px`; if (car.style.getPropertyValue('--card') !== card) car.style.setProperty('--card', card); }
+  if (phase !== 'drive') { // folded or not, the note has its room, so nothing else moves when it folds
+    const el = $(phase === 'end' ? 'end' : 'note'), away = el.classList.contains('folded'); el.classList.remove('folded'); const card = `${el.scrollHeight}px`; el.classList.toggle('folded', away);
+    if (car.style.getPropertyValue('--card') !== card) car.style.setProperty('--card', card);
+  }
   const at = getComputedStyle(car), [top, right, foot, left] = ['--top', '--right', '--foot', '--left'].map(k => parseFloat(at.getPropertyValue(k)) || 0), lap = $('lap').getBoundingClientRect(), all = car.getBoundingClientRect(), under = v => Math.max(0, v);
   map.pad = { l: under(left - lap.left), r: under(right - all.right + lap.right), t: under(top - lap.top), b: under(foot - all.bottom + lap.bottom) };
   const b = $('view').getBoundingClientRect(); if (b.width) scene.resize(b.width, b.height, sharp);
   skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
+  map.buttons = [...car.querySelectorAll('#tools button:not([data-tool=rub])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2 - lap.x, r.y + r.height / 2 - lap.y]; });
   map.resize(); if (trip) draw();
 }
 let shown = {}, skyline = 0.47;
@@ -179,7 +189,8 @@ const ARROW = { left: 'M10 3v6h11v6H10v6L1 12z', straight: 'M3 11h6v11h6V11h6L12
 const badge = n => `<svg class="r" viewBox="0 0 30 28" aria-label="Route ${n}"><path d="M4 2q5.5 2.4 11 0q5.5 2.4 11 0l2.6 4.4q-1.6 5 .2 9.6Q27 23 15 27Q3 23 1.200 16q1.800-4.6.2-9.6z" fill="#fffdf5" stroke="#2f2a26" stroke-width="1.6"/><text x="15" y="18.5" text-anchor="middle" font-size="${n > 99 ? 11 : 13.5}" font-weight="800" fill="#2f2a26">${n}</text></svg>`;
 function signs() {
   const w = built.w, n = w.nodes[trip.node], d = trip.left, far = LOOKS[built.look].far < 160 ? 62 : 95, el = $('sign');
-  const near = phase === 'drive' && !trip.spin && d < far && (n.town || trip.ready), key = near ? trip.node + ':' + trip.e.id : '';
+  // In clear weather it's up as soon as you're asked, however far off that is, so there's something to answer with.
+  const here = trip.node + ':' + trip.e.id, near = phase === 'drive' && !trip.spin && (d < far || (far === 95 && (trip.asked || el.dataset.k === here))) && (n.town || trip.ready), key = near ? here : '';
   if (el.dataset.k === key) return; el.dataset.k = key;
   const list = near && trip.node !== trip.to && w.signs ? signFor(w, n, n.arms.find(a => a.edge === trip.e.id)) : [];
   if (!near || (!list.length && !n.town)) { el.hidden = true; room(0, 0); seat(); return; }
@@ -229,7 +240,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (phase !== 'drive') return;
   jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs();
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); for (const e of trip.take()) heard(e); unsure(); }
-  if (spoke && !(spoke.hold && !trip.call && trip.asked) && (spoke.left -= dt) < 0) hush();
+  if (spoke && (spoke.left -= dt) < 0) { if (!spoke.hold || trip.call || !trip.asked) hush(); else if ($('chip').hidden) tuck(); }
   if (coach === 1 && trip.t > 5 && once('coach')) say('Watch for things that are on the map. Barns, churches, water towers.', { secs: 5 });
   if (trip.rough && trip.e.id === built.setup.first && trip.t > (coach === 1 ? 5 : 4) && !spoke && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
   if (trip.clock > trip.due && once('late')) say(line(LINES.late));

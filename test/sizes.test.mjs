@@ -16,11 +16,11 @@ const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); awa
   for (const id of await set(page)) { await go(page, id); const [all, seen, top] = await page.evaluate(() => { const n = document.getElementById('note'); return [n.scrollHeight, n.clientHeight, n.getBoundingClientRect().top]; }); if (all > seen || top < 59) cut.push([id, all, seen, top]); }
   assert.deepEqual(cut, [], 'notes cut off'); await page.context().close();
 }
-{ // Sideways, nothing you read or press is under either end, and the map's laid out in the part that shows
+{ // Sideways, nothing you read or press is under either end, and the map's laid out in the part that shows (or a button's width to the left or up, to clear the buttons)
   const page = await phone(852, 393, { top: 0, bottom: 21, left: 59, right: 59 });
   const under = () => page.evaluate(() => {
     const over = [...document.querySelectorAll('#car button, #note, #end, #bubble, #clock, #sign')].filter(b => b.offsetParent && !b.closest('[hidden]')).map(b => [b.id || Object.values(b.dataset)[0] || b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.left < 58 || r.right > 794 || r.bottom > 373).map(([k, r]) => `${k} ${Math.round(r.left)}-${Math.round(r.right)}, down to ${Math.round(r.bottom)}`);
-    const { map } = barn.car.inside, p = map.paper, lap = document.getElementById('map').getBoundingClientRect(); for (const [x, y] of [[p.x, p.y], [p.x + p.w, p.y + p.h]]) { const [a, b] = map.toScreen(x, y); if (a + lap.left > 794 || a < 0 || b < 0 || b + lap.top > 373) over.push(`the map's corner at ${Math.round(a + lap.left)}, ${Math.round(b + lap.top)}`); } return over;
+    const { map } = barn.car.inside, p = map.paper, lap = document.getElementById('map').getBoundingClientRect(); for (const [x, y] of [[p.x, p.y], [p.x + p.w, p.y + p.h]]) { const [a, b] = map.toScreen(x, y); if (a + lap.left > 794 || a < -57 || b < -57 || b + lap.top > 373) over.push(`the map's corner at ${Math.round(a + lap.left)}, ${Math.round(b + lap.top)}`); } return over;
   });
   await go(page, 'barlow-2'); assert.deepEqual(await under(), [], 'planning'); await page.tap('#go'); await driveOn(page, 9, false); assert.equal(await page.isVisible('#bubble'), true); assert.deepEqual(await under(), [], 'driving');
   // A finger still lands where it looks like it does.
@@ -65,6 +65,44 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
     return [seen.size > 60, out];
   }, (await set(page)).filter(id => /-[12]$/.test(id)));
   assert.deepEqual(wrong, [true, []]); await page.context().close();
+}
+
+// ---- Nothing in the way of the road, and nothing under the buttons ----
+for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [852, 393, { top: 0, bottom: 21, left: 59, right: 59 }], [1280, 800]]) {
+  const page = await phone(w, h, insets, '#barlow-1'), at = `at ${w}x${h}`, ids = await set(page); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => barn.car.resize());
+  // The note folds to a tab and back, by its button or a tap anywhere on it, and nothing else moves.
+  const note = () => page.evaluate(() => { const n = document.getElementById('note').getBoundingClientRect(), v = barn.car.inside.map.view, others = ['menu', 'sound', 'mirror', 'clock', 'go', 'map'].map(id => document.getElementById(id).getBoundingClientRect()); return { size: Math.round(n.width * n.height / 1000), over: others.filter(b => b.right > n.left + 1 && b.left < n.right - 1 && b.bottom > n.top + 1 && b.top < n.bottom - 1).length, open: document.getElementById('fold').getAttribute('aria-expanded'), rest: JSON.stringify([v, others]) }; });
+  const open = await note(); await page.getByRole('button', { name: 'The note' }).tap(); const away = await note(); assert.deepEqual([open.open, away.open, away.over, away.rest], ['true', 'false', 0, open.rest], at); assert.ok(away.size < 7 && away.size < open.size / 4, `the tab's small ${at}`);
+  await page.getByRole('button', { name: 'The note' }).tap(); await page.tap('#note .what'); await page.evaluate(() => barn.car.resize()); assert.deepEqual(await note(), away); await page.evaluate(() => { barn.car.again(); }); assert.deepEqual([(await note()).open, (await note()).size], ['true', open.size], 'and it opens unfolded');
+  // Asked: the signpost's up at once in clear weather. The question's only as wide as its words, and before long it's a small thing by the mirror, though it isn't said twice.
+  const asked = await page.evaluate(() => {
+    const { car } = barn, I = car.inside, $ = id => document.getElementById(id), rect = id => $(id).getBoundingClientRect(), hits = (a, b) => a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top; car.setOff(); I.stop(); let n = 0; while (!I.trip.asked && n++ < 9000) car.tick(1 / 30);
+    const b = $('bubble'), r = document.createRange(); r.selectNodeContents(b); const wide = Math.max(...[...r.getClientRects()].map(x => x.width)) * b.offsetWidth / rect('bubble').width, slack = b.clientWidth - wide - 2 * parseFloat(getComputedStyle(b).paddingLeft), sign = !$('sign').hidden, left = I.trip.left, text = b.textContent; let said = 0; const seen = new MutationObserver(l => { said += l.length; }); seen.observe(b, { childList: true, characterData: true, subtree: true });
+    let secs = 0; while ($('chip').hidden && secs < 9) { car.tick(1 / 30); secs += 1 / 30; } said += seen.takeRecords().length; const chip = rect('chip'), over = ['menu', 'mirror', 'sound', 'sign', 'dash'].filter(id => !$(id).hidden && hits(chip, rect(id))), shown = getComputedStyle(b).clipPath;
+    const out = { sign: sign && left > 62, slack: slack < 4 && slack >= 0, soon: secs > 1.5 && secs < 4.2, said, over, tucked: shown !== 'none', still: !b.hidden && b.textContent === text, quiet: $('chip').getAttribute('aria-hidden') };
+    n = 0; while (b.textContent === text && n++ < 1800) car.tick(1 / 30); out.again = [b.classList.contains('tucked'), $('chip').hidden]; n = 0; while ($('chip').hidden && n++ < 300) car.tick(1 / 30); car.call(Object.keys(I.trip.ways())[0]); out.called = [$('chip').hidden]; return out;
+  });
+  assert.deepEqual(asked, { sign: true, slack: true, soon: true, said: 0, over: [], tucked: true, still: true, quiet: 'true', again: [false, true], called: [true] }, at);
+  // Laid down, whichever way round, no town and neither circle is under a button. And anything on the sheet can be slid out from under them.
+  const under = await page.evaluate(ids => {
+    const out = [], { car } = barn, { map } = car.inside, lap = document.getElementById('lap').getBoundingClientRect();
+    for (const id of ids) for (const drive of [false, true]) {
+      barn.go(id); if (drive) car.setOff(); const buttons = [...document.querySelectorAll('#tools button:not([hidden])')].map(b => b.getBoundingClientRect()).map(b => [b.x + b.width / 2 - lap.x, b.y + b.height / 2 - document.getElementById('lap').getBoundingClientRect().y, b.width / 2]);
+      for (let i = 0; i < 4; i++) {
+        const g = Math.pow(map.view.k / 30, 0.62); for (const [o, r, what] of [...car.inside.built.w.nodes.filter(n => n.town).map(n => [n, 5 * g, n.town.name]), [map.copy.circle, 14 * g, 'the circle'], [map.copy.start, 14 * g, 'the start']]) if (o) { const [x, y] = map.toScreen(o.x, o.y); if (buttons.some(([bx, by, br]) => Math.hypot(bx - x, by - y) < br + r)) out.push(`${id}${drive ? ', driving' : ''}, turned ${i * 90}: ${what}`); }
+        map.turn(90);
+      }
+    }
+    return out;
+  }, ids);
+  assert.deepEqual(under, [], at); await page.context().close();
+}
+{ // In fog and at night the signpost's still only there when you're close, and the corner of the sheet comes out from under the buttons
+  const page = await phone(390, 844), far = await page.evaluate(() => ['ridge', 'lakes', 'vesper', 'percolator', 'pickett', 'barlow'].flatMap(m => [1, 2, 3, 4].map(i => { barn.go(`${m}-${i}`); const { car } = barn, I = car.inside; car.setOff(); I.stop(); let n = 0; while (!I.trip.asked && n++ < 9000) car.tick(1 / 30); const clear = !document.getElementById('sign').hidden && I.trip.left > 62; n = 0; while (document.getElementById('sign').hidden && n++ < 900) car.tick(1 / 30); return [I.built.look, clear, I.trip.left < 63 || document.getElementById('sign').hidden]; }))); // some crossroads have no signpost
+  for (const [look, clear, close] of far) if (/fog|night|snow/.test(look)) assert.deepEqual([clear, close], [false, true], look);
+  assert.ok(far.some(([look]) => /fog/.test(look)) && far.some(([look]) => /night/.test(look))); assert.ok(far.filter(f => f[1]).length > 8);
+  const corner = await page.evaluate(() => { barn.go('pickett-1'); const { map } = barn.car.inside, p = map.paper; map.zoomTo(p.x + p.w + 9, p.y + p.h + 9, map.fitK * 2); return new Promise(r => setTimeout(() => { const [x, y] = map.toScreen(p.x + p.w, p.y + p.h); r(map.buttons.every(([bx, by]) => bx - 22 > x || by - 22 > y)); }, 700)); });
+  assert.equal(corner, true); await page.context().close();
 }
 
 // ---- Two fingers ----
