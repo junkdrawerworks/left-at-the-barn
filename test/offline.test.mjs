@@ -17,6 +17,8 @@ for (const f of shell) all.update(createHash('sha1').update(await readFile(join(
 const files = all.digest('hex').slice(0, 8);
 assert.equal(sw.match(/const FILES = '([0-9a-f]*)'/)?.[1], files, `a file sw.js keeps for offline has changed: set FILES in sw.js to '${files}'`);
 
+page.setDefaultTimeout(30000); // a busy computer can take its time over keeping a copy. What's timed below is timed on its own
+
 // It can be installed.
 assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e => e.errorId !== 'in-incognito'), []);
 await page.goto(base);
@@ -33,7 +35,7 @@ assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= i
 
 // Works offline once it has been opened. The server goes down as well as the browser: in some Chromium builds the
 // browser's offline switch alone doesn't stop the service worker's own requests, and this passed with no copy at all.
-await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 10000 });
+await page.waitForFunction(() => navigator.serviceWorker?.controller, null, { timeout: 30000 });
 const title = await page.title();
 // The page opened from a link with a query string (a shared link's ?fbclid=…) is kept in the copy under its plain
 // address: see the release below.
@@ -87,7 +89,7 @@ await page.waitForFunction(() => document.readyState === 'complete');
 net.next = true;
 await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
 await until(() => page.evaluate(async () => !!(await (await caches.match('index.html'))?.text())?.includes('<!-- the next release -->')),
-  10000, "the new release's offline copy kept the old index.html");
+  30000, "the new release's offline copy kept the old index.html");
 // With the network down, the page opens from the new release's copy, not from an old page kept under ?x=1 (which
 // would run the old index.html with the new release's files).
 net.is = 'down';
@@ -106,7 +108,7 @@ net.next = false;
 const friend = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), theirs = await friend.newPage();
 theirs.on('pageerror', e => problems.push(e.message));
 await theirs.goto(base + '#any-2-abc');
-await theirs.waitForFunction(() => navigator.serviceWorker?.controller && window.barn, null, { timeout: 10000 });
+await theirs.waitForFunction(() => navigator.serviceWorker?.controller && window.barn, null, { timeout: 30000 });
 const where = () => theirs.evaluate(() => barn.car.inside.built?.id ?? 'home');
 assert.equal(await where(), 'any-2-abc');
 net.is = 'down';

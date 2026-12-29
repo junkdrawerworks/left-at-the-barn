@@ -1,13 +1,20 @@
 // The map as paper: where it lies, what's printed on it and what's drawn on it:  node test/paper.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { open, problems, done, driveOn } from './site.mjs';
+import { open, problems, done, driveOn, settled as ready } from './site.mjs';
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const lies = page => page.evaluate(() => { // how the map's lying, and whether you can see both ends of the trip on it
   const I = barn.car.inside, { map } = I, { w, setup } = I.built, on = id => { const [x, y] = map.toScreen(w.nodes[id].x, w.nodes[id].y); return x > 8 && y > 8 && x < map.cw - 8 && y < map.ch - 8; };
   return { zoom: +(map.view.k / map.fitK).toFixed(3), rot: map.view.rot, from: on(setup.from), to: on(setup.to) };
 });
-const settled = page => page.waitForTimeout(450);
+// The map's stopped: there's a trip open, nothing's moving, and it's lain where it is for a few frames together, however long a busy computer takes over them.
+const settled = async page => {
+  await ready(page); await page.evaluate(() => new Promise((yes, no) => {
+    const end = performance.now() + 5000; let was = '', still = 0;
+    const look = now => { const { map } = barn.car.inside, lies = JSON.stringify(map.view); still = !map.going && lies === was ? still + 1 : 0; was = lies; if (still > 5) yes(); else if (now > end) no(new Error('the map was still moving after five seconds')); else requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  }));
+};
 const fingers = async page => { const cdp = await page.context().newCDPSession(page); return (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id = 0]) => ({ x, y, id })) }); };
 
 // ---- At the end, it's the whole trip ----
