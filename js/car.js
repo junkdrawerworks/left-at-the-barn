@@ -196,8 +196,8 @@ export function aim() { if (!$('map').matches(':focus-visible')) return false; c
 export function useTool(t) { nevermind(); if (t === 'near') lean(); else if (t === 'in') lean(1.5); else if (t === 'out') lean(1 / 1.5); else if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
   if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
-  if (!settled()) return; const p = map.copy.penny, q = p && map.toScreen(...p);
-  map.copy.penny = q && Math.hypot(q[0] - px[0], q[1] - px[1]) < 24 ? null : at; sound.coin(); map.draw();
+  if (kind === 'penny') { sound.coin(); return; } // slid along, and let go of
+  if (!settled()) return; map.copy.penny = map.onPenny(px, 14) ? null : at; sound.coin(); map.draw(); // on the penny itself it's picked up, and anywhere else that's where it goes
 }
 export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 

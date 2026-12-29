@@ -10,6 +10,7 @@ const READS = 40; // screen pixels to a mile: the names are as big as they need 
 const BUTTON = 56; // screen pixels: a round button and the gap beside it
 const NUDGES = []; for (let x = 0; x >= -BUTTON; x -= 4) for (let y = -BUTTON; y <= BUTTON; y += 4) NUDGES.push([Math.abs(x) + Math.abs(y), x, y]); NUDGES.sort((a, b) => a[0] - b[0]);
 const SLIP = 24;  // screen pixels: anything shorter than this wasn't meant for a line
+const LIFT = 34;  // screen pixels: how far above the finger that's sliding it the penny is, so you can see where it's got to
 const RING = 30;  // room for a circle, and what's written over it
 const print = k => Math.pow(k / 30, 0.62); // print gets bigger as you lean in, but not as fast as the ground does, so leaning in makes room
 const near = (k, to) => Math.abs(k / to - 1) < 0.03;
@@ -129,6 +130,18 @@ export class PaperMap {
     if (s?.length > 1 && long >= least) { this.copy.strokes.push(s.map(p => p.map(v => Math.round(v * 100) / 100))); this.onTap?.('stroke'); }
   }
 
+  // The penny. A finger that goes down on it, or as near as a finger can tell, slides it along and not the map.
+  get coin() { return 8 * print(this.view.k); } // how big it is, from its middle to its edge, on the screen
+  onPenny(p, reach) { const at = this.copy.penny && this.toScreen(...this.copy.penny); return !!at && Math.hypot(at[0] - p[0], at[1] - p[1]) < Math.max(reach, this.coin); }
+  slidePenny(p) { // it comes up clear of the finger as it gets going, and it stays on the paper, where you can see it
+    const s = this.down.slides, d = this.down.p; s.far = Math.max(s.far, Math.hypot(p[0] - d[0], p[1] - d[1])); const t = s.to ? Math.min(1, s.far / SLIP) : 0, [x, y] = [0, 1].map(i => p[i] + s.from[i] + ((s.to?.[i] ?? 0) - s.from[i]) * t), g = this.coin, keep = (v, from, size) => Math.max(from, Math.min(from + size, v)), { l, t: top } = this.pad, sheet = this.paper;
+    const [a, b] = this.toMap(keep(x, l + g, this.cw - 2 * g), keep(y, top + g, this.ch - 2 * g)); this.copy.penny = [keep(a, sheet.x, sheet.w), keep(b, sheet.y, sheet.h)];
+  }
+  drop(least) { // wherever it's got to, or back where it was if it was only the start of something else
+    const s = this.down?.slides; if (!this.down?.moved || !s) return;
+    if (s.far < least) { this.copy.penny = s.was; this.draw(); } else this.onTap?.('penny');
+  }
+
   listen() {
     const cv = this.cv, spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     cv.addEventListener('pointerdown', e => {
@@ -140,7 +153,8 @@ export class PaperMap {
       if (this.hands.size === 1) {
         this.down = { p, t: performance.now(), moved: false };
         if (this.mode === 'pencil' && !e.button) this.stroke = [this.toMap(...p)];
-      } else { this.finish(SLIP); this.down = null; this.grip = this.pinch(); this.draw(); } // a second finger, or the side of your hand: what's drawn stays drawn, unless it's only the start of a pinch
+        else if (!e.button && this.onPenny(p, 24)) { const q = this.toScreen(...this.copy.penny); this.down.slides = { was: this.copy.penny, from: [q[0] - p[0], q[1] - p[1]], to: e.pointerType === 'mouse' ? null : [0, -LIFT], far: 0 }; }
+      } else { this.finish(SLIP); this.drop(SLIP); this.down = null; this.grip = this.pinch(); this.draw(); } // a second finger, or the side of your hand: what's drawn stays drawn, unless it's only the start of a pinch
     });
     cv.addEventListener('pointermove', e => {
       if (!this.hands.has(e.pointerId)) return;
@@ -149,6 +163,7 @@ export class PaperMap {
       if (this.hands.size === 1) {
         if (this.down && !this.down.moved && Math.hypot(p[0] - this.down.p[0], p[1] - this.down.p[1]) < 7) return;
         if (this.down) this.down.moved = true;
+        if (this.down?.slides) { this.slidePenny(p); this.draw(); return; }
         if (this.stroke) { const m = this.toMap(...p), l = this.stroke[this.stroke.length - 1]; if (Math.hypot(m[0] - l[0], m[1] - l[1]) * this.view.k > 2.5) this.stroke.push(m); this.draw(); return; }
         const a = this.toMap(...was), b = this.toMap(...p); this.lying = null;
         this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
@@ -164,7 +179,7 @@ export class PaperMap {
       if (!this.hands.delete(e.pointerId)) return;
       if (this.hands.size === 1) { this.grip = null; this.down = null; this.square(); return; }
       if (this.hands.size) { if (this.hands.size === 2) this.grip = this.pinch(); return; } // one of three has gone: the two that are left take hold where they are
-      const d = this.down; this.down = null; this.grip = null;
+      this.drop(e.type === 'pointerup' ? 0 : SLIP); const d = this.down; this.down = null; this.grip = null;
       if (this.stroke) { this.finish(e.type === 'pointerup' ? 0 : SLIP); this.draw(); return; }
       if (d && !d.moved && !d.rests && e.type === 'pointerup' && this.mode === 'hand') { this.onTap?.('spot', this.toMap(...d.p), d.p); }
       this.square();
