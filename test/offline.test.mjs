@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
-import { root, net, base, unstall, until, ctx, page, problems, cdp, done } from './site.mjs';
+import { root, net, base, unstall, until, ctx, page, problems, cdp, browser, done } from './site.mjs';
 
 // sw.js changes whenever a file it keeps does, so a release replaces the whole offline copy at once: FILES in sw.js is
 // a fingerprint of every file in SHELL (sha1 of each, in the list's order, an address like './' read as its
@@ -91,6 +91,27 @@ assert.deepEqual(await page.evaluate(async () => (await (await caches.open((awai
 await ctx.setOffline(false);
 net.is = 'up';
 net.next = false;
+
+// Somebody whose first look at it was a link to one trip has all of it: with the server gone they can go home, covers
+// and all, and drive today's.
+const friend = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), theirs = await friend.newPage();
+theirs.on('pageerror', e => problems.push(e.message));
+await theirs.goto(base + '#any-2-abc');
+await theirs.waitForFunction(() => navigator.serviceWorker?.controller && window.barn, null, { timeout: 10000 });
+const where = () => theirs.evaluate(() => barn.car.inside.built?.id ?? 'home');
+assert.equal(await where(), 'any-2-abc');
+net.is = 'down';
+await friend.setOffline(true);
+for (const [address, id] of [['', /^home$/], ['#day', /^day-/], ['#any-2-abc', /^any-2-abc$/]]) {
+  await theirs.goto('about:blank');
+  await theirs.goto(base + address);
+  await theirs.waitForFunction(() => window.barn);
+  assert.match(await where(), id, `${address || 'the glovebox'}, offline after arriving by a link`);
+  if (!address) assert.deepEqual(await theirs.evaluate(() => Promise.all([...document.querySelectorAll('.cover')].map(async c => { const i = new Image(); i.src = getComputedStyle(c).backgroundImage.slice(5, -2); await i.decode().catch(() => {}); return i.naturalWidth > 0; }))), Array(6).fill(true), 'the covers');
+  else { await theirs.tap('#go'); assert.equal(await theirs.evaluate(() => barn.car.inside.phase), 'drive'); }
+}
+await friend.close();
+net.is = 'up';
 
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

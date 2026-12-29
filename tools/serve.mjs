@@ -1,8 +1,9 @@
 // A little web server for the tools and tests, and Playwright from wherever it's installed.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname } from 'node:path';
+import { extname, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
 export function serve() {
   return new Promise(done => {
@@ -13,4 +14,4 @@ export function serve() {
   });
 }
 const need = createRequire(import.meta.url);
-export const playwright = (() => { try { return need('playwright'); } catch { return need('/opt/node22/lib/node_modules/playwright'); } })();
+export const playwright = (() => { try { return need('playwright'); } catch { return need(join(execSync('npm root -g').toString().trim(), 'playwright')); } })();

@@ -5,10 +5,12 @@ import { serve, playwright } from './serve.mjs';
 // With upng-js (npm install) the pictures are saved in 256 colours, about a third of the size.
 let UPNG = null; try { UPNG = createRequire(import.meta.url)('upng-js'); } catch { console.log('no upng-js: saving the pictures full size'); }
 const at = f => new URL('../' + f, import.meta.url), site = await serve(), browser = await playwright.chromium.launch();
-async function save(page, name) { let png = await page.screenshot(); if (UPNG) { const img = UPNG.decode(png); png = Buffer.from(UPNG.encode([UPNG.toRGBA8(img)[0]], img.width, img.height, 256)); } await writeFile(at(name), png); }
+async function save(page, name) { let png = await page.screenshot({ animations: 'disabled' }); if (UPNG) { const img = UPNG.decode(png); png = Buffer.from(UPNG.encode([UPNG.toRGBA8(img)[0]], img.width, img.height, 256)); } await writeFile(at(name), png); }
 await mkdir(at('docs'), { recursive: true });
+// The same pictures every time, so a new one means something's changed: the clock's stopped, the dice are loaded, and nothing's halfway through moving.
+const still = async page => { await page.clock.install({ time: new Date('2027-01-05T10:00:00') }); await page.clock.pauseAt(new Date('2027-01-05T10:00:01')); await page.addInitScript(() => { let s = 1; Math.random = () => (s = s * 16807 % 2147483647) / 2147483647; }); };
 async function open(id, viewport = { width: 390, height: 760 }, scale = 2, kept = {}) {
-  const page = await (await browser.newContext({ viewport, deviceScaleFactor: scale, hasTouch: true, serviceWorkers: 'block' })).newPage();
+  const page = await (await browser.newContext({ viewport, deviceScaleFactor: scale, hasTouch: true, serviceWorkers: 'block' })).newPage(); await still(page);
   await page.addInitScript(s => localStorage.setItem('left-at-the-barn.v1', JSON.stringify(s)), { drove: 3, sound: false, ...kept });
   await page.goto(site.base + (id ? '#' + id : '')); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(250); return page;
 }
