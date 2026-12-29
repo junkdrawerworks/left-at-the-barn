@@ -64,9 +64,23 @@ test('all three stamps can be earned every day', () => {
 
 test('a new errand every day for a week, and somebody else asleep in the back every day', () => {
   const all = days('2026-12-29', 365).map(daySpec), soon = (f, n) => all.filter((s, i) => all.slice(Math.max(0, i - n), i).some(x => x[f] === s[f])).map(s => s.id);
-  assert.deepEqual(soon('circle', 6), []); assert.deepEqual(soon('note', 6), []); assert.deepEqual(soon('sleeper', 1), []);
-  for (const f of ['circle', 'sleeper']) { const n = Object.values(Object.groupBy(all, s => s[f])).map(l => l.length); assert.ok(n.length === { circle: 12, sleeper: 4 }[f] && Math.max(...n) - Math.min(...n) <= 1, `each ${f} comes round as often as the rest: ${n}`); }
+  assert.deepEqual(soon('circle', 7), []); assert.deepEqual(soon('note', 7), []); assert.deepEqual(soon('sleeper', 1), []);
+  const often = f => Object.values(Object.groupBy(all, s => s[f])).map(l => l.length); assert.ok(often('sleeper').length === 4 && Math.max(...often('sleeper')) - Math.min(...often('sleeper')) <= 1, `each as often as the rest: ${often('sleeper')}`);
+  assert.ok(often('circle').length >= 24 && Math.min(...often('circle')) >= 6 && Math.max(...often('circle')) <= 20, `and none of the errands is hardly ever asked, or always: ${often('circle')}`);
   assert.deepEqual(daySpec('2027-06-01'), daySpec('2027-06-01'));
+});
+test('nobody’s asked to anything at the wrong time of day, or in the wrong weather', () => {
+  const hours = { cookout: [11, 21], christening: [9, 16], dance: [18, 24], supper: [17, 20], 'yard sale': [8, 16], 'bake sale': [8, 16], chickens: [6, 19], puppies: [8, 19], pie: [11, 19], party: [11, 19], canoe: [8, 17], piano: [8, 17], apples: [9, 19], kite: [10, 18], rooster: [5, 16], coffee: [7, 16], 'ball game': [12, 20], bingo: [13, 21], campfire: [18, 24], 'the movie': [19.5, 22], 'the fair': [19, 23], stars: [21, 24], 'night shift': [19.5, 24], bucket: [0, 24], reunion: [11, 21], dominoes: [11, 21], 'your hat': [8, 19] };
+  const dry = ['cookout', 'yard sale', 'kite', 'ball game', 'campfire', 'stars', 'the fair'], roads = [0, 1, 2].flatMap(level => any(level, 150)); let looks = new Set();
+  for (const s of [...days('2026-12-29', 730).map(daySpec), ...roads]) {
+    const [from, to] = hours[s.circle] ?? assert.fail(`when’s “${s.circle}”?`), at = s.due / 60; looks.add(s.look); assert.ok(at >= from && at < to, `${s.id}: ${s.circle} at ${at}`);
+    assert.ok(s.look !== 'rain' || !dry.includes(s.circle), `${s.id}: ${s.circle} in the rain`); assert.ok(s.circle !== 'bucket' || s.look === 'rain', s.id + ': no rain'); assert.ok(!['stars', 'kite'].includes(s.circle) || s.look !== 'fog', s.id);
+  }
+  assert.equal(looks.size, 7);
+});
+test('whatever’s on the note, the county and the hour are what they’ve always been', () => { // a day that's been driven, or a road that's been shared, is the same drive it was
+  const kept = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]);
+  assert.equal(createHash('sha1').update(JSON.stringify(kept)).digest('hex').slice(0, 10), '5c46257735');
 });
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }

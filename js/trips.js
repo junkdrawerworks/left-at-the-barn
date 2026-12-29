@@ -210,7 +210,29 @@ const WEEK = [ // by getDay(), Sunday first
   { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.' },
 ];
 export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
-const ERRANDS = [['There’s a pie cooling.', 'pie'], ['The casserole’s in your lap. Mind the map.', 'supper'], ['The birthday girl is eighty.', 'party'], ['Somebody’s selling a canoe.', 'canoe'], ['The reunion started without you.', 'reunion'], ['They said to bring ice. It’s melting.', 'cookout'], ['There’s a piano, and it’s free if you can move it.', 'piano'], ['The yard sale shuts when it shuts.', 'yard sale'], ['The band goes on whether you’re there or not.', 'dance'], ['Somebody has to feed the chickens.', 'chickens'], ['The puppies are ready to go home.', 'puppies'], ['It’s a christening, so the back seat had better stay clean.', 'christening']];
+// What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast.
+const ERRANDS = [
+  ['There’s a pie cooling.', 'pie', 'clear rain fog gold'], ['The casserole’s in your lap. Mind the map.', 'supper', 'gold'], ['The birthday girl is eighty.', 'party', 'clear rain fog gold'],
+  ['Somebody’s selling a canoe.', 'canoe', 'morning clear rain fog'], ['The reunion started without you.', 'reunion', 'clear rain fog gold dusk'], ['They said to bring ice. It’s melting.', 'cookout', 'clear gold dusk'],
+  ['There’s a piano, and it’s free if you can move it.', 'piano', 'morning clear rain fog'], ['The yard sale shuts when it shuts.', 'yard sale', 'morning clear fog'], ['The band goes on whether you’re there or not.', 'dance', 'gold dusk night'],
+  ['Somebody has to feed the chickens.', 'chickens', 'morning clear rain fog gold'], ['The puppies are ready to go home.', 'puppies', 'morning clear rain fog gold'], ['It’s a christening, so the back seat had better stay clean.', 'christening', 'morning clear rain fog'],
+  ['The bake sale can’t open. You’ve got the brownies.', 'bake sale', 'morning clear rain fog'], ['The rooster got out. He’s been seen.', 'rooster', 'morning fog'], ['They’re pouring the coffee without you.', 'coffee', 'morning rain'],
+  ['There’s a wind up, and a kite in the trunk.', 'kite', 'clear'], ['You left your hat there last time. It’s a good hat.', 'your hat', 'morning clear rain fog gold'], ['They’ve got more apples than they know what to do with.', 'apples', 'clear rain fog gold'],
+  ['The roof’s leaking, and you’ve got the good bucket.', 'bucket', 'rain'], ['Somebody’s saving you a seat at bingo.', 'bingo', 'rain gold dusk'], ['It’s the seventh inning, and they’re out of shortstops.', 'ball game', 'clear gold'],
+  ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk'], ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night'], ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night'],
+  ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night'], ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night'], ['The night shift forgot their supper.', 'night shift', 'dusk night'],
+];
+const suits = look => ERRANDS.filter(e => e[2].split(' ').includes(look));
+// Today's is one that suits, and that nobody's been asked for in the last week: one of the few it's been longest since. That goes
+// by every day before it, so they're worked out from the first one on, and it's the same for everybody.
+const asked = [], lastAsked = new Map();
+function errand(day) {
+  for (let d = asked.length; d <= day; d++) {
+    const r = rng('errands' + d), { look } = WEEK[(new Date(DAY_ONE + 'T12:00:00Z').getUTCDay() + d) % 7], since = e => d - (lastAsked.get(e) ?? -1e6);
+    const fit = r.shuffle(suits(look)).filter(e => since(e) > 7).sort((a, b) => since(b) - since(a)), e = r.pick(fit.slice(0, 3)); asked.push(e); lastAsked.set(e, d);
+  }
+  return asked[day];
+}
 // Dealt a day at a time like a pack of cards: all of them go round before any comes up again, and each is more than `apart` days
 // after the last time, even when that was at the end of the pack before.
 function deal(what, list, day, apart) {
@@ -222,15 +244,16 @@ function deal(what, list, day, apart) {
   return pack[day % list.length];
 }
 export function daySpec(key) {
-  const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = deal('errands', ERRANDS, day, 6);
-  r.pick(ERRANDS); const world = worldFor('day' + key, r, k); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county
+  const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = errand(day);
+  r.pick(ERRANDS); const world = worldFor('day' + key, r, k); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
   return { ...k, id: 'day-' + key, world, title: 'Today’s trip', note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
-  const r = rng('any' + level + seed), [note, circle] = r.pick(ERRANDS);
+  const r = rng('any' + level + seed); r.pick(ERRANDS); // still drawn, for the same reason
   const k = level === 0 ? { size: r.pick([[4, 4], [4, 5]]), signs: 2, look: r.pick(['clear', 'morning', 'gold', 'clear']), mark: true, want: { calls: 4, turns: 2 } }
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
+  const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
   return { ...k, id: `any-${level}-${seed}`, world: worldFor('any' + level + seed, r, k), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
 }
 function worldFor(seed, r, k) { return { seed, cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
