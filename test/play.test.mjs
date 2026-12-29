@@ -1,0 +1,91 @@
+// Plays the game in Chromium through the real page:  node test/play.test.mjs  (needs Playwright)
+import assert from 'node:assert/strict';
+import { base, page, problems, cdp, done } from './site.mjs';
+
+// ---- Driving it, with a finger ----
+const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+const state = () => page.evaluate(() => { const I = barn.car.inside, t = I.trip; return { id: I.built?.id, phase: I.phase, state: t?.state, call: t?.call, asked: t?.asked, clock: t?.clock, pace: t?.pace, uturns: t?.uturns, asks: t?.asks, v: t?.v, view: I.map.view && { ...I.map.view }, penny: I.map.copy?.penny, strokes: I.map.copy?.strokes.length, xs: I.map.copy?.xs.length, note: document.getElementById('note').innerText, bubble: document.getElementById('bubble').hidden ? '' : document.getElementById('bubble').textContent, kept: JSON.parse(localStorage.getItem('left-at-the-barn.v1') ?? '{}') }; });
+// Goes on down the road a while without waiting for it: `secs` of driving, with the right calls made if `well`.
+const drive = (secs, well = true) => page.evaluate(([secs, well]) => {
+  const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path;
+  for (let k = 0; k < secs * 30 && I.phase === 'drive'; k++) { if (well && t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); }
+  I.draw();
+}, [secs, well]);
+async function swipe([x, y], [dx, dy]) {
+  await touch('touchStart', [x, y]); for (let i = 1; i <= 6; i++) await touch('touchMove', [x + dx * i / 6, y + dy * i / 6]);
+  await page.waitForTimeout(120); await touch('touchMove', [x + dx, y + dy + 1]); // let go at rest, as a hand does: Chromium reads a sudden stop as a flick, and eats the next tap
+  await touch('touchEnd'); await page.waitForTimeout(60);
+}
+const middle = async sel => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+
+// The glovebox: today's trip, six maps with four trips on each, and any road.
+assert.equal(await page.locator('.map').count(), 6); assert.equal(await page.locator('.map button').count(), 24); assert.equal(await page.locator('#levels button').count(), 3);
+assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the glovebox scrolls sideways on a phone');
+assert.equal(await page.locator('.map .next').innerText().then(t => t.includes('You have the rings')), true, 'it says where to start');
+
+// Get in. The note says where you're going, and nothing moves until you say.
+await page.tap('.map .next');
+let s = await state(); assert.deepEqual([s.id, s.phase, s.state], ['barlow-1', 'plan', 'parked']); assert.match(s.note, /church, by 3:00/); assert.match(page.url(), /#barlow-1$/);
+// Drag the map, pinch it, set a penny down on it and pick it up again, draw on it, and rub that out.
+const m = await middle('#map'), v0 = s.view;
+await touch('touchStart', [m[0] - 40, m[1]], [m[0] + 40, m[1]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [m[0] - 40 - i * 9, m[1]], [m[0] + 40 + i * 9, m[1]]); await touch('touchEnd'); await page.waitForTimeout(60);
+s = await state(); assert.ok(s.view.k > v0.k * 1.5, 'pinched closer');
+await swipe(m, [60, 30]);
+assert.ok((await state()).view.x < s.view.x - 0.3, 'dragged along'); assert.equal((await state()).penny, null, 'a drag isn’t a tap');
+await page.touchscreen.tap(...m); assert.ok((await state()).penny, 'a penny on the map'); await page.touchscreen.tap(...m); assert.equal((await state()).penny, null, 'and off');
+await page.tap('[data-tool=pencil]'); await swipe(m, [60, 30]);
+assert.equal((await state()).strokes, 1); await page.tap('[data-tool=rub]'); assert.equal((await state()).strokes, 0); await page.tap('[data-tool=pencil]');
+await page.tap('[data-tool=turn]'); await page.waitForTimeout(400); assert.equal((await state()).view.rot, 90); for (let i = 0; i < 3; i++) { await page.tap('[data-tool=turn]'); await page.waitForTimeout(400); } assert.equal((await state()).view.rot, 0);
+await page.tap('[data-tool=key]'); assert.ok(await page.locator('.keys div').count() > 18); await page.tap('#page button'); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false);
+
+// Set off, and be asked at the junction.
+await page.tap('#go'); await page.waitForTimeout(400);
+s = await state(); assert.deepEqual([s.phase, s.state], ['drive', 'drive']); assert.ok(s.v > 0.5, 'moving');
+await drive(9, false); s = await state(); assert.equal(s.asked, true); assert.match(s.bubble, /way/i);
+assert.ok(await page.isVisible('#sign'), 'the signpost is up close'); assert.match(await page.locator('#sign').innerText(), /Satchel/);
+await page.tap('[data-way=left]'); s = await state(); assert.equal(s.call, 'left'); assert.equal(await page.getAttribute('[data-way=left]', 'aria-pressed'), 'true');
+await page.tap('[data-pace=easy]'); assert.equal((await state()).pace, 'easy'); await page.tap('[data-pace=cruise]');
+// The menu stops everything, and Back closes it.
+await page.tap('#menu'); s = await state(); await page.waitForTimeout(300); assert.equal((await state()).clock, s.clock, 'paused'); await page.goBack(); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false); assert.equal((await state()).phase, 'drive', 'still in the car');
+// A drag that slips off the edge of the screen isn't a Back.
+await touch('touchStart', [6, m[1]]); await touch('touchCancel'); await page.goBack(); await page.waitForTimeout(150); assert.equal((await state()).id, 'barlow-1', 'a slip off the edge stays in the car');
+await drive(200); await page.waitForTimeout(100);
+s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.done['barlow-1'], 7, 'all three stamps, and kept'); assert.match(await page.locator('#end').innerText(), /to spare[\s\S]*slept the whole way[\s\S]*Never lost/);
+await page.tap('#after .big'); s = await state(); assert.deepEqual([s.id, s.phase], ['barlow-2', 'plan'], 'and on to the next');
+
+// Done badly: turned round, asked, and the X goes on the map.
+await page.tap('#go'); await drive(5, false); await page.tap('#round'); await drive(4, false); assert.equal((await state()).uturns, 1);
+await page.tap('#ask'); assert.equal((await state()).asks, 0, 'asking takes two taps'); await page.tap('#ask'); await drive(5, false); s = await state(); assert.deepEqual([s.asks, s.xs, s.state], [1, 1, 'over']);
+await page.tap('#over'); assert.equal((await state()).state, 'drive');
+await page.evaluate(() => { const t = barn.car.inside.trip; t.to = t.node; }); await drive(120, false); s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.done['barlow-2'] & 4, 0); assert.match(await page.locator('#end').innerText(), /Turned round once, asked once/);
+assert.ok(await page.isVisible('#best')); await page.tap('#best'); assert.match(await page.locator('#end').innerText(), /A good way: [\d.]+ miles/);
+await page.tap('#after .plain'); assert.equal((await state()).phase, 'plan', 'again');
+
+// The keyboard can do all of it.
+await page.keyboard.press('Enter'); await page.waitForTimeout(100); assert.equal((await state()).phase, 'drive');
+await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, 'right'); await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, null, 'the same again takes it back'); await page.keyboard.press('1'); assert.equal((await state()).pace, 'easy'); await page.keyboard.press('Escape'); assert.ok(await page.isVisible('#sheet')); await page.keyboard.press('Escape'); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false);
+// Back goes to the glovebox, where the stamps are.
+await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); assert.equal(await page.locator('.map button').first().locator('.st.has').count(), 3);
+
+// Today's trip, a random road, a link to either, and a link to nothing.
+await page.tap('#today'); s = await state(); assert.match(s.id, /^day-\d{4}-\d\d-\d\d$/); const url = page.url(); await page.tap('#go'); await drive(300); s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.days[s.id.slice(4)], 7); await page.goBack(); await page.waitForTimeout(150);
+for (let i = 0; i < 3; i++) { await page.locator('#levels button').nth(i).tap(); assert.match((await state()).id, new RegExp(`^any-${i}-`)); await page.tap('#go'); await drive(400); assert.equal((await state()).phase, 'end'); await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); }
+await page.goto('about:blank'); await page.goto(url); await page.waitForFunction(() => window.barn); assert.match((await state()).id, /^day-/); await page.tap('#menu'); await page.locator('#page .list button').last().tap(); await page.waitForTimeout(200); assert.ok(await page.isVisible('#home'), 'out to the glovebox from a link');
+await page.goto('about:blank'); await page.goto(base + '#%E0%A4%A'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
+await page.goto('about:blank'); await page.goto(base + '#nowhere-9'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
+
+// Every size it's likely to be: nothing scrolls sideways, every button is on the screen, and the note isn't cut off.
+for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390], [667, 375], [768, 1024], [1280, 800], [1920, 1080]]) {
+  await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => barn.go('barlow-3')); await page.waitForTimeout(120);
+  const off = () => page.evaluate(() => [...document.querySelectorAll('#car button')].filter(b => b.offsetParent && !b.closest('[hidden]')).filter(b => { const r = b.getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.width < 30 || r.height < 30 || b.scrollWidth > b.clientWidth + 1; }).map(b => b.id || b.textContent));
+  assert.deepEqual(await off(), [], `planning at ${w}x${h}`); assert.equal(await page.evaluate(() => { const n = document.getElementById('note'); return n.scrollHeight <= n.clientHeight + 2; }), true, `the note fits at ${w}x${h}`);
+  await page.tap('#go'); await page.waitForTimeout(60); assert.deepEqual(await off(), [], `driving at ${w}x${h}`); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.ok(await page.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return r.width > 200 && r.height > 180; }), `room for the map at ${w}x${h}`);
+  await page.goBack(); await page.waitForTimeout(80);
+}
+await page.setViewportSize({ width: 390, height: 844 });
+assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX), 'none');
+assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('map')).touchAction), 'none');
+
+assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
+await done();

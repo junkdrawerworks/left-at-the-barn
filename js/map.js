@@ -1,0 +1,374 @@
+// The paper map: drawn as print on paper, then handled the way paper is. Drag it, pinch it, turn it round.
+import { along, dirOf, KINDS } from './world.js';
+import { drawIcon, shield } from './icons.js';
+import { rng } from './rng.js';
+
+const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
+const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
+
+export class PaperMap {
+  constructor(canvas, onTap) {
+    this.cv = canvas; this.c = canvas.getContext('2d'); this.onTap = onTap;
+    this.view = { x: 0, y: 0, k: 30, rot: 0 };
+    this.mode = 'hand'; // or 'pencil'
+    this.hands = new Map();
+    this.enabled = true;
+    this.listen();
+  }
+  // The county, and what's drawn on this copy of the map: the trip's circles, the reader's pencil and penny.
+  show(world, copy) {
+    this.w = world;
+    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, ...copy };
+    this.labels = place(world, this.c, [this.copy.circle, this.copy.start && { ...this.copy.start, note: 'start' }].filter(Boolean));
+    if (this.copy.start) this.copy.start.at = this.labels.sides.at(-1);
+    if (this.copy.circle) this.copy.circle.at = this.labels.sides[0];
+    this.view.rot = 0;
+    this.fit();
+  }
+  get paper() { const { W, H } = this.w; return { x: -PAPER.l, y: -PAPER.t, w: W + PAPER.l + PAPER.r, h: H + PAPER.t + PAPER.b }; }
+  resize() {
+    const b = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
+    if (!b.width) return;
+    const old = this.fitK;
+    this.cw = b.width; this.ch = b.height; this.d = d;
+    this.cv.width = Math.round(b.width * d); this.cv.height = Math.round(b.height * d);
+    if (this.w) { const same = old && Math.abs(this.view.k / old - 1) < 0.02; this.measure(); if (same) this.fit(); else this.settle(); this.draw(); }
+  }
+  measure() {
+    const p = this.paper, side = Math.abs(Math.round(this.view.rot / 90)) % 2, w = side ? p.h : p.w, h = side ? p.w : p.h;
+    this.fitK = Math.min(this.cw / w, this.ch / h) * 0.985;
+    this.fillK = Math.max(this.fitK, Math.min(this.cw / w, this.fitK * 1.3) * 0.985);
+  }
+  fit() { if (!this.cw) return; this.measure(); const p = this.paper; Object.assign(this.view, { x: p.x + p.w / 2, y: p.y + p.h / 2, k: this.fitK }); this.draw(); }
+  settle() { // keep some paper under the glass
+    const v = this.view, p = this.paper;
+    v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
+    const a = v.rot * Math.PI / 180, cw = Math.abs(Math.cos(a)) * this.cw + Math.abs(Math.sin(a)) * this.ch, ch = Math.abs(Math.sin(a)) * this.cw + Math.abs(Math.cos(a)) * this.ch;
+    const hold = (at, lo, size, seen) => (seen >= size ? lo + size / 2 : Math.max(lo + seen / 2, Math.min(lo + size - seen / 2, at)));
+    v.x = hold(v.x, p.x, p.w, cw / v.k); v.y = hold(v.y, p.y, p.h, ch / v.k);
+  }
+  toMap(px, py) { const v = this.view, a = -v.rot * Math.PI / 180, x = (px - this.cw / 2) / v.k, y = (py - this.ch / 2) / v.k; return [v.x + x * Math.cos(a) - y * Math.sin(a), v.y + x * Math.sin(a) + y * Math.cos(a)]; }
+  toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.cw / 2 + dx * Math.cos(a) - dy * Math.sin(a), this.ch / 2 + dx * Math.sin(a) + dy * Math.cos(a)]; }
+
+  turn(by) { // a quarter turn, with the paper swinging round
+    const from = this.view.rot, to = Math.round((from + by) / 90) * 90, wasFit = Math.abs(this.view.k / this.fitK - 1) < 0.03, k0 = this.view.k;
+    this.view.rot = to; this.measure(); const k1 = wasFit ? this.fitK : k0; this.view.rot = from;
+    this.glide(t => { this.view.rot = from + (to - from) * t; this.view.k = k0 + (k1 - k0) * t; if (t === 1) { this.view.rot = ((to % 360) + 360) % 360; this.measure(); this.settle(); } });
+    this.turned = true;
+  }
+  zoomTo(x, y, k) { const v = { ...this.view }; this.glide(t => { this.view.x = v.x + (x - v.x) * t; this.view.y = v.y + (y - v.y) * t; this.view.k = v.k + (k - v.k) * t; this.settle(); }); }
+  glide(fn) {
+    cancelAnimationFrame(this.gliding);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(1); this.draw(); return; }
+    const t0 = performance.now(), go = now => { const t = Math.min(1, (now - t0) / 260), e = t * t * (3 - 2 * t); fn(t === 1 ? 1 : e); this.draw(); if (t < 1) this.gliding = requestAnimationFrame(go); };
+    this.gliding = requestAnimationFrame(go);
+  }
+
+  listen() {
+    const cv = this.cv, spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.addEventListener('pointerdown', e => {
+      if (!this.w || !this.enabled || (e.button && e.button !== 1)) return;
+      try { cv.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+      cancelAnimationFrame(this.gliding);
+      const p = spot(e);
+      this.hands.set(e.pointerId, p);
+      if (this.hands.size === 1) {
+        this.down = { p, t: performance.now(), moved: false };
+        if (this.mode === 'pencil' && !e.button) this.stroke = [this.toMap(...p)];
+      } else { this.stroke = null; this.down = null; this.grip = this.pinch(); this.draw(); }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!this.hands.has(e.pointerId)) return;
+      const was = this.hands.get(e.pointerId), p = spot(e);
+      this.hands.set(e.pointerId, p);
+      if (this.hands.size === 1) {
+        if (this.down && !this.down.moved && Math.hypot(p[0] - this.down.p[0], p[1] - this.down.p[1]) < 7) return;
+        if (this.down) this.down.moved = true;
+        if (this.stroke) { const m = this.toMap(...p), l = this.stroke[this.stroke.length - 1]; if (Math.hypot(m[0] - l[0], m[1] - l[1]) * this.view.k > 2.5) this.stroke.push(m); this.draw(); return; }
+        const a = this.toMap(...was), b = this.toMap(...p);
+        this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
+      } else if (this.hands.size === 2 && this.grip) {
+        const g = this.pinch(), g0 = this.grip;
+        this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, g0.k * g.d / g0.d));
+        let turn = g.a - g0.a; turn = ((turn + 540) % 360) - 180;
+        if (g0.free || Math.abs(turn) > 14) { if (!g0.free) { g0.free = true; g0.a += Math.sign(turn) * 14; turn = g.a - g0.a; } this.view.rot = g0.rot + turn; this.turned = true; }
+        const [mx, my] = this.toMap(...g.m); this.view.x += g0.at[0] - mx; this.view.y += g0.at[1] - my; this.settle(); this.draw();
+      }
+    });
+    const up = e => {
+      if (!this.hands.delete(e.pointerId)) return;
+      if (this.hands.size === 1) { this.grip = null; this.down = null; this.square(); return; }
+      if (this.hands.size) return;
+      const d = this.down; this.down = null; this.grip = null;
+      if (this.stroke) {
+        if (this.stroke.length > 1 && e.type === 'pointerup') { this.copy.strokes.push(this.stroke.map(p => p.map(v => Math.round(v * 100) / 100))); this.onTap?.('stroke'); }
+        this.stroke = null; this.draw(); return;
+      }
+      if (d && !d.moved && e.type === 'pointerup' && this.mode === 'hand') { this.onTap?.('spot', this.toMap(...d.p), d.p); }
+      this.square();
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => {
+      if (!this.w || !this.enabled) return;
+      e.preventDefault();
+      const p = spot(e), a = this.toMap(...p);
+      this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, this.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))));
+      const b = this.toMap(...p); this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
+    }, { passive: false });
+  }
+  pinch() { const [a, b] = [...this.hands.values()]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), a: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, m, at: this.toMap(...m), k: this.view.k, rot: this.view.rot }; }
+  square() { // let go nearly square: it settles square
+    const near = Math.round(this.view.rot / 90) * 90;
+    if (this.view.rot === near) { this.measure(); return; }
+    if (Math.abs(this.view.rot - near) < 9) { const from = this.view.rot; this.glide(t => { this.view.rot = from + (near - from) * t; if (t === 1) { this.view.rot = ((near % 360) + 360) % 360; this.measure(); this.settle(); } }); } else this.measure();
+  }
+
+  draw() {
+    if (!this.w || !this.cw) return;
+    const { c, d, view: v } = this;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.cv.width, this.cv.height);
+    const a = v.rot * Math.PI / 180, k = v.k * d;
+    c.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), this.cv.width / 2, this.cv.height / 2);
+    c.translate(-v.x, -v.y);
+    drawPaper(c, this.w, this.copy, this.labels, v.k, this.stroke);
+  }
+}
+
+// Everything on the sheet, in miles. px is how many screen pixels a mile is: print gets bigger as you lean in, but not as
+// fast as the ground does, so leaning in makes room.
+export function drawPaper(c, w, copy, labels, px, stroke) {
+  const u = Math.pow(px / 30, 0.62) / px; // one "print pixel", in miles
+  const p = { x: -PAPER.l, y: -PAPER.t, w: w.W + PAPER.l + PAPER.r, h: w.H + PAPER.t + PAPER.b };
+  c.save();
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  c.shadowColor = 'rgba(20, 10, 0, .45)'; c.shadowBlur = 16; c.shadowOffsetY = 5;
+  c.fillStyle = C.paper; sheet(c, p, copy.wear); c.fill('evenodd');
+  c.shadowColor = 'transparent';
+  c.save(); sheet(c, p, copy.wear); c.clip('evenodd');
+
+  // The county.
+  c.save();
+  c.beginPath(); c.rect(0, 0, w.W, w.H); c.clip();
+  c.fillStyle = C.land; c.fillRect(0, 0, w.W, w.H);
+  for (const b of w.woods) { smooth(c, b.pts); c.fillStyle = C.woods; c.fill(); }
+  ridge(c, w, u);
+  if (w.river) { trace(c, w.river.pts); c.strokeStyle = C.shore; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.water; c.lineWidth = 3.8 * u; c.stroke(); }
+  for (const l of w.lakes) { smooth(c, l.pts); c.fillStyle = C.water; c.fill(); c.strokeStyle = C.shore; c.lineWidth = 0.9 * u; c.stroke(); }
+  if (w.rail) {
+    trace(c, w.rail.pts); c.strokeStyle = C.ink; c.lineWidth = 1.1 * u; c.stroke();
+    let run = 0; c.beginPath();
+    for (let i = 1; i < w.rail.pts.length; i++) {
+      const [ax, ay] = w.rail.pts[i - 1], [bx, by] = w.rail.pts[i], l = Math.hypot(bx - ax, by - ay), gap = 8 * u;
+      for (; run < l; run += gap) { const t = run / l, x = ax + (bx - ax) * t, y = ay + (by - ay) * t, nx = -(by - ay) / l * 2.9 * u, ny = (bx - ax) / l * 2.9 * u; c.moveTo(x - nx, y - ny); c.lineTo(x + nx, y + ny); }
+      run -= l;
+    }
+    c.lineWidth = 1 * u; c.lineCap = 'butt'; c.stroke(); c.lineCap = 'round';
+  }
+  const roads = w.edges.filter(e => !e.unmapped);
+  if (copy.best) { trace(c, copy.best); c.strokeStyle = 'rgba(255, 214, 40, .85)'; c.lineWidth = 12 * u; c.stroke(); } // gone over in highlighter
+  c.lineCap = 'butt';
+  for (const e of roads) if (e.cls === 'gravel') { trace(c, e.pts); c.strokeStyle = C.gravel; c.lineWidth = 3.6 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 2 * u; c.stroke(); c.strokeStyle = C.land; c.lineWidth = 4 * u; c.setLineDash([2.2 * u, 5 * u]); c.stroke(); c.setLineDash([]); }
+  c.lineCap = 'round';
+  for (const e of roads) if (e.cls === 'road') { trace(c, e.pts); c.strokeStyle = C.road; c.lineWidth = 2.1 * u; c.stroke(); }
+  for (const e of roads) if (e.cls === 'hwy') { trace(c, e.pts); c.strokeStyle = C.dark; c.lineWidth = 4.9 * u; c.stroke(); }
+  for (const e of roads) if (e.cls === 'hwy') { trace(c, e.pts); c.strokeStyle = C.hwy; c.lineWidth = 3.3 * u; c.stroke(); }
+  for (const e of roads) for (const x of e.crossings) if (x.kind === 'river') { // a bridge
+    c.save(); c.translate(x.x, x.y); c.rotate(x.road * Math.PI / 180);
+    c.strokeStyle = C.ink; c.lineWidth = 1.1 * u;
+    const g = 4 * u, h = 5 * u, f = 1.8 * u;
+    if (x.covered) { c.fillStyle = '#a9713f'; c.fillRect(-g, -h, 2 * g, 2 * h); c.strokeRect(-g, -h, 2 * g, 2 * h); c.beginPath(); c.moveTo(0, -h); c.lineTo(0, h); c.stroke(); }
+    else { c.beginPath(); for (const s of [-1, 1]) { c.moveTo(s * (g + f), -h - f); c.lineTo(s * g, -h); c.lineTo(s * g, h); c.lineTo(s * (g + f), h + f); } c.stroke(); }
+    c.restore();
+  }
+  for (const n of w.nodes) if (n.town) {
+    const r = [0, 2.7, 3.5, 4.4][n.town.size] * u;
+    c.beginPath(); c.arc(n.x, n.y, r, 0, 7); c.fillStyle = '#fffdf5'; c.fill(); c.strokeStyle = C.ink; c.lineWidth = 1.5 * u; c.stroke();
+    if (n.town.size > 2) { c.beginPath(); c.arc(n.x, n.y, r * 0.42, 0, 7); c.fillStyle = C.ink; c.fill(); }
+  }
+  for (const m of w.marks) if (!m.fresh) drawIcon(c, m.kind, m.mx, m.my, 17 * u);
+  for (const l of labels) {
+    if (l.shield) { shield(c, l.x, l.y, l.shield, 14.5 * u); continue; }
+    c.save(); c.translate(l.x, l.y); if (l.rot) c.rotate(l.rot);
+    c.font = `${l.font.replace('SIZE', l.size * u)}`; c.textAlign = l.align || 'center'; c.textBaseline = 'middle';
+    if (l.space) try { c.letterSpacing = l.space * u + 'px'; } catch { /* older browsers set it tight */ }
+    if (l.halo !== 0) { c.strokeStyle = l.halo || 'rgba(248, 241, 221, .92)'; c.lineWidth = 3 * u; c.strokeText(l.text, 0, 0); }
+    c.fillStyle = l.color; c.fillText(l.text, 0, 0);
+    c.restore();
+  }
+  c.restore();
+  frame(c, w, copy, u, px);
+  if (w.rose) rose(c, w.rose[0], w.rose[1], 0.42);
+  wear(c, w, p, copy.wear, u);
+
+  // What's been written on it.
+  c.lineCap = c.lineJoin = 'round';
+  if (copy.track?.length > 1) { trace(c, copy.track); c.strokeStyle = '#fffdf5'; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.blue; c.lineWidth = 3.2 * u; c.stroke(); }
+  for (const s of [...copy.strokes, ...(stroke ? [stroke] : [])]) { trace(c, s); c.strokeStyle = 'rgba(61, 58, 68, .8)'; c.lineWidth = 2.3 * u; c.stroke(); }
+  if (copy.start) scrawl(c, w, copy.start, u, C.blue, 'start');
+  if (copy.circle) scrawl(c, w, copy.circle, u, C.red, copy.circle.note);
+  for (const x of copy.xs) {
+    c.save(); c.translate(x.x, x.y); c.strokeStyle = C.red; c.lineWidth = 2.6 * u; const s = 5.4 * u;
+    c.beginPath(); c.moveTo(-s, -s); c.lineTo(s, s); c.moveTo(s, -s); c.lineTo(-s, s); c.stroke();
+    if (x.h !== undefined) { c.rotate(x.h * Math.PI / 180); c.beginPath(); c.moveTo(0, -9 * u); c.lineTo(0, -21 * u); c.moveTo(-4 * u, -16 * u); c.lineTo(0, -21 * u); c.lineTo(4 * u, -16 * u); c.stroke(); }
+    c.restore();
+  }
+  c.restore();
+  if (copy.penny) penny(c, copy.penny[0], copy.penny[1], 8 * u);
+  c.restore();
+}
+
+function trace(c, pts) { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); }
+function smooth(c, pts) {
+  c.beginPath(); const n = pts.length, mid = i => { const a = pts[i % n], b = pts[(i + 1) % n]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  c.moveTo(...mid(0)); for (let i = 1; i <= n; i++) c.quadraticCurveTo(...pts[i % n], ...mid(i)); c.closePath();
+}
+function sheet(c, p, kind) {
+  c.beginPath(); c.rect(p.x, p.y, p.w, p.h);
+  if (kind?.hole) { const h = kind.hole; h.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); }
+}
+function ridge(c, w, u) { // little hills along the side the mountains are on, the way old maps drew them
+  const r = rng('ridge' + w.seed), side = w.ridge, long = side % 2 ? w.H : w.W;
+  c.lineWidth = 0.9 * u; c.strokeStyle = 'rgba(110, 84, 58, .75)';
+  for (let row = 0; row < 2; row++) for (let t = 0.2 + row * 0.25; t < long - 0.1; t += 0.5) {
+    const a = t + r.range(-0.08, 0.08), b = 0.2 + row * 0.26 + r.range(-0.04, 0.04), s = r.range(0.13, 0.2);
+    const [x, y] = side === 0 ? [a, b + 0.1] : side === 2 ? [a, w.H - b + 0.1] : side === 1 ? [w.W - b, a] : [b, a];
+    c.beginPath(); c.moveTo(x - s, y + s * 0.5); c.lineTo(x - s * 0.1, y - s * 0.8); c.lineTo(x + s, y + s * 0.5); c.fillStyle = '#e4d3ac'; c.fill(); c.stroke();
+    c.beginPath(); for (const [q1, q2] of [[0.15, -0.45], [0.42, -0.12], [0.66, 0.18]]) { c.moveTo(x + s * q1, y + s * q2); c.lineTo(x + s * (q1 - 0.12), y + s * 0.42); } c.stroke();
+  }
+}
+function frame(c, w, copy, u, px) {
+  c.strokeStyle = C.ink; c.lineWidth = 1.4 * u; c.strokeRect(0, 0, w.W, w.H);
+  c.lineWidth = 0.7 * u; c.strokeRect(-0.07, -0.07, w.W + 0.14, w.H + 0.14);
+  // The margin's letters and numbers, for finding a town from the index.
+  const nx = w.cols, ny = w.rows; c.fillStyle = C.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 0.24px Overpass, sans-serif';
+  for (let i = 0; i < nx; i++) for (const y of [-0.24, w.H + 0.25]) c.fillText(String.fromCharCode(65 + i), w.W * (i + 0.5) / nx, y);
+  for (let j = 0; j < ny; j++) for (const x of [-0.24, w.W + 0.24]) c.fillText(j + 1, x, w.H * (j + 0.5) / ny);
+  c.lineWidth = 0.7 * u; c.beginPath();
+  for (let i = 1; i < nx; i++) for (const y of [-0.42, w.H + 0.07]) { c.moveTo(w.W * i / nx, y); c.lineTo(w.W * i / nx, y + 0.35); }
+  for (let j = 1; j < ny; j++) for (const x of [-0.42, w.W + 0.07]) { c.moveTo(x, w.H * j / ny); c.lineTo(x + 0.35, w.H * j / ny); }
+  c.stroke();
+  const y = w.H + 0.7;
+  c.textAlign = 'left'; c.fillStyle = C.hwy; c.font = '900 0.38px Overpass, sans-serif'; const t = copy.title.toUpperCase(); c.fillText(t, 0, y - 0.09);
+  c.fillStyle = C.ink; c.font = '600 0.2px Overpass, sans-serif'; c.fillText(`HALYARD OIL ROAD MAP · ${copy.edition}`, 0, y + 0.2);
+  const sx = w.W - 4.25; // three miles of scale, clear of the buttons in the corner
+  for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? '#fffdf5' : C.ink; c.fillRect(sx + i, y - 0.05, 1, 0.1); }
+  c.strokeStyle = C.ink; c.lineWidth = 0.02; c.strokeRect(sx, y - 0.05, 3, 0.1);
+  c.fillStyle = C.ink; c.font = '600 0.2px Overpass, sans-serif'; c.textAlign = 'center'; for (let i = 0; i < 4; i++) c.fillText(i === 3 ? '3 miles' : i, sx + i, y - 0.18);
+}
+export function rose(c, x, y, s) {
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.strokeStyle = C.ink; c.lineWidth = 0.045; c.beginPath(); c.arc(0, 0, 0.62, 0, 7); c.fillStyle = 'rgba(248, 241, 221, .85)'; c.fill(); c.stroke();
+  for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(0.17, -0.17); c.lineTo(0, 0); c.closePath(); c.fillStyle = i ? C.ink : C.hwy; c.fill(); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(-0.17, -0.17); c.lineTo(0, 0); c.closePath(); c.fillStyle = '#fffdf5'; c.fill(); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(0.17, -0.17); c.lineTo(0, 0); c.lineTo(-0.17, -0.17); c.closePath(); c.stroke(); c.restore(); }
+  c.fillStyle = C.hwy; c.font = '900 0.62px Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('N', 0, -1.1);
+  c.restore();
+}
+function scrawl(c, w, o, u, color, note) { // a circle somebody drew in a hurry
+  const r = 13 * u; c.save(); c.translate(o.x, o.y); c.strokeStyle = color; c.lineWidth = 2.2 * u; c.beginPath();
+  for (let i = 0; i <= 44; i++) { const a = i / 36 * Math.PI * 2 - 1.9, k = r * (1 + 0.07 * Math.sin(a * 2 + 1) + i * 0.0022); c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * k * 1.12, Math.sin(a) * k); }
+  c.stroke();
+  if (note) {
+    c.fillStyle = color; c.font = `${15 * u}px "Patrick Hand", cursive`; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(248, 241, 221, .92)'; c.lineWidth = 3 * u;
+    const tw = c.measureText(note).width; let [dx, dy] = o.at ?? [0, -1], x = dx * (r * 1.25 + tw / 2);
+    if (o.x + x - tw / 2 < -0.3 || o.x + x + tw / 2 > w.W + 0.3) { x = Math.max(-0.3 - o.x + tw / 2, Math.min(w.W + 0.3 - o.x - tw / 2, 0)); dy = dy || (o.y > 1 ? -1 : 1); } // no room beside it: over or under, and on the paper
+    const y = dy * (r + 9 * u); c.textAlign = 'center'; c.strokeText(note, x, y); c.fillText(note, x, y);
+  }
+  c.restore();
+}
+export function penny(c, x, y, r) {
+  c.save(); c.translate(x, y); c.shadowColor = 'rgba(30, 15, 0, .5)'; c.shadowBlur = 5; c.shadowOffsetY = 2;
+  const g = c.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.1, 0, 0, r); g.addColorStop(0, '#f0b27c'); g.addColorStop(0.6, '#b9683a'); g.addColorStop(1, '#8a4522'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); c.shadowColor = 'transparent';
+  c.strokeStyle = '#6e3417'; c.lineWidth = r * 0.12; c.beginPath(); c.arc(0, 0, r * 0.84, 0, 7); c.stroke();
+  c.fillStyle = '#7d3f1e'; c.beginPath(); c.arc(-r * 0.05, -r * 0.22, r * 0.26, 0, 7); c.fill(); c.beginPath(); c.ellipse(0, r * 0.4, r * 0.44, r * 0.32, 0, Math.PI, 0); c.fill(); c.restore();
+}
+
+// Folds always; then whatever's happened to this copy.
+function wear(c, w, p, kind, u) {
+  const fx = [1 / 3, 2 / 3].map(t => p.x + p.w * t), fy = [p.y + p.h / 2];
+  c.lineCap = 'butt';
+  const crease = (x0, y0, x1, y1) => {
+    const up = x0 === x1, wide = 0.16, g = up ? c.createLinearGradient(x0 - wide, 0, x0 + wide, 0) : c.createLinearGradient(0, y0 - wide, 0, y0 + wide);
+    g.addColorStop(0, 'rgba(120, 90, 40, 0)'); g.addColorStop(0.48, 'rgba(120, 90, 40, .16)'); g.addColorStop(0.5, 'rgba(255, 252, 240, .75)'); g.addColorStop(0.54, 'rgba(255, 252, 240, .2)'); g.addColorStop(1, 'rgba(255, 252, 240, 0)');
+    c.fillStyle = g; if (up) c.fillRect(x0 - wide, y0, wide * 2, y1 - y0); else c.fillRect(x0, y0 - wide, x1 - x0, wide * 2);
+  };
+  for (const x of fx) crease(x, p.y, x, p.y + p.h);
+  for (const y of fy) crease(p.x, y, p.x + p.w, y);
+  if (kind?.worn) { // the print has rubbed off along the folds
+    const r = rng('worn' + w.seed); c.fillStyle = '#f7efdb';
+    const rub = (x, y) => { c.beginPath(); const k = r.range(0.06, 0.24), n = 7, a0 = r.range(0, 6); for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283; const q = k * r.range(0.6, 1.3); c[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); };
+    for (const x of fx) for (let y = 0.1; y < w.H; y += 0.13) rub(x + r.range(-0.08, 0.08), y);
+    for (const y of fy) for (let x = 0.1; x < w.W; x += 0.13) rub(x, y + r.range(-0.08, 0.08));
+  }
+  for (const s of kind?.coffee ?? []) {
+    c.save(); c.translate(s.x, s.y); c.scale(1, 0.96); c.rotate(s.a);
+    c.fillStyle = 'rgba(122, 72, 26, .2)'; c.beginPath(); c.arc(0, 0, s.r, 0, 7); c.fill();
+    for (const [k, l, o] of [[1, 0.13, 0.62], [0.955, 0.05, 0.4], [1.03, 0.03, 0.5]]) { c.strokeStyle = `rgba(98, 52, 14, ${o})`; c.lineWidth = l * s.r; c.beginPath(); c.arc(0, 0, s.r * k, 0.35, 6.1); c.stroke(); }
+    if (s.spill) { c.fillStyle = 'rgba(84, 44, 12, .93)'; blot(c, s.r * 0.86, 0.1, s.r * s.spill, s.a * 9); }
+    c.restore();
+  }
+  if (kind?.hole) { const h = kind.hole; c.beginPath(); h.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); c.strokeStyle = '#fffcf0'; c.lineWidth = 0.09; c.stroke(); c.strokeStyle = 'rgba(90, 60, 20, .4)'; c.lineWidth = 0.02; c.stroke(); }
+}
+function blot(c, x, y, r, seed) { const k = rng(Math.round(seed * 1000)); c.beginPath(); const n = 18; const pts = Array.from({ length: n }, (_, i) => { const a = i / n * 6.283, q = r * k.range(0.82, 1.14); return [x + Math.cos(a) * q, y + Math.sin(a) * q]; }); const m = i => { const a = pts[i % n], b = pts[(i + 1) % n]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }; c.moveTo(...m(0)); for (let i = 1; i <= n; i++) c.quadraticCurveTo(...pts[i % n], ...m(i)); c.fill(); }
+
+// Where the names go: round each town, whichever side covers the least.
+function place(w, c, notes = []) {
+  const out = [], U = 1 / 30, busy = []; // boxes already taken, in miles
+  const road = []; for (const e of w.edges) for (let i = 0; i < e.pts.length; i += 2) road.push([...e.pts[i], e.cls === 'hwy' ? 1.5 : 1]);
+  for (const l of [w.rail, w.river]) if (l) for (const p of l.pts) road.push([...p, 0.35]);
+  const icon = 17 * U / 2; for (const m of w.marks) if (!m.fresh) busy.push([m.mx - icon, m.my - icon, m.mx + icon, m.my + icon]);
+  for (const n of w.nodes) if (n.town) busy.push([n.x - 0.13, n.y - 0.13, n.x + 0.13, n.y + 0.13]);
+  const cost = (b, soft = 1) => {
+    let k = 0;
+    if (b[0] < 0.06 || b[1] < 0.06 || b[2] > w.W - 0.06 || b[3] > w.H - 0.06) k += 60;
+    for (const o of busy) { const x = Math.min(b[2], o[2]) - Math.max(b[0], o[0]), y = Math.min(b[3], o[3]) - Math.max(b[1], o[1]); if (x > 0 && y > 0) k += 14 + 80 * x * y; }
+    for (const p of road) if (p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]) k += p[2] * soft;
+    return k;
+  };
+  for (const n of [...w.nodes].filter(n => n.town).sort((a, b) => b.town.size - a.town.size)) {
+    const size = [0, 11, 12, 13.5][n.town.size], font = `${n.town.size > 2 ? 800 : 700} SIZEpx Overpass, sans-serif`;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = font.replace('SIZE', size); const tw = c.measureText(n.town.name).width * U, h = size * 0.92 * U; c.restore();
+    let best = null;
+    for (const [dx, dy, extra] of [[1, 0, 0], [-1, 0, 0.4], [0, -1, 0.5], [0, 1, 0.6], [1, -1, 0.1], [1, 1, 0.2], [-1, -1, 0.4], [-1, 1, 0.5]]) for (const far of [0.2, 0.3, 0.42]) {
+      const cx = n.x + dx * (tw / 2 + far * (dy ? 0.6 : 1)), cy = n.y + dy * (h / 2 + far * (dx ? 0.55 : 1)), b = [cx - tw / 2 - 0.02, cy - h / 2, cx + tw / 2 + 0.02, cy + h / 2];
+      const k = cost(b) + extra + far * 6; if (!best || k < best.k) best = { k, cx, cy, b };
+    }
+    busy.push(best.b); out.push({ text: n.town.name, x: best.cx, y: best.cy, size, font, color: C.ink });
+  }
+  // One or two shields to a highway, on the longest clear stretches.
+  for (const num of w.routes ?? []) {
+    const on = w.edges.filter(e => e.routes.includes(num) && !e.unmapped).map(e => { let best = null; for (const t of [0.5, 0.38, 0.62, 0.3, 0.7]) { const p = along(e, e.len * t), b = [p.x - 0.27, p.y - 0.27, p.x + 0.27, p.y + 0.27], k = cost(b, 0.1); if (!best || k < best.k) best = { k, ...p, b }; } return best; }).sort((a, b) => a.k - b.k);
+    let first = null, put = 0;
+    for (const s of on) { if (put === 2 || (put && s.k > 8)) break; if (first && Math.hypot(first.x - s.x, first.y - s.y) < 3.2) continue; first ??= s; put++; busy.push(s.b); out.push({ shield: num, x: s.x, y: s.y }); }
+  }
+  const water = (text, x, y, size, rot = 0) => out.push({ text, x, y, size, rot, font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170', halo: 'rgba(214, 233, 228, .9)' });
+  for (const l of w.lakes) { water(l.name, l.x, l.y, 11); const h = l.name.length * 11 * 0.25 * U; busy.push([l.x - h, l.y - 0.2, l.x + h, l.y + 0.2]); }
+  const label = (line, text, size, style) => { // along a line, where it's clear
+    if (!line) return;
+    const len = text.length * size * 0.5 * U; let best = null;
+    for (let i = 6; i < line.pts.length - 7; i += 2) {
+      const [x, y] = line.pts[i], a = line.pts[i - 4], b = line.pts[i + 4]; let rot = Math.atan2(b[1] - a[1], b[0] - a[0]); if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI;
+      for (const s of [-1, 1]) {
+        const cx = x - Math.sin(rot) * 0.24 * s, cy = y + Math.cos(rot) * 0.24 * s; let k = 0;
+        for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) { const px = cx + Math.cos(rot) * len * t, py = cy + Math.sin(rot) * len * t; k += cost([px - 0.16, py - 0.13, px + 0.16, py + 0.13], 0.8); for (const p of line.pts) if (Math.hypot(p[0] - px, p[1] - py) < 0.14) k += 2; }
+        if (!best || k < best.k) best = { k, cx, cy, rot };
+      }
+    }
+    if (best.k > 22) return;
+    for (const t of [-0.4, 0, 0.4]) { const px = best.cx + Math.cos(best.rot) * len * t, py = best.cy + Math.sin(best.rot) * len * t; busy.push([px - 0.2, py - 0.13, px + 0.2, py + 0.13]); }
+    out.push({ text, x: best.cx, y: best.cy, size, rot: best.rot, ...style });
+  };
+  label(w.river, w.river?.name ?? '', 10.5, { font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170' });
+  label(w.rail, w.rail?.name ?? '', 7.5, { font: '700 SIZEpx Overpass, sans-serif', color: C.ink, space: 0.8 });
+  // What's written by the circles goes on whichever side covers the least.
+  out.sides = notes.map(o => {
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = '15px "Patrick Hand", cursive'; const tw = c.measureText(o.note ?? '').width * U, R = 13 * U; c.restore(); let best = null;
+    for (const [dx, dy, extra] of [[1, 0, 0], [-1, 0, 0.2], [0, -1, 0.1], [0, 1, 0.3]]) { const x = o.x + dx * (R * 1.25 + tw / 2), y = o.y + dy * (R + 9 * U), b = [x - tw / 2, y - 0.22, x + tw / 2, y + 0.22], k = cost(b, 0.5) + extra; if (!best || k < best.k) best = { k, b, at: [dx, dy] }; }
+    busy.push(best.b); return best.at;
+  });
+  // The compass rose goes wherever there's most room.
+  let spot = null;
+  for (let x = 0.75; x < w.W - 0.6; x += 0.22) for (let y = 1.0; y < w.H - 0.5; y += 0.22) { const k = cost([x - 0.45, y - 0.75, x + 0.45, y + 0.45], 3) + w.lakes.reduce((t, l) => t + (Math.hypot(l.x - x, l.y - y) < 1.4 ? 9 : 0), 0); if (!spot || k < spot.k) spot = { k, x, y }; }
+  w.rose = spot && spot.k < 40 ? [spot.x, spot.y] : null;
+  return out;
+}
+export { KINDS, dirOf };

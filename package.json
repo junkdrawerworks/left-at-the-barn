@@ -1,0 +1,12 @@
+{
+  "name": "left-at-the-barn",
+  "private": true,
+  "type": "module",
+  "description": "You’ve got the paper map, there’s no blue dot, and somebody’s asleep in the back.",
+  "scripts": {
+    "test": "node --test test/unit.test.mjs test/play.test.mjs test/offline.test.mjs"
+  },
+  "devDependencies": {
+    "upng-js": "^2.1.0"
+  }
+}

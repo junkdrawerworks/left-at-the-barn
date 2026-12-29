@@ -1,0 +1,233 @@
+// One trip: where the car is, what the clock says, and whether anybody's still asleep. Nothing here draws anything.
+import { along, bearing, norm, ways, other, distances } from './world.js';
+
+export const M = 135;             // metres of scenery to a mile of map, so a county takes minutes to cross and not hours
+export const MPH = 0.4375;        // metres a second
+export const MINUTES = MPH / M * 60; // minutes on the dashboard clock for each second you wait
+export const SPEED = { hwy: 55 * MPH, road: 42 * MPH, gravel: 33 * MPH };
+export const PACE = { easy: 0.55, cruise: 1, step: 1.4 };
+const TOWN = 27 * MPH, BRAKE = 4.6, PULL = 5.2, LINE = 12; // the car stops 12 m short of a junction
+// How fast sleep wears off on gravel, and comes back on a smooth road, in points a second out of 100.
+const RATTLE = { easy: 0.6, cruise: 2.5, step: 4.2 }, SOOTHE = { easy: 0.8, cruise: 0.7, step: 0.4 };
+export const bump = v => (v <= 8 ? 3 : 3 + (v - 8) * 2); // a rail crossing at v metres a second
+
+export class Trip {
+  // from: the junction the car starts at. first: the road it's on. to: the junction it's going to.
+  constructor(world, { from, first, to, start = 14 * 60, due = Infinity, behind = 0.1, relaxed = false }) {
+    this.w = world; this.to = to; this.start = this.clock = start; this.due = due; this.relaxed = relaxed;
+    this.e = world.edges[first]; this.dir = this.e.a === from ? 1 : -1;
+    this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
+    this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
+    this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
+    this.miles = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
+    this.nodes = behind > 0.3 ? [] : [from]; // somebody who slept through the last junction can't be blamed for it
+    this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.passed = 0; this.rough = false; this.calls = 0;
+  }
+  get node() { return this.dir > 0 ? this.e.b : this.e.a; }
+  get left() { return (this.e.len - this.s) * M; } // metres to the end of this road
+  get ready() { return this.w.nodes[this.node].arms.length > 2; }
+  get stamps() { return { time: this.clock <= this.due, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
+  ways() { return ways(this.w, this.node, this.e.id); }
+  open() { const o = this.ways(); for (const k in o) if (this.w.edges[o[k]].closed) delete o[k]; return o; }
+  next() { // the road after this one, if it's settled
+    if (this.node === this.to) return null;
+    const o = this.ways();
+    if (!this.ready) return Object.values(o)[0] ?? null;
+    const e = this.call && o[this.call];
+    return e !== undefined && e !== null && !this.w.edges[e].closed ? e : null;
+  }
+  tell(type, data) { this.events.push({ type, ...data }); }
+  take() { const e = this.events; this.events = []; return e; }
+
+  go() { if (this.state === 'parked' || this.state === 'over') { this.state = 'drive'; this.still = 0; } }
+  pullOver() { if (this.state === 'drive') this.state = 'over'; }
+  setPace(p) { this.pace = p; }
+  // The navigator says which way. It holds for the next junction, however far off that is.
+  say(way) {
+    if (this.state === 'arrived') return;
+    this.call = way; this.calls++;
+    if (this.state === 'over') this.go();
+    if (this.asked) this.check();
+  }
+  check() { // close enough to see the junction: is there a road that way?
+    if (!this.call || this.node === this.to) return true;
+    const e = this.ways()[this.call];
+    if (e === undefined) { this.tell('noway', { way: this.call }); this.call = null; return false; }
+    if (this.w.edges[e].closed) { this.tell('closed', { way: this.call }); this.call = null; return false; }
+    return true;
+  }
+  canTurn() { return (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
+  uturn() {
+    if (!this.canTurn()) return false;
+    this.uturns++; this.jolt(8);
+    this.dir = -this.dir; this.s = this.e.len - this.s; this.prev = null; this.call = null; this.asked = false; this.waited = 0; this.v = 0;
+    this.spin = 1; this.state = 'drive'; this.passed = this.crossed();
+    this.tell('uturn');
+    return true;
+  }
+  ask() { // somebody in a yard points at the map. It takes six minutes, and the car standing still doesn't help the nap.
+    this.asks++; this.clock += 6; this.jolt(10);
+    const p = this.spot(0); this.tell('asked', { x: p[0], y: p[1], h: this.headingAt(0) });
+    return { x: p[0], y: p[1], h: this.headingAt(0) };
+  }
+  jolt(n) { this.lose(n); this.stirred = true; }
+  lose(n) {
+    if (this.awake) { this.calm = 0; return; }
+    const was = this.nap; this.nap = Math.max(0, this.nap - n); this.low = Math.min(this.low, this.nap);
+    if (was > 40 && this.nap <= 40) this.tell('stir');
+    if (!this.nap) { this.awake = true; this.woke++; this.calm = 0; this.tell('woke'); }
+  }
+  crossed() { const at = this.dir > 0 ? this.s : this.e.len - this.s; return this.e.crossings.filter(c => (this.dir > 0 ? c.s < at : c.s > at)).length; }
+
+  step(dt) {
+    for (let t = Math.min(dt, 0.5); t > 1e-6; t -= 1 / 30) this.tick(Math.min(t, 1 / 30));
+  }
+  tick(dt) {
+    if (this.state === 'parked' || this.state === 'arrived') return;
+    this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) this.clock += dt * MINUTES; // nobody's in a hurry
+    if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt / 2.4); return; }
+    const n = this.w.nodes[this.node], arrive = this.node === this.to, next = this.next(), d = this.left;
+
+    // How fast the driver would like to be going, and how fast they can and still make what's ahead.
+    let v = SPEED[this.e.cls] * PACE[this.pace];
+    const near = (id, far) => this.w.nodes[id].town && far < 46;
+    if (near(this.node, d) || near(this.dir > 0 ? this.e.a : this.e.b, this.s * M)) v = Math.min(v, TOWN * PACE[this.pace]);
+    let stop = this.state === 'over' ? 0 : Infinity;
+    if (arrive) stop = d - 15;
+    else if (next === null) stop = d - LINE;
+    else {
+      const a = n.arms.find(x => x.edge === this.e.id), b = n.arms.find(x => x.edge === next), turn = Math.abs(norm(b.bearing - a.bearing - 180));
+      const vt = turn > 55 ? 7.4 : turn > 33 ? 9.5 : turn > 18 ? 15 : 99;
+      v = Math.min(v, Math.sqrt(vt * vt + 2 * BRAKE * Math.max(0, d - 6)));
+    }
+    if (this.state === 'over') v = 0; else if (stop < 400) v = Math.min(v, Math.sqrt(2 * BRAKE * Math.max(0, stop)));
+    this.v = v > this.v ? Math.min(v, this.v + PULL * dt) : Math.max(v, this.v - (this.state === 'over' ? 9 : 14) * dt);
+    if (this.v < 0.25 && v < 0.25) this.v = 0;
+
+    if (arrive && stop < 0.6 && this.v < 0.9) { this.v = 0; this.state = 'arrived'; this.track.push(this.spot(0)); this.tell('arrived'); return; }
+
+    // The driver asks once the junction's in sight.
+    if (!arrive && this.ready && !this.asked && d < Math.max(75, this.v * 5.2)) {
+      this.asked = true;
+      if (this.check() && !this.call) this.tell('junction');
+      else if (this.call) this.tell('confirm', { way: this.call });
+    }
+    // Stopped at the line with nothing said.
+    if (!arrive && next === null && this.v === 0 && this.state === 'drive') {
+      if (!this.waited) this.tell('wait');
+      const was = this.waited; this.waited += dt;
+      if (!this.relaxed) {
+        if (was < 7 && this.waited >= 7) { this.jolt(12); this.tell('honk'); }
+        if (was < 13 && this.waited >= 13) { const o = this.open(), way = ['straight', 'right', 'left'].find(k => o[k] !== undefined); if (way) { this.call = way; this.tell('picked', { way }); } }
+      }
+    }
+
+    // Down the road.
+    const go = this.v * dt / M;
+    this.s += go; this.miles += go;
+    const l = this.track[this.track.length - 1], p = this.spot(0);
+    if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.05) this.track.push(p);
+    const over = this.crossed();
+    if (over > this.passed) {
+      this.passed = over;
+      const at = this.dir > 0 ? this.s : this.e.len - this.s, c = this.e.crossings.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
+      if (c.kind === 'rail') { const hit = bump(this.v); this.tell('rail', { hit, v: this.v }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
+    }
+
+    // The nap.
+    const rough = this.e.cls === 'gravel';
+    if (rough !== this.rough) { this.rough = rough; this.tell(rough ? 'gravel' : 'smooth'); }
+    this.still = this.v < 0.3 && !waits ? this.still + dt : 0;
+    if (this.still > 2.5) this.lose((this.state === 'over' ? 0.9 : 2.2) * dt);
+    else if (rough && this.v > 0.3) this.lose(RATTLE[this.pace] * dt);
+    else if (this.v > 5) {
+      if (!this.awake) this.nap = Math.min(100, this.nap + SOOTHE[this.pace] * dt);
+      else if ((this.calm += dt) > 15) { this.awake = false; this.nap = 45; this.tell('asleep'); }
+    }
+    if (this.nap > 55) this.stirred = false;
+
+    if (this.s >= this.e.len) this.turn(next);
+  }
+  turn(next) {
+    const n = this.node, o = this.ways(), way = Object.keys(o).find(k => o[k] === next), big = this.ready;
+    const over = (this.s - this.e.len);
+    if (this.nodes.includes(n)) this.repeat = true;
+    this.nodes.push(n);
+    this.prev = { e: this.e, dir: this.dir };
+    this.e = this.w.edges[next]; this.dir = this.e.a === n ? 1 : -1; this.s = Math.max(0, over); this.passed = 0;
+    this.track.push([this.w.nodes[n].x, this.w.nodes[n].y]);
+    if (big) { this.call = null; this.asked = false; this.waited = 0; this.tell('turned', { way, node: n }); }
+  }
+
+  // ---- Where that is, for drawing ----
+  // The point u metres on from the car (or back), following the road through the junction once it's known.
+  spot(u) {
+    const at = (e, dir, s) => { const p = along(e, dir > 0 ? s : e.len - s); return [p.x, p.y]; };
+    let s = this.s + u / M;
+    if (s < 0) {
+      if (this.prev) return at(this.prev.e, this.prev.dir, Math.max(0, this.prev.e.len + s));
+      const a = at(this.e, this.dir, 0), b = at(this.e, this.dir, 0.05); return [a[0] + (b[0] - a[0]) * s / 0.05, a[1] + (b[1] - a[1]) * s / 0.05];
+    }
+    if (s > this.e.len) {
+      const n = this.next(), e = n === null ? null : this.w.edges[n];
+      if (e) return at(e, e.a === this.node ? 1 : -1, s - this.e.len);
+      const a = at(this.e, this.dir, this.e.len - 0.05), b = at(this.e, this.dir, this.e.len), k = (s - this.e.len) / 0.05; return [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k];
+    }
+    return at(this.e, this.dir, s);
+  }
+  headingAt(u) { const a = this.spot(u - 5), b = this.spot(u + 5); return bearing(b[0] - a[0], b[1] - a[1]); }
+  pose() { // metres, and degrees from north. Corners are rounded by averaging a car's length or two of road.
+    let x = 0, y = 0, fx = 0, fy = 0, k = 0;
+    for (let u = -9; u <= 9; u += 3) { const p = this.spot(u), g = 1 - Math.abs(u) / 12; x += p[0] * g; y += p[1] * g; k += g; const a = this.spot(u + 3), b = this.spot(u - 3); fx += (a[0] - b[0]) * g; fy += (a[1] - b[1]) * g; }
+    let h = bearing(fx, fy);
+    if (this.spin > 0) { const t = this.spin; h -= 180 * t * t * (3 - 2 * t); }
+    const r = h * Math.PI / 180;
+    return { x: x / k * M + Math.cos(r) * 1.7, y: y / k * M + Math.sin(r) * 1.7, h };
+  }
+}
+
+// ---- Knowing the way -------------------------------------------------------------------------------------------------
+// The roads from the end of `first` to `to`. `care` is how much it minds waking anybody; roads the map doesn't show, and
+// closed ones, don't count.
+export function route(w, from, first, to, care = 0) {
+  const n = other(w.edges[first], from);
+  if (n === to) return [first];
+  const cost = e => {
+    if (e.id === first || e.closed || e.unmapped) return 1e6;
+    let k = e.len * 60 / (SPEED[e.cls] / MPH), loss = 0;
+    if (e.cls === 'gravel') loss += RATTLE.cruise * e.len * M / SPEED.gravel; else loss -= 0.3 * SOOTHE.cruise * e.len * M / SPEED[e.cls];
+    for (const c of e.crossings) if (c.kind === 'rail') loss += bump(SPEED[e.cls]);
+    return Math.max(0.05, k + 0.5 + care * loss);
+  };
+  const { d, prev } = distances(w, n, cost), path = [];
+  if (d[to] > 9e5) return null;
+  for (let at = to; at !== n;) { const e = prev[at]; path.unshift(e); at = other(w.edges[e], at); }
+  return [first, ...path];
+}
+// Somebody who knows the road, driving it: the trip as it would go with every call made in time.
+export function driven(w, setup, path) {
+  const t = new Trip(w, setup); let i = 0; t.go();
+  for (let k = 0; k < 30 * 1200 && t.state !== 'arrived'; k++) {
+    if (t.e.id === path[i + 1]) i++;
+    if (t.e.id !== path[i]) return null;
+    if (t.node !== t.to && t.ready && !t.call) { const o = t.ways(); t.call = Object.keys(o).find(x => o[x] === path[i + 1]) ?? null; if (!t.call) return null; }
+    t.tick(1 / 30); t.events.length = 0;
+  }
+  return t.state === 'arrived' ? t : null;
+}
+// The quickest way there that lets them sleep, and what it takes: the trip's best route, and what its due time is set by.
+export function par(w, setup) {
+  let quick = null, best = null; const seen = new Set();
+  for (const care of [0, 0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
+    const path = route(w, setup.from, setup.first, setup.to, care);
+    if (!path) return null;
+    if (seen.has(path.join())) continue; seen.add(path.join());
+    const t = driven(w, setup, path);
+    if (!t) return null;
+    const took = { path, minutes: t.clock - t.start, miles: t.miles, low: t.low, woke: t.woke, secs: t.t, calls: 0, turns: 0 };
+    path.slice(0, -1).forEach((e, i) => { const n = w.edges[e].a === w.edges[path[i + 1]].a || w.edges[e].a === w.edges[path[i + 1]].b ? w.edges[e].a : w.edges[e].b; if (w.nodes[n].arms.length > 2) { took.calls++; const o = ways(w, n, e); if (o.straight !== path[i + 1]) took.turns++; } });
+    quick ??= took;
+    if (!took.woke && took.low > 18 && !t.repeat && (!best || took.minutes < best.minutes)) best = took;
+  }
+  return best && { ...best, quick, shortcut: quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3 };
+}

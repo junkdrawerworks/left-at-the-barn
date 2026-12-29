@@ -1,0 +1,183 @@
+// The glovebox (the first screen), the sheets, and getting from one to the other.
+import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec } from './trips.js';
+import { kept, keep, row, bits } from './store.js';
+import { Scene } from './scene.js';
+import { Trip } from './trip.js';
+import { makeWorld, KINDS } from './world.js';
+import { drawIcon } from './icons.js';
+import { guardEdges } from './edge-guard.js';
+import * as car from './car.js';
+import * as sound from './sound.js';
+
+const $ = id => document.getElementById(id), SITE = 'https://left-at-the-barn.junkdrawer.works/';
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const button = (text, cls, f) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', f); return b; };
+
+// ---- What day it is, here ----
+const pad = n => String(n).padStart(2, '0'), keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => { const k = keyOf(new Date()); return k < DAY_ONE ? DAY_ONE : k; };
+const dayText = (key, how) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', how);
+
+// ---- Which trip is which: an id goes in the address, so a trip can be linked to ----
+function specFor(id) {
+  let m;
+  if (id === 'day') id = 'day-' + today();
+  if ((m = id.match(/^day-(\d{4}-\d\d-\d\d)$/)) && !isNaN(new Date(m[1])) && m[1] >= DAY_ONE && m[1] <= today()) return daySpec(m[1]);
+  if ((m = id.match(/^any-([0-2])-([a-z0-9]{1,12})$/))) return randomSpec(m[2], +m[1]);
+  if ((m = id.match(/^([a-z]+)-(\d)$/))) { const map = MAPS.find(x => x.id === m[1]); if (map?.trips[m[2] - 1]) return tripSpec(m[1], m[2] - 1); }
+  return null;
+}
+const idInHash = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link */ } return h && specFor(h) ? specFor(h).id : null; };
+const newSeed = () => Math.random().toString(36).slice(2, 8);
+const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
+function nextTrip(after) { // the next one nobody's driven, looking on from here
+  const from = after ? order.indexOf(after) + 1 : 0, ring = [...order.slice(from), ...order.slice(0, from)];
+  return ring.find(id => !kept.done[id]) ?? ring.find(id => kept.done[id] !== 7) ?? null;
+}
+
+// ---- The first screen ----
+const TODAY = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2.500L45.500 24 24 45.500 2.500 24z" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linejoin="round"/><path d="M19 35V25a5 5 0 0 1 5-5h4" fill="none" stroke="currentColor" stroke-width="4.200"/><path d="M27 13.500v13l8-6.500z" fill="currentColor"/></svg>'.replace(/(\.\d)00/g, '$1');
+function home() {
+  const t = today(), spec = daySpec(t), T = $('today');
+  T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
+  T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
+  const next = nextTrip(kept.last), box = $('maps'); box.replaceChildren();
+  for (const m of MAPS) {
+    const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
+    const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
+    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.append(el('span', '', x.title)); b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    card.append(cover, inner); box.append(card);
+  }
+  const L = $('levels'); L.replaceChildren();
+  LEVELS.forEach((name, i) => { const b = button('', '', () => go(`any-${i}-${newSeed()}`)); b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
+}
+$('today').addEventListener('click', () => go('day-' + today()));
+
+// The road above it, with nobody navigating.
+const hero = { scene: new Scene($('hero')), trip: null, was: 0, raf: 0, seen: true };
+function heroStart() {
+  if (!hero.trip) {
+    const w = makeWorld(MAPS[0]?.world ?? { seed: 'barlow' }); w.signs = 0; hero.scene.show(w, 'clear'); const from = w.nodes.find(n => n.arms.length > 2);
+    hero.trip = new Trip(w, { from: from.id, first: from.arms[0].edge, to: -1, behind: 0.3, relaxed: true }); hero.trip.go();
+  }
+  const b = $('hero').getBoundingClientRect(); hero.scene.resize(b.width, b.height, Math.min(1.5, devicePixelRatio || 1)); heroDraw(); cancelAnimationFrame(hero.raf); hero.was = performance.now(); hero.raf = requestAnimationFrame(heroFrame);
+}
+function heroDraw() { hero.scene.render(hero.trip.pose(), { t: hero.trip.t, clock: 640, shake: 0, cars: [], horizon: 0.42 }); }
+function heroFrame(now) {
+  hero.raf = requestAnimationFrame(heroFrame); const dt = (now - hero.was) / 1000; if (dt < 0.03) return; hero.was = now;
+  if (!hero.seen || document.hidden || !$('sheet').hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t = hero.trip; if (t.asked && !t.call) { const o = Object.keys(t.open()); t.say(o[Math.floor(Math.random() * o.length)]); } if (t.events.length) t.take();
+  t.step(Math.min(0.1, dt)); if (t.track.length > 50) t.track.splice(0, 40); if (t.nodes.length > 30) t.nodes.splice(0, 20); heroDraw();
+}
+new IntersectionObserver(e => { hero.seen = e[0].isIntersecting; }).observe($('hero'));
+
+// ---- Getting about: home, then a trip, then a sheet on top, each one Back from the last ----
+let sheet = null, opener = null;
+const guard = guardEdges({ surfaces: [$('map')], history: false });
+const push = (state, url) => { try { history.pushState(state, '', url); } catch { /* no history in here */ } };
+function go(id, replace) {
+  const state = { trip: id }; try { if (replace) history.replaceState(state, '', '#' + id); else history.pushState(state, '', '#' + id); } catch { /* framed */ }
+  enter(id);
+}
+function enter(id) {
+  const spec = specFor(id); if (!spec) { leave(); return; }
+  sound.setSound(kept.sound); sound.wake();
+  if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
+  let b; try { b = buildTrip(spec); } catch { leave(); return; }
+  $('home').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { coach: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
+  $('go').focus({ preventScroll: true });
+}
+function leave() { car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); }
+function toHome() { if (history.state?.trip && !history.state.first) history.back(); else { try { history.replaceState({}, '', location.pathname + location.search); } catch { /* */ } leave(); } }
+addEventListener('popstate', e => {
+  if (guard.slip()) { push(sheet ? { sheet } : { trip: car.inside.built?.id }, location.href); return; }
+  const s = e.state ?? {};
+  if (sheet && !s.sheet) { hide(); if (s.trip || !car.inCar()) return; }
+  if (s.trip) { if (car.inside.built?.id !== s.trip) enter(s.trip); } else if (s.sheet) { history.back(); } else { const id = idInHash(); if (id) { if (car.inside.built?.id !== id) enter(id); } else if (car.inCar()) leave(); }
+});
+$('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
+
+// ---- Sheets ----
+function open(name, fill) {
+  const p = $('page'); p.replaceChildren(); fill(p);
+  if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }, location.href); } else try { history.replaceState({ sheet: name, trip: car.inside.built?.id }, ''); } catch { /* */ }
+  sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; p.querySelector('button, input')?.focus({ preventScroll: true });
+}
+function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('home').inert = false; car.pause(false); opener?.focus?.({ preventScroll: true }); }
+function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) { if (then) addEventListener('popstate', () => setTimeout(then), { once: true }); history.back(); } else then?.(); }
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
+const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
+const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; return h; };
+function menu() {
+  open('menu', p => {
+    const list = el('div', 'list'), b = car.inside.built;
+    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again())), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome)));
+    p.append(title(b.title), list, toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.', 'relaxed', car.setRelaxed), toggle('Sound', '', 'sound', soundOn));
+  });
+}
+function how() {
+  open('how', p => {
+    const u = el('ul'); for (const t of ['The circle on the map is where you’re going. There’s nothing to show where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, rail crossings and bends are all on the map, and so are town names and route numbers.', 'Say left, straight or right any time before a junction. The driver does it at the next one.', 'The miles count from your last turn, and the map has a scale. The compass says which way you’re pointing.', 'Someone’s asleep in the back. Gravel wears the nap thin, and hitting a rail crossing at speed can end it. Take rough roads at Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it. The pencil draws. Turn the map any way up you like.']) u.append(el('li', '', t));
+    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never go wrong. You don’t have to get all three at once.'), l);
+  });
+}
+function mapKey() {
+  open('key', p => {
+    const g = el('div', 'keys'), cell = (name, draw) => { const d = el('div'), c = el('canvas'), k = Math.min(3, devicePixelRatio || 1); c.width = 40 * k; c.height = 34 * k; const x = c.getContext('2d'); x.scale(k, k); draw(x); d.append(c, el('span', '', name)); g.append(d); };
+    const way = (x, color, w, dash) => { x.strokeStyle = color; x.lineWidth = w; x.setLineDash(dash ?? []); x.beginPath(); x.moveTo(2, 22); x.quadraticCurveTo(18, 8, 38, 13); x.stroke(); x.setLineDash([]); };
+    cell('Highway', x => { way(x, '#3a332d', 5.4); way(x, '#d2392a', 3.6); }); cell('County road', x => { way(x, '#4a4038', 3.4); way(x, '#fffdf5', 1.4); }); cell('Gravel', x => way(x, '#7d6f60', 2, [5, 3])); cell('Railroad', x => { way(x, '#2f2a26', 1.3); way(x, '#2f2a26', 6, [1.3, 5]); });
+    cell('River or lake', x => { way(x, '#5b98a4', 6.4); way(x, '#a5cfd3', 4.6); }); cell('Town', x => { x.fillStyle = '#fffdf5'; x.strokeStyle = '#2f2a26'; x.lineWidth = 2; x.beginPath(); x.arc(20, 17, 5, 0, 7); x.fill(); x.stroke(); });
+    for (const [k, v] of Object.entries(KINDS)) cell(v.name, x => drawIcon(x, k, 20, 17, 27));
+    const l = el('div', 'list'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, l);
+  });
+}
+function soundOn() { sound.setSound(kept.sound); if (kept.sound) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
+$('menu').addEventListener('click', menu);
+$('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
+$('how').addEventListener('click', how);
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.quiet(); } });
+
+// ---- The car's buttons ----
+$('calls').addEventListener('click', e => { const b = e.target.closest('[data-way]'); if (b) car.call(b.dataset.way); });
+$('pace').addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (b) car.pace(b.dataset.pace); });
+$('over').addEventListener('click', car.over); $('round').addEventListener('click', car.round); $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
+$('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (sheet) { if (e.key === 'Escape') { e.preventDefault(); shut(); } else if (e.key === 'Tab') trap(e); return; }
+  if (!car.inCar()) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, onButton = e.target.closest?.('button') && (k === ' ' || k === 'Enter');
+  if (k === 'Escape') { e.preventDefault(); menu(); return; }
+  if (k === 'r') car.useTool('turn'); else if (k === 'p') car.useTool('pencil'); else if (k === 'k') mapKey();
+  else if (!car.driving()) return;
+  else if (k === 'ArrowLeft' || k === 'a') car.call('left'); else if (k === 'ArrowUp' || k === 'w') car.call('straight'); else if (k === 'ArrowRight' || k === 'd') car.call('right');
+  else if (k === '1' || k === '2' || k === '3') car.pace(['easy', 'cruise', 'step'][k - 1]); else if (k === ' ' && !onButton) car.over(); else if (k === 'u') car.round(); else return;
+  e.preventDefault();
+});
+function trap(e) { const f = [...$('page').querySelectorAll('button, input, a')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
+addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStart(); });
+
+// ---- The end of a trip ----
+car.setHandlers({
+  arrived(b, mask) {
+    const day = b.id.startsWith('day-') ? b.id.slice(4) : null, any = b.id.match(/^any-(\d)/);
+    if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(any ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
+    const box = $('after'), next = any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren();
+    if (next) box.append(button(any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
+    box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, day)));
+  },
+});
+async function share(btn, b, mask, day) {
+  const said = [['🕰️', 'on time', 'late'], ['💤', 'nobody woke', 'somebody woke'], ['🧭', 'never lost', 'got lost']].map(([i, y, n], k) => `${mask >> k & 1 ? i : '✖️'} ${mask >> k & 1 ? y : n}`).join('\n');
+  const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.title}\n${said}\n${SITE}#${b.id}`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); } catch { open('share', p => { const t = el('textarea'); t.readOnly = true; t.rows = 5; t.value = text; const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); t.select(); }); }
+}
+
+// ---- Off we go ----
+soundOn(); sound.quiet();
+const first = idInHash();
+if (first) { try { history.replaceState({ trip: first, first: true }, '', '#' + first); } catch { /* */ } enter(first); } else { home(); heroStart(); }
+document.fonts?.ready.then(() => { if (car.inCar()) car.resize(); });
+if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }
+globalThis.barn = { car, go, specFor, kept }; // for the tests, and the tools that take the pictures

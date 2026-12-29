@@ -1,0 +1,105 @@
+// The rules, the counties and the trips, without a browser:  node --test test/unit.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { makeWorld, ways, other, norm, distances } from '../js/world.js';
+import { Trip, par, driven, bump, SPEED } from '../js/trip.js';
+import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName } from '../js/trips.js';
+import { LINES, BACK } from '../js/lines.js';
+import { sin, cos, atan2 } from '../js/steady.js';
+
+const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
+const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 }))].map(makeWorld);
+
+test('the sums that lay out a county are right', () => {
+  for (let i = 0; i < 4000; i++) { const x = (i - 2000) / 71, y = Math.sin(i) * 5; assert.ok(Math.abs(sin(x) - Math.sin(x)) < 1e-13); assert.ok(Math.abs(cos(x) - Math.cos(x)) < 1e-13); assert.ok(Math.abs(atan2(y, x) - Math.atan2(y, x)) < 1e-13); }
+});
+
+test('the same seed is the same county, now and on every phone', () => {
+  const print = worlds.map(w => createHash('sha1').update(JSON.stringify(w)).digest('hex').slice(0, 10)).join('\n') + '\n';
+  // A change to how counties are laid out changes every set trip and every shared link. If that's meant, write this file again.
+  assert.equal(print, readFileSync(new URL('worlds.txt', import.meta.url), 'utf8'), 'the counties have changed (test/worlds.txt)');
+});
+
+test('every county can be driven, and called', () => {
+  for (const w of worlds) {
+    assert.equal(Object.keys(distances(w, 0).d).length, w.nodes.length);
+    for (const n of w.nodes) {
+      assert.ok(n.arms.length >= 2, 'no dead ends');
+      assert.ok(distances(w, 0).d[n.id] < 1e5, 'every junction can be reached');
+      for (const a of n.arms) { // from every way in, each road out is a different one of left, straight and right
+        const o = ways(w, n.id, a.edge); assert.equal(Object.keys(o).length, n.arms.length - 1, `${w.seed} junction ${n.id}`);
+        for (const [way, e] of Object.entries(o)) { const b = n.arms.find(x => x.edge === e), t = norm(b.bearing - a.bearing - 180); assert.equal(way, Math.abs(t) <= 33 ? 'straight' : t < 0 ? 'left' : 'right'); }
+      }
+    }
+  }
+});
+
+test('signposts tell the truth', () => {
+  for (const w of worlds) for (const n of w.nodes) for (const a of n.arms) if (a.to) {
+    const far = distances(w, n.id); assert.equal(far.first[a.to.town], a.edge); assert.ok(w.nodes[a.to.town].town); assert.ok(Math.abs(a.to.miles - far.d[a.to.town]) <= 1);
+  }
+});
+
+test('all three stamps can be earned on every set trip', () => {
+  assert.equal(MAPS.length, 6);
+  for (const m of MAPS) m.trips.forEach((_, i) => {
+    const b = buildTrip(tripSpec(m.id, i)), t = driven(b.w, b.setup, b.par.path);
+    assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, b.id);
+    assert.ok(b.par.calls >= 2, b.id + ' has something to decide'); assert.ok(b.par.secs > 45 && b.par.secs < 240, `${b.id} takes ${b.par.secs} s`);
+    assert.ok(b.place && b.note && b.copy.circle.note, b.id); assert.notEqual(placeName(b.w, b.setup.to), null, b.id + ' ends somewhere with a name');
+    if (m.all.old) assert.equal(b.w.edges.filter(e => e.closed).length + b.w.edges.filter(e => e.unmapped).length >= 1, true, b.id + ' has changed since the map');
+  });
+});
+
+test('all three stamps can be earned every day', () => {
+  for (const key of days('2026-12-29', 42)) { const b = buildTrip(daySpec(key)), t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, key); assert.deepEqual(b.setup, buildTrip(daySpec(key)).setup, 'the same for everybody'); }
+});
+
+test('and on any road', () => {
+  for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
+});
+
+// ---- One trip at a time ----
+const start = (over = {}) => { const b = buildTrip(tripSpec('barlow', 0)), t = new Trip(b.w, { ...b.setup, ...over }); t.go(); return { b, t }; };
+const until = (t, ok, secs = 120) => { const seen = []; for (let i = 0; i < secs * 30 && !ok(t, seen); i++) { t.tick(1 / 30); seen.push(...t.take()); } assert.ok(ok(t, seen), 'it never happened'); return seen; };
+const follow = (b, t) => { const p = b.par.path, o = t.ways(), i = p.indexOf(t.e.id); return Object.keys(o).find(k => o[k] === p[i + 1]); };
+
+test('with nothing said the driver asks, waits, gets honked at and picks', () => {
+  const { t } = start(), seen = until(t, t => t.call); assert.deepEqual(seen.filter(e => ['junction', 'wait', 'honk', 'picked'].includes(e.type)).map(e => e.type), ['junction', 'wait', 'honk', 'picked']);
+  assert.ok(t.nap < 100, 'the honk carries');
+});
+test('no hurry: the clock waits, and nobody honks', () => {
+  const { t } = start({ relaxed: true }); until(t, t => t.waited > 1); const clock = t.clock, nap = t.nap; for (let i = 0; i < 30 * 60; i++) t.tick(1 / 30);
+  assert.equal(t.clock, clock); assert.equal(t.nap, nap); assert.equal(t.call, null); assert.ok(!t.take().some(e => e.type === 'honk'));
+});
+test('a call made early holds until the junction', () => {
+  const { b, t } = start(), way = follow(b, t); t.say(way); const seen = until(t, (t, s) => s.some(e => e.type === 'turned')); assert.ok(seen.some(e => e.type === 'confirm' && e.way === way)); assert.equal(t.e.id, b.par.path[1]); assert.equal(t.call, null);
+});
+test('a way that isn’t there is turned down', () => {
+  const b = buildTrip(tripSpec('barlow', 1)), t = new Trip(b.w, b.setup); t.go(); until(t, t => t.ready); const way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined); assert.ok(way); t.say(way); until(t, (t, s) => s.some(e => e.type === 'noway')); assert.equal(t.call, null);
+});
+test('and so is a road that’s shut', () => {
+  const { t } = start(), [way, e] = Object.entries(t.ways())[0]; t.w.edges[e].closed = true; t.say(way); until(t, (t, s) => s.some(x => x.type === 'closed')); assert.equal(t.call, null); assert.equal(t.open()[way], undefined);
+});
+test('turning round comes back the way it came, and costs a stamp', () => {
+  const { t } = start(); until(t, t => t.miles > 0.5); const at = t.spot(0), left = t.left; assert.ok(t.uturn()); until(t, t => !t.spin, 5); const now = t.spot(0);
+  assert.ok(Math.hypot(at[0] - now[0], at[1] - now[1]) < 0.02); assert.ok(Math.abs(left + t.left - t.e.len * 135) < 1); assert.equal(t.stamps.way, false);
+});
+test('asking puts six minutes on the clock and says where you are', () => {
+  const { t } = start(); until(t, t => t.miles > 0.5); const clock = t.clock, p = t.ask(), at = t.spot(0); assert.equal(t.clock, clock + 6); assert.deepEqual([p.x, p.y], at); assert.equal(t.stamps.way, false);
+});
+test('pulled over, the car stops and the clock doesn’t', () => { const { t } = start(); until(t, t => t.v > 10); t.pullOver(); until(t, t => t.v === 0, 6); const c = t.clock; for (let i = 0; i < 30; i++) t.tick(1 / 30); assert.ok(t.clock > c); t.go(); until(t, t => t.v > 5, 6); });
+test('crossing the tracks slowly hardly matters, and fast does', () => { assert.ok(bump(SPEED.road * 0.55) < 9); assert.ok(bump(SPEED.hwy * 1.4) > 45); });
+test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
+
+test('somebody who only ever says one thing doesn’t do well', () => {
+  const b = MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i))));
+  for (const way of ['left', 'straight', 'right']) { let all = 0; for (const x of b) { const t = new Trip(x.w, x.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say(o[way] !== undefined ? way : Object.keys(o)[0]); } t.tick(1 / 30); t.take(); } if (t.state === 'arrived' && Object.values(t.stamps).every(Boolean)) all++; } assert.ok(all <= 3, `${way} every time did ${all} of 24`); }
+});
+
+test('the driver has something to say', () => {
+  for (const [k, v] of Object.entries(LINES)) for (const list of Array.isArray(v) ? [v] : Object.values(v)) for (const s of [list].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s);
+  for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'stir', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
+});

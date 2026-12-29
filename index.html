@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Left at the Barn</title>
+  <meta name="description" content="You’re in the passenger seat with a paper road map. Watch for barns, water towers and rail crossings, work out where you are, and tell the driver which way. Don’t wake whoever’s asleep in the back.">
+  <meta property="og:title" content="Left at the Barn">
+  <meta property="og:description" content="You’ve got the paper map, there’s no blue dot, and somebody’s asleep in the back.">
+  <meta property="og:image" content="https://left-at-the-barn.junkdrawer.works/og.png">
+  <meta property="og:url" content="https://left-at-the-barn.junkdrawer.works/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#24664f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="preload" href="fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <noscript><p class="nojs">Left at the Barn needs JavaScript to start the car.</p></noscript>
+
+  <div id="home">
+    <header class="hero">
+      <canvas id="hero" aria-hidden="true"></canvas>
+      <h1><svg viewBox="0 0 48 60" aria-hidden="true"><path d="M38 58V30a11 11 0 0 0-11-11H17" fill="none" stroke="currentColor" stroke-width="8.5"/><path d="M20 4v30L2 19z" fill="currentColor"/></svg><span>Left at<br>the Barn</span></h1>
+    </header>
+    <main>
+      <p class="lede">You’ve got the paper map and there’s no blue dot. Watch what goes past the windshield, work out where you are, and tell the driver which way. Try not to wake whoever’s in the back.</p>
+      <button id="today" type="button"></button>
+      <h2>The glovebox</h2>
+      <div id="maps"></div>
+      <h2>Any road</h2>
+      <p class="small">A new county every time.</p>
+      <div id="levels"></div>
+    <p class="how"><button type="button" id="how">How it works</button></p>
+    </main>
+    <footer class="jd-foot">
+      <a href="https://junkdrawer.works/">Part of junkdrawer.works</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://junkdrawer.works/privacy.html">Privacy</a>
+    </footer>
+  </div>
+
+  <div id="car" hidden>
+    <div id="glass">
+      <canvas id="view" aria-hidden="true"></canvas>
+      <canvas id="mirror" role="img" aria-label=""></canvas>
+      <button id="menu" class="knob" type="button" aria-label="Menu" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M17 5v14" stroke="currentColor" stroke-width="4.4"/></svg></button>
+      <button id="sound" class="knob" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.6V5.4L7.4 9.5z" fill="currentColor"/><path class="waves" d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path class="mute" d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
+      <div id="sign" hidden></div>
+      <p id="bubble" role="status" aria-live="polite" hidden></p>
+      <div id="dash">
+        <div class="dial"><b id="clock">2:00</b><small id="due">there by 2:30</small></div>
+        <div class="dial" id="ball" role="img" aria-label="Compass"><canvas id="compass"></canvas></div>
+        <button class="dial" id="trip" type="button" title="Tap to zero it"><b id="miles">00.0</b><small>since the last turn</small></button>
+      </div>
+      <section id="note" hidden aria-labelledby="note-title"></section>
+      <section id="end" hidden aria-labelledby="end-title"></section>
+    </div>
+    <div id="lap">
+      <canvas id="map" tabindex="0" aria-label="The road map. Drag to move it, pinch or scroll to look closer, tap to set your penny down."></canvas>
+      <div id="tools">
+        <button type="button" data-tool="turn" aria-label="Turn the map" title="Turn the map (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4v5.4h-5.4M18.6 9.4a7.6 7.6 0 1 0 .7 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" data-tool="pencil" aria-label="Pencil" aria-pressed="false" title="Pencil (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.6L16.4 4.2a1.7 1.7 0 0 1 2.4 0l1 1a1.7 1.7 0 0 1 0 2.4L8.6 18.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14.4 6.2l3.4 3.4" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" data-tool="rub" aria-label="Rub out the pencil" title="Rub out" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 19L3.8 14.2a1.6 1.6 0 0 1 0-2.3l7.6-7.6a1.6 1.6 0 0 1 2.3 0l5.9 5.9a1.6 1.6 0 0 1 0 2.3L13 19zM7.6 8.2l8.2 8.2M8 19h12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+        <button type="button" data-tool="key" aria-label="Key to the map" title="Key (K)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h5M4 12h5M4 18h5M13 6h7M13 12h7M13 18h7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+      </div>
+    </div>
+    <div id="controls">
+      <div id="calls" role="group" aria-label="Which way">
+        <button type="button" data-way="left" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M30 36V23a7 7 0 0 0-7-7H15" fill="none" stroke="currentColor" stroke-width="6"/><path d="M17 5v22L4 16z" fill="currentColor"/></svg><span>Left</span></button>
+        <button type="button" data-way="straight" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 37V15" fill="none" stroke="currentColor" stroke-width="6"/><path d="M9 18h22L20 4z" fill="currentColor"/></svg><span>Straight</span></button>
+        <button type="button" data-way="right" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 36V23a7 7 0 0 1 7-7h8" fill="none" stroke="currentColor" stroke-width="6"/><path d="M23 5v22l13-11z" fill="currentColor"/></svg><span>Right</span></button>
+      </div>
+      <div id="gears">
+        <div id="pace" role="group" aria-label="How fast"><button type="button" data-pace="easy" aria-pressed="false">Easy</button><button type="button" data-pace="cruise" aria-pressed="true">Cruise</button><button type="button" data-pace="step" aria-pressed="false">Step on it</button></div>
+        <button type="button" id="over">Pull over</button>
+        <button type="button" id="round">Turn round</button>
+        <button type="button" id="ask">Ask</button>
+      </div>
+      <button type="button" id="go" hidden>Set off</button>
+      <div id="after" hidden></div>
+    </div>
+  </div>
+  <div id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheet-title"><div id="page"></div></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

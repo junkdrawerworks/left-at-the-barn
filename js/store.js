@@ -1,0 +1,29 @@
+// What's kept on this device, and nowhere else: the stamps you've earned, the days you've driven, and your settings.
+const KEY = 'left-at-the-barn.v1';
+const blank = () => ({ done: {}, days: {}, sound: true, relaxed: false, last: null, drove: 0 });
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function read() {
+  const s = blank();
+  try {
+    const was = JSON.parse(localStorage.getItem(KEY)); if (!isObj(was)) return s;
+    for (const k of ['done', 'days']) if (isObj(was[k])) for (const [id, v] of Object.entries(was[k])) if (Number.isInteger(v) && v >= 0 && v < 8) s[k][id] = v;
+    for (const k of ['sound', 'relaxed']) if (typeof was[k] === 'boolean') s[k] = was[k];
+    if (typeof was.last === 'string') s.last = was.last;
+    if (Number.isInteger(was.drove) && was.drove > 0) s.drove = was.drove;
+  } catch { /* nothing kept, or not allowed to look */ }
+  return s;
+}
+export const kept = read();
+export function keep(change) { Object.assign(kept, change); try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* full, or not allowed: it lasts as long as the page does */ } }
+// Another tab earned something: take it in, so this one doesn't write over it.
+addEventListener('storage', e => { if (e.key === KEY) { const s = read(); for (const id in s.done) kept.done[id] = (kept.done[id] ?? 0) | s.done[id]; Object.assign(kept.days, s.days); } });
+
+// The three stamps, as bits: got there on time, never woke anybody, never went wrong.
+export const STAMPS = [
+  { key: 'time', name: 'On time', color: '#24539c', d: 'M12 7.2V12l3.2 2.2' },
+  { key: 'nap', name: 'Nobody woke', color: '#7a4b8c', d: 'M7.4 8.6h4.4l-4.4 5.6h4.4M13.6 11.6h3l-3 4h3' },
+  { key: 'way', name: 'Never lost', color: '#c8341f', d: 'M12 17V7.4M8.2 11L12 7.2 15.8 11' },
+];
+export const bits = stamps => STAMPS.reduce((n, s, i) => n | (stamps[s.key] ? 1 << i : 0), 0);
+export const stamp = (i, has, at) => `<svg class="st${has ? ' has' : ''}" viewBox="0 0 24 24" aria-hidden="true" style="--k:${STAMPS[i].color}"><circle class="bg" cx="12" cy="12" r="10.6"/><path class="ic" d="${STAMPS[i].d}"/></svg>`;
+export const row = mask => `<span class="got" role="img" aria-label="${mask ? STAMPS.filter((_, i) => mask >> i & 1).map(s => s.name).join(', ') : 'No stamps yet'}">${STAMPS.map((_, i) => `<i>${stamp(i, mask >> i & 1)}</i>`).join('')}</span>`;

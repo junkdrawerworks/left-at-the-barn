@@ -1,0 +1,372 @@
+// The view through the windshield: a flat county in perspective, painted back to front on a plain canvas.
+import { inWoods, inside, along, norm, bearing } from './world.js';
+import { M } from './trip.js';
+import { mesh, paintTree, TREES, TREE_H, hex } from './things.js';
+import { rng, hash } from './rng.js';
+
+const RAD = Math.PI / 180, NEAR = 1.1;
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const css = (c, a = 1) => (a === 1 ? `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})` : `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`);
+const P = o => { for (const k in o) if (typeof o[k] === 'string' && o[k][0] === '#') o[k] = hex(o[k]); else if (Array.isArray(o[k]) && typeof o[k][0] === 'string') o[k] = o[k].map(hex); return o; };
+
+// How the day looks. sun: degrees above the horizon (its bearing comes from the clock). far: how many metres until the haze wins.
+export const LOOKS = {
+  clear: P({ top: '#4f9cc6', low: '#f5e7c0', haze: '#ecdfb9', far: 330, land: ['#b9c56a', '#d9bf62', '#9db85c', '#c9cf7f', '#a78f5a', '#e0cd84'], verge: '#a3b95d', road: '#6d6763', gravel: '#c9b188', line: '#f3d673', ridge: ['#8aa6ad', '#a9bcb7'], tree: ['#3f6b45', '#5c8a4c', '#8eb05c'], cloud: '#fff9ea', water: '#74b4bd', bank: '#c3b277', sun: 38, light: 1, clouds: 9 }),
+  morning: P({ top: '#7db4cd', low: '#fbdcb0', haze: '#f6dcb6', far: 260, land: ['#c5c46f', '#dfbd6d', '#a8b765', '#d5cb84', '#b3925f', '#e6ca8b'], verge: '#adb866', road: '#736a68', gravel: '#d2b38c', line: '#f6d679', ridge: ['#9aa5b5', '#c0b6b5'], tree: ['#4b6d4c', '#728c50', '#a9b163'], cloud: '#fff0dc', water: '#93bfc2', bank: '#cdb57f', sun: 16, light: 1, clouds: 7 }),
+  gold: P({ top: '#5f8fb8', low: '#ffcf87', haze: '#f7c98b', far: 280, land: ['#c9b557', '#e0ab4e', '#aaa84f', '#d4bd68', '#a97b48', '#e8bd6c'], verge: '#b0aa52', road: '#6f615f', gravel: '#d0a878', line: '#f9d16a', ridge: ['#7f88a6', '#b79a9c'], tree: ['#4a5d3e', '#7a7d43', '#b99c4d'], cloud: '#ffe3bd', water: '#8fb0b5', bank: '#c5a468', sun: 11, light: 1, clouds: 8 }),
+  fog: P({ top: '#cfd4d0', low: '#dcddd4', haze: '#d9dbd2', far: 46, land: ['#b4bd92', '#c2b98d', '#a3b084', '#bcc19a'], verge: '#a4b086', road: '#77746f', gravel: '#bdb097', line: '#e5d79d', ridge: ['#d9dbd2', '#d9dbd2'], tree: ['#5a7360', '#768b6c', '#97a582'], cloud: '#d9dbd2', water: '#a9bdbb', bank: '#b9b08f', sun: 0, light: 0.6, clouds: 0 }),
+  rain: P({ top: '#6b7f8c', low: '#b9c1bb', haze: '#adb6b0', far: 150, land: ['#8f9f5f', '#a89a5c', '#7d9453', '#9ba46c', '#85764f'], verge: '#7f9656', road: '#565457', gravel: '#9d8c72', line: '#dcc877', ridge: ['#8898a0', '#9ba7a6'], tree: ['#34553f', '#4b7048', '#6f8f55'], cloud: '#8f9ea4', water: '#7c98a0', bank: '#97895f', sun: 0, light: 0.65, clouds: 14, rain: true }),
+  dusk: P({ top: '#3d4a78', low: '#f0966a', haze: '#b0788a', far: 190, land: ['#857b52', '#947450', '#6f7850', '#8d825c', '#735a4c'], verge: '#747a50', road: '#524c56', gravel: '#94796a', line: '#e6c574', ridge: ['#554f78', '#7b5f7e'], tree: ['#2f3f3f', '#475443', '#66664a'], cloud: '#e98f77', water: '#7d7f9d', bank: '#8a7058', sun: 2, light: 0.7, clouds: 8, glow: true }),
+  night: P({ top: '#0b1230', low: '#27365c', haze: '#111a34', far: 58, land: ['#5d6b46', '#6b6545', '#55663f', '#667050'], verge: '#5f6d43', road: '#514d52', gravel: '#8b7a63', line: '#f0d27a', ridge: ['#141d3a', '#1b2648'], tree: ['#25382f', '#36503a', '#4d6844'], cloud: '#2a375c', water: '#24375a', bank: '#4d4a3a', sun: -1, light: 0.8, clouds: 4, glow: true, night: true }),
+};
+
+export class Scene {
+  constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); this.trees = new Map(); }
+  resize(w, h, d = Math.min(2, globalThis.devicePixelRatio || 1)) { this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); }
+
+  show(world, look = 'clear') {
+    this.w = world; this.lookName = look; this.L = LOOKS[look]; this.trees.clear(); this.cars = [];
+    this.set = dress(world);
+    const r = rng('sky' + world.seed);
+    this.clouds = Array.from({ length: this.L.clouds }, () => ({ b: r.range(0, 360), y: r.range(0.08, 0.72), s: r.range(0.6, 1.5), k: r.int(3, 5), seed: r.int(0, 999) }));
+    this.stars = this.L.night ? Array.from({ length: 160 }, () => [r.range(0, 360), r.range(0, 1), r.range(0.4, 1.4)]) : [];
+    this.hills = [r.range(0, 6), r.range(0, 6), r.range(0, 6)];
+  }
+  // Ground point to screen.
+  at(x, y, z) {
+    const dx = x - this.cx, dy = y - this.cy, f = dx * this.sn - dy * this.cs;
+    if (f < NEAR) return null;
+    const r = dx * this.cs + dy * this.sn;
+    return [this.W / 2 + this.f * r / f, this.hor + this.f * (this.up - z) / f, f];
+  }
+  hazeAt(d) { return 1 - Math.exp(-Math.pow(d / this.L.far, 1.35)); }
+
+  // Any flat shape on the ground (or any planar shape at all, as [x, y, z]), cut off at the glass.
+  shape(pts, z = 0) {
+    const c = this.c, q = [];
+    const cam = pts.map(p => { const dx = p[0] - this.cx, dy = p[1] - this.cy; return [dx * this.cs + dy * this.sn, dx * this.sn - dy * this.cs, p[2] ?? z]; });
+    for (let i = 0; i < cam.length; i++) {
+      const a = cam[i], b = cam[(i + 1) % cam.length], ina = a[1] >= NEAR, inb = b[1] >= NEAR;
+      if (ina) q.push(a);
+      if (ina !== inb) { const t = (NEAR - a[1]) / (b[1] - a[1]); q.push([a[0] + (b[0] - a[0]) * t, NEAR, a[2] + (b[2] - a[2]) * t]); }
+    }
+    if (q.length < 3) return false;
+    let l = 1e9, r = -1e9; const s = q.map(p => { const x = this.W / 2 + this.f * p[0] / p[1]; l = Math.min(l, x); r = Math.max(r, x); return [x, this.hor + this.f * (this.up - p[2]) / p[1]]; });
+    if (r < 0 || l > this.W) return false;
+    c.beginPath(); s.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
+    return true;
+  }
+  strip(line, half, color, from = 0, to = line.length - 1, off = 0) { // a road, river or railroad: points [x, y, nx, ny]
+    const L = [], R = [];
+    for (let i = from; i <= to; i++) { const p = line[i]; L.push([p[0] + p[2] * (off - half), p[1] + p[3] * (off - half)]); R.push([p[0] + p[2] * (off + half), p[1] + p[3] * (off + half)]); }
+    if (this.shape([...L, ...R.reverse()])) { this.c.fillStyle = color; this.c.fill(); }
+  }
+
+  // pose: { x, y, h } in metres and degrees. o: { t: seconds, clock: minutes, shake, speed, cars, dark }
+  render(pose, o = {}) {
+    const { c, W, H, L } = this;
+    c.setTransform(this.d, 0, 0, this.d, 0, 0);
+    this.t = o.t ?? 0;
+    this.h = pose.h; this.sn = Math.sin(pose.h * RAD); this.cs = Math.cos(pose.h * RAD);
+    this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, H * 0.86);
+    this.sunB = 90 + ((o.clock ?? 840) - 360) / 4; // east at six, south at noon, west at six
+    this.sky(o);
+    this.ground();
+    this.roads();
+    this.hazeOver();
+    this.objects(o);
+    if (L.rain) this.rain(o);
+    c.setTransform(this.d, 0, 0, this.d, 0, 0);
+  }
+  sky() {
+    const { c, W, H, L, hor } = this, g = c.createLinearGradient(0, 0, 0, hor);
+    g.addColorStop(0, css(L.top)); g.addColorStop(0.55, css(mix(L.top, L.low, 0.5))); g.addColorStop(1, css(L.low));
+    c.fillStyle = g; c.fillRect(0, 0, W, hor + 2);
+    const X = b => { const d = norm(b - this.h); return Math.abs(d) > 78 ? null : W / 2 + Math.tan(d * RAD) * this.f; };
+    for (const [b, y, s] of this.stars) { const x = X(b); if (x !== null) { c.fillStyle = `rgba(255, 248, 220, ${0.35 + s * 0.4})`; c.fillRect(x, y * hor * 0.95, s, s); } }
+    if (L.sun > 0) {
+      const x = X(this.sunB);
+      if (x !== null) { const y = hor - Math.tan(L.sun * RAD) * this.f * 0.62, r = H * 0.055, k = c.createRadialGradient(x, y, r * 0.5, x, y, r * 7); k.addColorStop(0, 'rgba(255, 246, 205, .9)'); k.addColorStop(0.2, 'rgba(255, 240, 190, .42)'); k.addColorStop(1, 'rgba(255, 236, 180, 0)'); c.fillStyle = k; c.fillRect(0, 0, W, hor); c.fillStyle = '#fff8dc'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    } else if (L.night) { const x = X(this.sunB - 180); if (x !== null) { c.fillStyle = '#f7efcf'; c.beginPath(); c.arc(x, hor * 0.34, H * 0.045, 0, 7); c.fill(); c.fillStyle = css(mix(L.top, L.low, 0.25)); c.beginPath(); c.arc(x + H * 0.02, hor * 0.33, H * 0.04, 0, 7); c.fill(); } }
+    for (const k of this.clouds) {
+      const x = X(k.b + this.t * 0.02); if (x === null) continue;
+      const s = H * 0.1 * k.s, y = hor * k.y; c.fillStyle = css(L.cloud, L.rain ? 0.75 : 0.88); c.beginPath();
+      for (let i = 0; i < k.k; i++) { const u = (i / (k.k - 1) - 0.5) * 2; c.ellipse(x + u * s * 1.5, y - (1 - u * u) * s * 0.32, s * (0.85 - Math.abs(u) * 0.35), s * (0.5 - Math.abs(u) * 0.22), 0, 0, 7); }
+      c.fill();
+    }
+    // The ridge stands along one side of the county, and low hills everywhere else.
+    if (L.far > 60 || L.night) for (const layer of [1, 0]) {
+      c.beginPath(); c.moveTo(-2, hor + 2);
+      for (let x = -2; x <= W + 7; x += 7) {
+        const b = (this.h + Math.atan((x - W / 2) / this.f) / RAD) * RAD, near = Math.cos(b - this.w.ridge * Math.PI / 2), [p, q, s] = this.hills;
+        const big = Math.max(0, (near - 0.25) / 0.75), jag = 0.62 + 0.2 * Math.sin(b * 9 + p + layer * 2) + 0.12 * Math.sin(b * 21 + q) + 0.07 * Math.abs(Math.sin(b * 33 + s));
+        const hill = 0.028 + 0.012 * Math.sin(b * 7 + s) + 0.01 * Math.sin(b * 13 + q);
+        c.lineTo(x, hor - H * Math.max(hill * (layer ? 1.5 : 1), Math.sqrt(big) * jag * (layer ? 0.27 : 0.17)));
+      }
+      c.lineTo(W + 8, hor + 2); c.closePath(); c.fillStyle = css(L.ridge[layer]); c.fill();
+    }
+  }
+  ground() {
+    const { c, W, H, L, hor } = this;
+    c.fillStyle = css(L.land[0]); c.fillRect(0, hor, W, H - hor);
+    // Fields: a quilt of squares, each its own crop.
+    const S = 62, far = Math.min(330, L.far * 2.4), n = Math.ceil(far / S), i0 = Math.floor(this.cx / S), j0 = Math.floor(this.cy / S);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const x = (i0 + i) * S, y = (j0 + j) * S, mx = x + S / 2 - this.cx, my = y + S / 2 - this.cy, fd = mx * this.sn - my * this.cs, rt = mx * this.cs + my * this.sn;
+      if (fd < -S || fd > far || Math.abs(rt) > fd * (W / 2 / this.f) + S) continue;
+      const h = hash(`${this.w.seed}|${i0 + i}|${j0 + j}`), col = L.land[h % L.land.length];
+      if (this.shape([[x, y], [x + S, y], [x + S, y + S], [x, y + S]])) { c.fillStyle = css(col); c.fill(); }
+      if (fd < 95 && h % 3 !== 0) { // furrows, close to
+        const dir = (h >> 4) % 2; c.strokeStyle = css(mix(col, [90, 70, 40], 0.16)); c.lineWidth = 1;
+        for (let k = 4; k < S; k += 5) { const a = dir ? this.at(x + k, y + 1, 0) : this.at(x + 1, y + k, 0), b = dir ? this.at(x + k, y + S - 1, 0) : this.at(x + S - 1, y + k, 0); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
+      }
+    }
+    for (const b of this.set.woods) if (this.shape(b)) { c.fillStyle = css(mix(L.verge, L.tree[0], 0.45)); c.fill(); }
+    for (const [pts, big] of this.set.lakes) { if (this.shape(big)) { c.fillStyle = css(L.bank); c.fill(); } if (this.shape(pts)) { c.fillStyle = css(L.water); c.fill(); } }
+    if (this.set.river) this.near(this.set.river, (a, b) => { this.strip(this.set.river, 10.5, css(L.bank), a, b); this.strip(this.set.river, 8, css(L.water), a, b); });
+  }
+  near(line, fn, far = 380) { // the runs of a line that are close enough to bother with
+    let a = -1;
+    for (let i = 0; i < line.length; i++) { const on = Math.abs(line[i][0] - this.cx) < far && Math.abs(line[i][1] - this.cy) < far; if (on && a < 0) a = i; if (a >= 0 && (!on || i === line.length - 1)) { const b = on ? i : Math.min(line.length - 1, i); if (b > a) fn(Math.max(0, a - 1), b); a = -1; } }
+  }
+  roads() {
+    const { c, L } = this, S = this.set, far = Math.min(520, L.far * 3);
+    const seen = S.roads.filter(r => r.x0 - far < this.cx && r.x1 + far > this.cx && r.y0 - far < this.cy && r.y1 + far > this.cy);
+    for (const r of seen) this.strip(r.line, r.half + 2.6, css(L.verge));
+    if (S.rail) this.near(S.rail, (a, b) => this.strip(S.rail, 3, css(mix(L.gravel, [90, 80, 76], 0.45)), a, b));
+    for (const r of seen) if (r.cls === 'gravel') this.strip(r.line, r.half, css(L.gravel));
+    for (const r of seen) if (r.cls === 'gravel') for (const o of [-1, 1]) this.strip(r.line, 0.5, css(mix(L.gravel, [70, 50, 30], 0.2)), 0, r.line.length - 1, o * 1.6);
+    for (const r of seen) if (r.cls !== 'gravel') this.strip(r.line, r.half, css(r.cls === 'hwy' ? mix(L.road, [40, 38, 44], 0.12) : mix(L.road, L.gravel, 0.16)));
+    for (const n of S.pads) { const d = Math.hypot(n.x - this.cx, n.y - this.cy); if (d < 260 && this.shape(n.pts)) { c.fillStyle = css(n.paved ? mix(L.road, [40, 38, 44], 0.06) : L.gravel); c.fill(); } }
+    for (const r of seen) {
+      if (r.cls === 'gravel') continue;
+      if (r.cls === 'hwy') for (const o of [-1, 1]) this.strip(r.line, 0.11, css(mix(L.line, [255, 255, 255], 0.7)), r.a, r.b, o * (r.half - 0.5));
+      for (const d of r.dash) { const dx = d[0][0] - this.cx, dy = d[0][1] - this.cy; if (dx * dx + dy * dy < 24000 && this.shape(d)) { c.fillStyle = css(L.line); c.fill(); } }
+    }
+    if (S.rail) { // rails, and ties close to
+      for (const t of S.ties) { const dx = t[0][0] - this.cx, dy = t[0][1] - this.cy; if (dx * dx + dy * dy < 6000 && this.shape(t)) { c.fillStyle = css(mix(L.road, [92, 64, 44], 0.7)); c.fill(); } }
+      this.near(S.rail, (a, b) => { for (const o of [-0.9, 0.9]) this.strip(S.rail, 0.16, css(mix(L.haze, [120, 120, 130], 0.7)), a, b, o); }, 160);
+    }
+  }
+  hazeOver() { // the same haze the objects get, by distance down the ground; at night, all the headlights don't reach
+    const { c, W, H, L, hor } = this, g = c.createLinearGradient(0, hor, 0, H), k = this.f * this.up;
+    for (const y of [0, 1, 2, 4, 7, 11, 18, 28, 44, 70, 110, 170, 240]) { const t = y / (H - hor); if (t > 1) break; g.addColorStop(t, css(L.haze, Math.min(1, this.hazeAt(y ? k / y : 1e4)).toFixed(3))); }
+    c.fillStyle = g; c.fillRect(0, hor - 1, W, H - hor + 1);
+    if (L.night) { const s = c.createRadialGradient(W / 2, H * 0.98, W * 0.1, W / 2, H * 0.9, W * 0.62); s.addColorStop(0, 'rgba(255, 236, 170, .16)'); s.addColorStop(0.5, 'rgba(12, 18, 40, .12)'); s.addColorStop(1, 'rgba(8, 12, 30, .72)'); c.fillStyle = s; c.fillRect(0, hor, W, H - hor); }
+  }
+  tree(kind, lvl) { // painted once for each step of haze
+    const key = kind + lvl; let t = this.trees.get(key);
+    if (!t) { const L = this.L, tone = kind === 'pine' || kind === 'spruce' ? L.tree.map(x => mix(x, [40, 84, 84], 0.35)) : kind === 'poplar' ? L.tree.map(x => mix(x, [190, 190, 90], 0.22)) : L.tree; t = paintTree(kind, tone.map(x => css(x)), lvl / 9, L.haze.map(v => v | 0)); this.trees.set(key, t); }
+    return t;
+  }
+  objects(o) {
+    const { c, W, L } = this, list = [], reach = this.f, side = W / 2 / this.f, max = Math.min(640, L.far * (L.night ? 6 : 3));
+    const B = 60, cells = Math.ceil(max / B), ci = Math.floor(this.cx / B), cj = Math.floor(this.cy / B);
+    const push = it => {
+      const dx = it.x - this.cx, dy = it.y - this.cy, f = dx * this.sn - dy * this.cs, r = dx * this.cs + dy * this.sn, big = it.m ? it.m.r : 4;
+      if (f < (it.m ? -big : 1.4) || f > (it.far ?? max) || Math.abs(r) > f * side + big + 6) return;
+      list.push([it.tunnel ? f + 13 : f, it, f]);
+    };
+    for (let j = -cells; j <= cells; j++) for (let i = -cells; i <= cells; i++) {
+      const px = (ci + i + 0.5) * B - this.cx, py = (cj + j + 0.5) * B - this.cy, f = px * this.sn - py * this.cs;
+      if (f < -B || f > max + B || Math.abs(px * this.cs + py * this.sn) > f * side + B * 1.5) continue;
+      for (const it of this.set.grid.get((ci + i) * 4096 + cj + j) ?? []) push(it);
+    }
+    for (const it of o.cars ?? []) push(it);
+    list.sort((a, b) => b[0] - a[0]);
+    for (const [, it, f] of list) {
+      const haze = this.hazeAt(f);
+      if (it.tree) {
+        if (haze > 0.97 && !L.night) continue;
+        const p = this.at(it.x, it.y, 0); if (!p) continue;
+        const h = it.h * reach / p[2], w = h * 0.8; if (h < 1.5) continue;
+        c.drawImage(this.tree(it.tree, Math.min(9, Math.round(haze * 9))), p[0] - w / 2, p[1] - h, w, h);
+      } else if (it.wire) this.wire(it, haze);
+      else if (it.rail) this.guard(it, haze);
+      else this.mesh(it, haze, o);
+    }
+  }
+  wire(it, haze) { // a pole, and the wires on to the next one
+    const { c, L } = this, col = css(mix(mix([92, 72, 56], L.haze, haze), L.haze, 0)), a = this.at(it.x, it.y, 0), b = this.at(it.x, it.y, 8.6); if (!a) return;
+    const k = this.f / a[2]; c.strokeStyle = col; c.lineCap = 'butt'; c.lineWidth = Math.max(0.8, 0.26 * k); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+    c.lineWidth = Math.max(0.7, 0.2 * k); c.beginPath(); const arm = (x, y, nx, ny, s) => this.at(x + nx * s, y + ny * s, 7.9), l = arm(it.x, it.y, it.nx, it.ny, -1.3), r = arm(it.x, it.y, it.nx, it.ny, 1.3); if (l && r) { c.moveTo(l[0], l[1]); c.lineTo(r[0], r[1]); c.stroke(); }
+    if (!it.to || haze > 0.8) return;
+    c.lineWidth = Math.max(0.4, 0.05 * k); c.strokeStyle = css(mix([70, 62, 60], L.haze, haze), 0.75);
+    for (const s of [-1.2, 1.2]) { const p = this.at(it.x + it.nx * s, it.y + it.ny * s, 8), q = this.at(it.to.x + it.to.nx * s, it.to.y + it.to.ny * s, 8), m = this.at((it.x + it.to.x) / 2 + it.nx * s, (it.y + it.to.y) / 2 + it.ny * s, 6.6); if (p && q && m) { c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(m[0], m[1] * 1.0, q[0], q[1]); c.stroke(); } }
+  }
+  guard(it, haze) { // a bridge's railing
+    const { c, L } = this, col = css(mix(hex('#e9e2d2'), L.haze, Math.min(0.96, haze + (L.night ? 0.2 : 0))));
+    c.strokeStyle = col; const a = it.rail; let prev = null;
+    for (const [x, y] of a) { const lo = this.at(x, y, 0), hi = this.at(x, y, 1.15); if (lo) { c.lineWidth = Math.max(0.7, 0.24 * this.f / lo[2]); c.beginPath(); c.moveTo(lo[0], lo[1]); c.lineTo(hi[0], hi[1]); c.stroke(); if (prev) for (const z of [1.1, 0.6]) { const p = this.at(prev[0], prev[1], z), q = this.at(x, y, z); if (p) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); } } } prev = lo ? [x, y] : null; }
+  }
+  mesh(it, haze, o) {
+    const { c, L } = this, m = it.m, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD), out = [];
+    const world = p => [it.x + p[0] * fc + p[1] * fs, it.y + p[0] * fs - p[1] * fc, p[2]];
+    const sun = this.sunB * RAD, sx = Math.sin(sun), sy = -Math.cos(sun), low = L.sun > 0 && L.sun < 20;
+    const dark = Math.min(0.985, haze), air = L.haze;
+    const depth = q => (q[0] - this.cx) * this.sn - (q[1] - this.cy) * this.cs;
+    for (const f of m.faces) {
+      const q = f.p.map(world), nx = f.n[0] * fc + f.n[1] * fs, ny = f.n[0] * fs - f.n[1] * fc, nz = f.n[2];
+      const see = (this.cx - q[0][0]) * nx + (this.cy - q[0][1]) * ny + (this.up - q[0][2]) * nz;
+      if (see <= 0 && !f.two) continue;
+      let k = 0; for (const p of q) k += depth(p); k /= q.length;
+      const shade = L.sun > 0 ? 0.92 + 0.13 * Math.max(-0.8, nx * sx + ny * sy) * (low ? 1.3 : 1) + 0.08 * nz : 0.88 + 0.12 * nz;
+      let col = f.glow && L.glow ? hex(f.glow) : [f.c[0] * shade, f.c[1] * shade * (low ? 0.97 : 1), f.c[2] * shade * (low ? 0.9 : 1)];
+      col = mix(col, air, f.glow && L.glow ? dark * 0.35 : dark);
+      out.push([k - (f.b ?? 0), 0, q, col]);
+    }
+    for (const s of m.struts) { const a = world(s.a), b = world(s.b); out.push([(depth(a) + depth(b)) / 2 - (s.b2 ?? 0.1) - (s.b && typeof s.b === 'number' ? s.b : 0), 1, a, b, s]); }
+    if (m.wheel) out.push([depth(world(m.wheel.at)) - 0.4, 2]);
+    if (m.board) out.push([depth(world(m.board.at)) - 0.6, 3]);
+    if (m.trees) for (const [x, y] of m.trees) { const p = world([x, y, 0]); out.push([depth(p), 4, p]); }
+    out.sort((a, b) => b[0] - a[0]);
+    for (const e of out) {
+      if (e[1] === 0) { if (this.shape(e[2])) { c.fillStyle = css(e[3]); c.fill(); c.strokeStyle = css(e[3]); c.lineWidth = 0.6; c.stroke(); } }
+      else if (e[1] === 1) { const a = this.at(...e[2]), b = this.at(...e[3]); if (a && b) { const s = e[4]; c.strokeStyle = css(mix(s.c, air, dark)); c.lineWidth = Math.max(0.6, s.w * this.f * 2 / (a[2] + b[2])); c.lineCap = 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
+      else if (e[1] === 2) this.wheel(m.wheel, world, dark, air);
+      else if (e[1] === 3) this.board(m.board, world, dark, air, it);
+      else { const p = this.at(...e[2]); if (p) { const h = 4.6 * this.f / p[2]; c.drawImage(this.tree('apple', Math.min(9, Math.round(haze * 9))), p[0] - h * 0.4, p[1] - h, h * 0.8, h); } }
+    }
+    if (it.sign) this.signpost(it, dark, air);
+    if (it.town) this.name(it, dark, air);
+    if (m.lamps) for (const [x, y, z, color, r, when] of m.lamps) {
+      if (when === 'blink' ? this.t % 1 > 0.5 : when === 'day' ? (this.t * 1.6 + (x > 0 ? 0.5 : 0)) % 1 > 0.5 || !it.ring : !(L.glow || L.far < 60)) continue;
+      const p = this.at(...world([x, y, z])); if (!p) continue;
+      const s = Math.max(1.2, r * this.f / p[2]), g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], s * 3.2), v = hex(color); g.addColorStop(0, css(v, 0.95)); g.addColorStop(0.28, css(v, 0.6)); g.addColorStop(1, css(v, 0)); c.fillStyle = g; c.fillRect(p[0] - s * 3.2, p[1] - s * 3.2, s * 6.4, s * 6.4);
+    }
+    if (m.beam && (L.glow || L.far < 60)) { const p = this.at(...world(m.beam)); if (p) { const a = this.t * 0.9, dx = Math.cos(a), w = Math.abs(dx) * 260 * this.f / p[2]; const g = c.createLinearGradient(p[0], 0, p[0] + Math.sign(dx) * w, 0); g.addColorStop(0, 'rgba(255, 240, 180, .55)'); g.addColorStop(1, 'rgba(255, 240, 180, 0)'); c.fillStyle = g; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + Math.sign(dx) * w, p[1] - w * 0.09); c.lineTo(p[0] + Math.sign(dx) * w, p[1] + w * 0.09); c.fill(); } }
+  }
+  wheel(w, world, dark, air) {
+    const c = this.c, n = 28, rim = [], P = (a, r) => { const p = world([w.at[0] + Math.cos(a) * r, w.at[1], w.at[2] + Math.sin(a) * r]); return this.at(...p); }, a0 = this.t * w.spin, mid = this.at(...world(w.at)); if (!mid) return;
+    for (let i = 0; i < n; i++) rim.push(P(i / n * 6.2832, w.r)); if (rim.some(p => !p)) return;
+    const k = this.f / mid[2]; c.strokeStyle = css(mix(hex(w.c), air, dark)); c.lineWidth = Math.max(0.7, (w.solid ? 0.12 : 0.34) * k);
+    c.beginPath(); rim.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); if (!w.solid) c.stroke();
+    if (w.solid) { c.fillStyle = css(mix(hex(w.c), air, dark)); for (let i = 0; i < w.blades; i++) { const a = a0 + i / w.blades * 6.2832, p = P(a, w.r * 0.2), q = P(a - 0.17, w.r), r = P(a + 0.17, w.r); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.fill(); } return; }
+    for (let i = 0; i < w.blades; i++) { const p = P(a0 + i / w.blades * 6.2832, w.r); c.lineWidth = Math.max(0.5, 0.18 * k); c.beginPath(); c.moveTo(mid[0], mid[1]); c.lineTo(p[0], p[1]); c.stroke(); }
+    for (let i = 0; i < w.blades; i++) { const p = P(a0 + i / w.blades * 6.2832, w.r), s = Math.max(1, 1.05 * k); const col = hex(w.cars[i % 3]); c.fillStyle = css(mix(col, air, this.L.glow ? dark * 0.35 : dark)); c.beginPath(); c.arc(p[0], p[1] + s * 0.7, s, 0, 7); c.fill(); }
+  }
+  board(b, world, dark, air, it) { // a painted sign, always turned enough to read
+    const c = this.c, p = this.at(...world(b.at)); if (!p) return; const k = this.f / p[2], w = b.w * k, h = b.h * k; if (h < 1.5) return;
+    const lit = b.glow && this.L.glow ? dark * 0.3 : dark, bg = css(mix(hex(b.bg), air, lit)), fg = css(mix(hex(b.fg), air, lit));
+    c.fillStyle = bg; if (b.round) { c.beginPath(); c.arc(p[0], p[1], w / 2, 0, 7); c.fill(); } else c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h);
+    if (h > 5) { c.strokeStyle = fg; c.lineWidth = Math.max(0.6, 0.12 * k); if (b.round) { c.beginPath(); c.arc(p[0], p[1], w * 0.43, 0, 7); c.stroke(); } else c.strokeRect(p[0] - w / 2 + 0.2 * k, p[1] - h / 2 + 0.2 * k, w - 0.4 * k, h - 0.4 * k); c.fillStyle = fg; c.font = `900 ${Math.min(h * 0.62, w * 1.45 / b.text.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.text, p[0], p[1] + h * 0.04); }
+  }
+  name(it, dark, air) { // a town's name: on its water tower, or on the board as you drive in
+    const c = this.c;
+    if (it.town.tower) { const p = this.at(it.x, it.y, 18.4); if (!p) return; const k = this.f / p[2]; if (k < 1.1) return; c.fillStyle = css(mix(hex('#2f2a26'), air, dark)); c.font = `800 ${Math.min(2.5 * k, 13 * k / it.town.name.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.town.name.toUpperCase(), p[0], p[1]); return; }
+    const p = this.at(it.x, it.y, 2.7); if (!p) return; const k = this.f / p[2], w = Math.max(4.6, it.town.name.length * 0.62 + 1.4) * k, h = 2.3 * k; if (h < 2) return;
+    c.fillStyle = css(mix(hex('#8b6844'), air, dark)); for (const s of [-0.36, 0.36]) c.fillRect(p[0] + s * w - 0.12 * k, p[1], 0.24 * k, 2.7 * k); c.fillStyle = css(mix(hex('#24664f'), air, dark)); c.beginPath(); c.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, 0.25 * k); c.fill(); const fg = css(mix(hex('#fff8e2'), air, dark)); c.strokeStyle = fg; c.lineWidth = 0.1 * k; c.strokeRect(p[0] - w / 2 + 0.2 * k, p[1] - h / 2 + 0.2 * k, w - 0.4 * k, h - 0.4 * k);
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${1.05 * k}px Overpass, sans-serif`; c.fillText(it.town.name, p[0], p[1] - 0.3 * k); c.font = `600 ${0.55 * k}px Overpass, sans-serif`; c.fillText(`POP. ${it.town.pop}`, p[0], p[1] + 0.62 * k);
+  }
+  signpost(it, dark, air) { // the board before a junction. The words are too small to read from here; the windshield shows them larger.
+    const c = this.c, n = it.sign.length, p = this.at(it.x, it.y, 2 + n * 0.75); if (!p) return; const k = this.f / p[2], w = 5.6 * k, h = 1.5 * n * k; if (h < 1.5) return;
+    c.fillStyle = css(mix(hex('#8f979a'), air, dark)); for (const s of [-0.34, 0.34]) c.fillRect(p[0] + s * w - 0.1 * k, p[1], 0.2 * k, (2 + n * 0.75) * k);
+    c.fillStyle = css(mix(hex('#24664f'), air, dark)); c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h); const fg = css(mix(hex('#fff8e2'), air, dark)); c.strokeStyle = fg; c.lineWidth = Math.max(0.5, 0.09 * k); c.strokeRect(p[0] - w / 2 + 0.15 * k, p[1] - h / 2 + 0.15 * k, w - 0.3 * k, h - 0.3 * k);
+    c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, p[0] - w * 0.44, p[1] - h / 2 + (i + 0.55) * 1.5 * k, w * 0.9));
+  }
+  rain(o) {
+    const { c, W, H } = this, r = rng(Math.floor(this.t * 24)); c.strokeStyle = 'rgba(225, 235, 238, .34)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, l = 9 + r() * 16; c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } c.stroke();
+    // Drops on the glass, and the wipers that take them off.
+    const sweep = 0.5 - 0.5 * Math.cos(this.t * 2.6), going = Math.sin(this.t * 2.6) > 0; const age = (this.t * 2.6 / Math.PI) % 1; const d = rng(Math.floor(this.t * 2.6 / Math.PI) + 5); c.fillStyle = 'rgba(235, 243, 244, .42)';
+    for (let i = 0; i < 46; i++) { const x = d(), y = d(), a = d(); if (a > age) continue; if ((going ? x > sweep : x < sweep)) continue; c.beginPath(); c.ellipse(x * W, y * H, 1 + a * 1.8, 1.4 + a * 2.6, 0, 0, 7); c.fill(); }
+    c.strokeStyle = 'rgba(26, 24, 26, .85)'; c.lineCap = 'round'; for (const px of [0.2, 0.62]) { const a = -Math.PI * (0.06 + 0.72 * sweep) - 0.12, x = W * px, y = H * 1.02, l = Math.min(H * 0.86, W * 0.46); c.lineWidth = 3; c.beginPath(); c.moveTo(x + Math.cos(Math.PI + a * -1) * l * 0.1, y); c.lineTo(x - Math.cos(-a) * l, y - Math.sin(-a) * l); c.stroke(); }
+  }
+}
+
+// Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
+export function dress(w) {
+  const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [] };
+  const put = it => { const k = Math.floor(it.x / B) * 4096 + Math.floor(it.y / B); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); };
+  const taken = new Set(), cell = (x, y) => Math.floor(x / 7) * 65536 + Math.floor(y / 7);
+  const keep = (x, y, rad) => { for (let a = -rad; a <= rad; a += 6) for (let b = -rad; b <= rad; b += 6) taken.add(cell(x + a, y + b)); };
+  const resample = (pts, step) => {
+    const out = []; let run = 0; const L = pts.map(p => [p[0] * M, p[1] * M]);
+    for (let i = 0; i < L.length - 1; i++) { const [ax, ay] = L[i], [bx, by] = L[i + 1], l = Math.hypot(bx - ax, by - ay); if (!l) continue; const nx = -(by - ay) / l, ny = (bx - ax) / l; for (; run < l; run += step) { const t = run / l; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny]); } run -= l; }
+    const e = L[L.length - 1], q = out[out.length - 1]; if (Math.hypot(e[0] - q[0], e[1] - q[1]) > 0.5) out.push([e[0], e[1], q[2], q[3]]);
+    for (let i = 1; i < out.length - 1; i++) { const a = out[i - 1], b = out[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); out[i][2] = -(b[1] - a[1]) / l; out[i][3] = (b[0] - a[0]) / l; }
+    return out;
+  };
+  for (const e of w.edges) {
+    const half = e.cls === 'hwy' ? 4.6 : e.cls === 'road' ? 3.8 : 3.4, line = resample(e.pts, 6);
+    const road = { e, cls: e.cls, half, line, dash: [], a: 2, b: line.length - 3, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const p of line) { road.x0 = Math.min(road.x0, p[0]); road.x1 = Math.max(road.x1, p[0]); road.y0 = Math.min(road.y0, p[1]); road.y1 = Math.max(road.y1, p[1]); keep(p[0], p[1], 6); }
+    if (e.cls !== 'gravel') { const fine = resample(e.pts, 3); for (let i = 5; i < fine.length - 6; i += e.cls === 'hwy' ? 4 : 3) { const a = fine[i], b = fine[i + 1], h = 0.13; road.dash.push([[a[0] - a[2] * h, a[1] - a[3] * h], [b[0] - b[2] * h, b[1] - b[3] * h], [b[0] + b[2] * h, b[1] + b[3] * h], [a[0] + a[2] * h, a[1] + a[3] * h]]); } }
+    set.roads.push(road);
+  }
+  for (const n of w.nodes) { const paved = n.arms.some(a => w.edges[a.edge].cls !== 'gravel'), R = 6.4; set.pads.push({ x: n.x * M, y: n.y * M, paved, pts: Array.from({ length: 12 }, (_, i) => [n.x * M + Math.cos(i / 12 * 6.283) * R, n.y * M + Math.sin(i / 12 * 6.283) * R]) }); }
+  if (w.river) { set.river = resample(w.river.pts, 9); for (const p of set.river) keep(p[0], p[1], 14); }
+  if (w.rail) {
+    set.rail = resample(w.rail.pts, 9); for (const p of set.rail) keep(p[0], p[1], 7);
+    for (const p of resample(w.rail.pts, 1.7)) set.ties.push([[p[0] - p[2] * 1.7 - p[3] * 0.25, p[1] - p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 - p[3] * 0.25, p[1] + p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 + p[3] * 0.25, p[1] + p[3] * 1.7 - p[2] * 0.25], [p[0] - p[2] * 1.7 + p[3] * 0.25, p[1] - p[3] * 1.7 - p[2] * 0.25]]);
+  }
+  for (const l of w.lakes) set.lakes.push([l.pts.map(p => [p[0] * M, p[1] * M]), l.pts.map(p => [(l.x + (p[0] - l.x) * 1.07) * M, (l.y + (p[1] - l.y) * 1.07) * M])]);
+  for (const b of w.woods) set.woods.push(b.pts.map(p => [p[0] * M, p[1] * M]));
+
+  // The landmarks, where the map says they are.
+  for (const m of w.marks) if (!m.gone) { const me = mesh(m.kind); put({ x: m.x * M, y: m.y * M, face: m.face, m: me, far: me.tall > 30 ? 620 : 460, mark: m.id }); keep(m.x * M, m.y * M, me.r + 3); }
+  // Bridges and crossings.
+  for (const e of w.edges) for (const c of e.crossings) {
+    const x = c.x * M, y = c.y * M, dx = Math.sin(c.road * RAD), dy = -Math.cos(c.road * RAD), nx = -dy, ny = dx, h = (e.cls === 'hwy' ? 4.6 : 3.8) + 0.3;
+    if (c.kind === 'rail') { for (const s of [-1, 1]) put({ x: x + dx * s * 6 + nx * s * -(h + 1.3), y: y + dy * s * 6 + ny * s * -(h + 1.3), face: norm(c.road + (s > 0 ? 0 : 180)), m: mesh('crossbuck') }); continue; }
+    if (c.covered) { put({ x, y, face: c.road, m: mesh('covered'), tunnel: true }); keep(x, y, 16); continue; }
+    for (const s of [-1, 1]) { const rail = []; for (let t = -12; t <= 12; t += 3) rail.push([x + dx * t + nx * s * h, y + dy * t + ny * s * h]); put({ x: x + nx * s * h, y: y + ny * s * h, rail }); }
+  }
+  // Barriers across a road that's shut.
+  for (const e of w.edges) if (e.closed) for (const s of [0.13, e.len - 0.13]) { const p = along(e, s); put({ x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (s < 1 ? 180 : 0), m: mesh('closed') }); }
+
+  for (const n of w.nodes) {
+    const X = n.x * M, Y = n.y * M;
+    for (const a of n.arms) { // looking out along each arm
+      const dx = Math.sin(a.bearing * RAD), dy = -Math.cos(a.bearing * RAD), nx = -dy, ny = dx;
+      if (n.arms.length > 2 && w.signs) {
+        const sign = signFor(w, n, a);
+        // On the right as you come in, so on the left looking out.
+        if (sign.length) { const x = X + dx * 34 - nx * 8.4, y = Y + dy * 34 - ny * 8.4; put({ x, y, face: a.bearing, m: { faces: [], struts: [], r: 4, tall: 6 }, sign }); keep(x, y, 5); }
+      }
+      if (!n.town) continue;
+      { const x = X + dx * 78 - nx * 8, y = Y + dy * 78 - ny * 8; put({ x, y, face: a.bearing, m: { faces: [], struts: [], r: 4, tall: 4 }, town: { ...n.town } }); keep(x, y, 5); }
+      for (const s of [-1, 1]) for (let d = 17, k = 0; d < 34 + n.town.size * 12; d += 11 + r.range(0, 4), k++) {
+        const shop = k === 0 && n.town.size > 1, off = shop ? 10.5 : 14 + r.range(0, 4), x = X + dx * d + nx * s * off, y = Y + dy * d + ny * s * off;
+        if (taken.has(cell(x, y)) || r.chance(0.12)) continue;
+        put({ x, y, face: bearing(-nx * s, -ny * s), m: mesh(shop ? 'shop' : 'house', r.int(0, 11)) }); keep(x, y, 6);
+      }
+    }
+    if (n.town && n.town.size > 1) { // its water tower, with its name on, behind the houses
+      const g = n.arms.map((a, i) => { const b = n.arms[(i + 1) % n.arms.length], s = (b.bearing - a.bearing + 720) % 360 || 360; return { s, mid: a.bearing + s / 2 }; }).sort((a, b) => b.s - a.s)[0], x = X + Math.sin(g.mid * RAD) * 40, y = Y - Math.cos(g.mid * RAD) * 40;
+      put({ x, y, face: g.mid + 180, m: mesh('watertower'), town: { ...n.town, tower: true }, far: 460 }); keep(x, y, 8);
+    }
+  }
+
+  // Then whatever grows, or got left there.
+  const wood = (x, y) => inWoods(w, x / M, y / M), wet = (x, y) => w.lakes.some(l => inside(l.pts, x / M, y / M)), nearTown = (x, y) => w.nodes.some(n => n.town && Math.hypot(n.x * M - x, n.y * M - y) < 62);
+  const plant = (x, y, deep) => {
+    if (taken.has(cell(x, y)) || wet(x, y) || x < -200 || y < -200) return;
+    const f = wood(x, y); if (!f && !r.chance(deep ? 0.05 : 0.15)) return; if (nearTown(x, y) && !r.chance(0.3)) return;
+    const k = f ? r.pick(['oak', 'elm', 'pine', 'spruce', 'pine', 'oak', 'bush']) : r.pick(['oak', 'elm', 'poplar', 'bush', 'bush', 'oak']); put({ x, y, tree: k, h: TREE_H[k] * r.range(0.78, 1.25) });
+  };
+  for (const road of set.roads) {
+    const L = road.line;
+    for (let i = 2; i < L.length - 2; i++) for (const s of [-1, 1]) {
+      const [x, y, nx, ny] = L[i]; if (r.chance(0.78)) plant(x + nx * s * r.range(10, 17) + r.range(-3, 3), y + ny * s * r.range(10, 17) + r.range(-3, 3));
+      for (const [a, b] of [[17, 30], [30, 52], [52, 85]]) { const o = r.range(a, b); plant(x + nx * s * o + r.range(-4, 4), y + ny * s * o + r.range(-4, 4), true); }
+      if (i % 3 === 0 && !wood(x, y)) {
+        const o = r.range(20, 55), px = x + nx * s * o, py = y + ny * s * o; if (taken.has(cell(px, py)) || wet(px, py) || nearTown(px, py)) continue;
+        const what = r(); if (what < 0.1) { const n = r.int(2, 5); for (let k = 0; k < n; k++) put({ x: px + r.range(-7, 7), y: py + r.range(-7, 7), face: r.range(0, 360), m: mesh('heifer', r.int(0, 5)) }); }
+        else if (what < 0.22) { const n = r.int(1, 4); for (let k = 0; k < n; k++) put({ x: px + k * 6 + r.range(-2, 2), y: py + r.range(-6, 6), face: r.range(0, 360), m: mesh('bale') }); }
+        else if (what < 0.27 && o > 26) { put({ x: px, y: py, face: bearing(-nx * s, -ny * s), m: mesh('house', r.int(0, 11)) }); keep(px, py, 7); put({ x: x + nx * s * 6.4, y: y + ny * s * 6.4, face: bearing(-nx * s, -ny * s), m: mesh('mailbox') }); }
+      }
+    }
+    if (road.cls === 'hwy') { let last = null; const s = road.e.id % 2 ? 1 : -1; for (let i = 3; i < L.length - 2; i += 6) { const [x, y, nx, ny] = L[i], it = { x: x + nx * s * 8.6, y: y + ny * s * 8.6, nx, ny, wire: true }; if (last) last.to = it; put(it); last = it; } }
+  }
+  return set;
+}
+// What the board before a junction says to someone coming in along this arm.
+export function signFor(w, n, arm) {
+  const out = [];
+  for (const [way, sort] of [['left', -1], ['straight', 0], ['right', 1]]) for (const a of n.arms) {
+    if (a === arm) continue; const rel = norm(a.bearing - arm.bearing - 180), k = Math.abs(rel) <= 33 ? 0 : Math.sign(rel); if (k !== sort) continue;
+    const e = w.edges[a.edge], town = w.signs > 1 && a.to ? w.nodes[a.to.town].town.name : '', num = e.routes[0];
+    if (!town && !num) continue; out.push({ way, town, miles: a.to?.miles, routes: e.routes, short: town || 'Route ' + num });
+  }
+  return out;
+}

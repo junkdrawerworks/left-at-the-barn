@@ -1,0 +1,188 @@
+// The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
+import { makeWorld, KINDS, other, norm, distances } from './world.js';
+import { par, route } from './trip.js';
+import { rng } from './rng.js';
+
+export const DAY_ONE = '2026-12-29';
+export const LEVELS = ['Sunday drive', 'Back roads', 'Good luck'];
+
+// Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
+// tools/scout.mjs, which checks each can be done on time with everyone asleep).
+export const MAPS = [
+  {
+    id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.',
+    world: { seed: 'barlow', cols: 4, rows: 4, routes: 2, towns: 5, gravel: 0.2, woods: 3, put: { 1: 'church', 14: 'barn' } },
+    all: { signs: 2, look: 'clear', mark: true, sleeper: 'baby', due: 15 * 60 },
+    trips: [
+      { title: 'You have the rings', note: 'The wedding can’t start without them.', circle: 'wedding', from: 14, first: 13, to: 1 },
+      { title: 'The yard sale', note: 'There’s a canoe, and it’s forty dollars.', circle: 'canoe!', from: 11, first: 14, to: 8, due: 14 * 60 },
+      { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15 },
+      { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60 },
+    ],
+  },
+  {
+    id: 'lakes', title: 'Two Lakes', color: '#2b6f86', blurb: 'It’s raining, and nobody can see the lakes.',
+    world: { seed: 'lakes', cols: 4, rows: 5, lake: 2, routes: 2, towns: 6, gravel: 0.2, ridge: 3, put: { 11: 'school' } },
+    all: { signs: 2, look: 'rain', sleeper: 'dog', due: 11 * 60 },
+    trips: [
+      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'cookout', from: 4, first: 1, to: 7 },
+      { title: 'Late for school', note: 'You’re the guest speaker. The subject is maps.', circle: 'school', from: 7, first: 5, to: 11, due: 9 * 60 },
+      { title: 'A piano in Old Dutch', note: 'It’s free if you can move it.', circle: 'piano', from: 12, first: 16, to: 4, signs: 1, due: 13 * 60 },
+      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 9, first: 9, to: 14, signs: 1, nod: true, due: 16 * 60 },
+    ],
+  },
+  {
+    id: 'ridge', title: 'Bobcat Ridge', color: '#7a4b2c', blurb: 'Fog and gravel. You can hear the lookout but you can’t see it.',
+    world: { seed: 'ridge', cols: 5, rows: 4, gravel: 0.32, woods: 8, ridge: 0, towns: 5, put: { 3: 'orchard', 14: 'lookout', 11: 'barn' } },
+    all: { signs: 1, look: 'fog', sleeper: 'cat', due: 10 * 60 },
+    trips: [
+      { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60 },
+      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 19, first: 20, to: 11 },
+      { title: 'The honey man', note: 'He sells it at the orchard until he feels like stopping. Four, usually.', circle: 'honey', from: 6, first: 11, to: 3, due: 16 * 60 },
+      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 8, first: 13, to: 2, nod: true, due: 17 * 60 },
+    ],
+  },
+  {
+    id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, and they’ve built one.',
+    world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
+    all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60 },
+    trips: [
+      { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7 },
+      { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 23, first: 30, to: 3, due: 17 * 60 },
+      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 5, first: 8, to: 9, due: 18 * 60 + 30 },
+      { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 9, first: 14, to: 12, nod: true, due: 19 * 60 },
+    ],
+  },
+  {
+    id: 'percolator', title: 'Percolator County', color: '#5d6b2f', blurb: 'Early start. The coffee went on the map, right where you need it.',
+    world: { seed: 'percolator', cols: 5, rows: 5, ridge: 0, towns: 6, gravel: 0.26, put: { 7: 'barn', 11: 'church', 14: 'pump', 16: 'gas' } },
+    all: { signs: 1, look: 'morning', wear: 'coffee', sleeper: 'baby', due: 8 * 60 },
+    trips: [
+      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bakery', from: 17, first: 25, to: 15, due: 7 * 60 },
+      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 7, first: 3, to: 11, due: 7 * 60 + 30 },
+      { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60 },
+      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 12, first: 15, to: 14, nod: true, due: 9 * 60 + 30 },
+    ],
+  },
+  {
+    id: 'vesper', title: 'Vesper County', color: '#3a3f7a', blurb: 'After dark, on a map that’s coming apart at the folds. Hardly any signs.',
+    world: { seed: 'vesper', cols: 5, rows: 5, ridge: 2, towns: 7, put: { 17: 'diner' } },
+    all: { signs: 0, look: 'night', wear: 'worn', sleeper: 'dog', due: 21 * 60 },
+    trips: [
+      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 21, first: 28, to: 23, due: 20 * 60 },
+      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'dance', from: 12, first: 16, to: 6 },
+      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 13, first: 18, to: 10, compass: false, due: 22 * 60 },
+      { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60 },
+    ],
+  },
+];
+
+const compass = b => ['north', 'east', 'south', 'west'][((Math.round(b / 90) % 4) + 4) % 4];
+const roadName = e => (e.routes.length ? `Route ${e.routes[0]}` : e.cls === 'gravel' ? 'the gravel road' : 'the county road');
+// What there is at a junction, for saying where it is.
+export function placeName(w, id) {
+  const n = w.nodes[id]; if (n.town) return n.town.name;
+  const m = w.marks.find(m => m.node === id && !m.gone && !m.fresh); return m ? `the corner by ${KINDS[m.kind].the}` : null;
+}
+export function leaving(w, s) {
+  const e = w.edges[s.first], arm = w.nodes[s.from].arms.find(a => a.edge === s.first);
+  return `${placeName(w, s.from) ?? 'the crossroads'}, heading ${compass(arm.bearing)} on ${roadName(e)}`;
+}
+
+// Builds a whole trip from a short description of it.
+// spec: { id, world: {...}, signs, look, wear, old, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
+export function buildTrip(spec) {
+  for (let k = 0; ; k++) { // a county laid out from a seed may have no good trip in it, so then it's the next county along
+    try { return build(k ? { ...spec, world: { ...spec.world, seed: spec.world.seed + '~' + k } } : spec); } catch (err) { if (k > 7 || spec.from !== undefined) throw err; }
+  }
+}
+function build(spec) {
+  const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
+  const r = rng('trip' + spec.id + w.seed), setup = { from: spec.from, first: spec.first, to: spec.to };
+  if (setup.from === undefined) Object.assign(setup, pickTrip(w, r, spec.want ?? {}));
+  setup.behind = spec.nod ? w.edges[setup.first].len * 0.55 : 0.12;
+  if (spec.old) age(w, r, setup);
+  const p = par(w, setup);
+  if (!p) throw new Error('no way there: ' + spec.id);
+  const slack = spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, due = spec.due ?? 15 * 60, start = due - Math.ceil(slack);
+  Object.assign(setup, { start, due });
+  const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
+  const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: spec.mark && !spec.nod ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
+  return { ...spec, w, setup, par: p, copy, nod: !!spec.nod, look: spec.look ?? 'clear', sleeper: spec.sleeper ?? 'baby', compass: spec.compass !== false,
+    place: placeName(w, setup.to) ?? 'the crossroads', leaving: spec.nod ? null : leaving(w, setup) };
+}
+function wearFor(w, r, path, s, kind) {
+  if (!kind) return null;
+  // Whatever's happened to the map has happened to the part you need.
+  const mids = []; let n = s.from; for (const e of path) { n = other(w.edges[e], n); if (n !== s.to && w.nodes[n].arms.length > 2) mids.push(w.nodes[n]); }
+  const spot = mids[Math.floor(mids.length / 2)] ?? w.nodes[Math.floor(w.nodes.length / 2)], out = {};
+  if (kind.includes('coffee')) {
+    const R = 1.3, a = r.range(0, 6.28), ox = R * 0.86, oy = 0.1; out.coffee = [{ x: spot.x - (Math.cos(a) * ox - Math.sin(a) * oy), y: spot.y - 0.96 * (Math.sin(a) * ox + Math.cos(a) * oy), r: R, a, spill: 0.38 }];
+    out.coffee.push({ x: r.range(1.5, w.W - 1.5), y: r.range(1.5, w.H - 1.5), r: 1.3, a: r.range(0, 6) });
+  }
+  if (kind.includes('worn')) out.worn = true;
+  if (kind.includes('torn')) { const a0 = r.range(0, 6), pts = Array.from({ length: 11 }, (_, i) => { const a = a0 + i / 11 * 6.283, k = r.range(0.42, 0.72); return [spot.x + Math.cos(a) * k, spot.y + Math.sin(a) * k]; }); out.hole = { pts }; }
+  return out;
+}
+// Thirteen years of changes the map knows nothing about: a road shut, a road built, and things put up and taken down.
+function age(w, r, s) {
+  // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round.
+  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy';
+  for (const id of r.shuffle((plan?.path ?? []).slice(1, -1)).sort((a, b) => hwy(a) - hwy(b))) {
+    w.edges[id].closed = true; const p = par(w, s);
+    if (p && p.minutes < was * 1.7 && p.calls > 1) break; delete w.edges[id].closed;
+  }
+  const p = par(w, s), on = new Set(p?.path), nodes = new Set([...on].flatMap(e => [w.edges[e].a, w.edges[e].b]));
+  const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !e.closed && e.cls !== 'hwy' && e.id !== s.first && (nodes.has(e.a) !== nodes.has(e.b) || nodes.has(e.a))));
+  for (const e of add) { if (w.nodes[e.a].arms.length < 3 || w.nodes[e.b].arms.length < 3) continue; e.unmapped = true; if (e.cls === 'gravel') e.cls = 'road'; break; }
+  const free = r.shuffle(w.marks.filter(m => m.node !== s.to));
+  for (const m of free.slice(0, 2)) m.gone = true;
+  for (const m of free.slice(2, 4)) m.fresh = true;
+}
+
+// A good trip on a map nobody's looked at: a handful of calls, some of them turns, and if there's a short way that would
+// wake somebody, all the better.
+export function pickTrip(w, r, { calls = 5, turns = 2 } = {}) {
+  const ends = w.nodes.filter(n => n.town || w.marks.some(m => m.node === n.id)), seen = [];
+  for (let k = 0; k < 90; k++) {
+    const from = r.pick(ends), to = r.pick(ends); if (from === to) continue;
+    const first = r.pick(from.arms).edge; if (seen.some(s => s.from === from.id && s.to === to.id && s.first === first)) continue;
+    const path = route(w, from.id, first, to.id, 0.08); if (!path || path.length < 3) continue;
+    let n = from.id, c = 0, t = 0; const visited = new Set([n]); let loop = false;
+    for (let i = 0; i < path.length - 1; i++) { n = other(w.edges[path[i]], n); if (visited.has(n)) loop = true; visited.add(n); const nd = w.nodes[n]; if (nd.arms.length > 2) { c++; const a = nd.arms.find(x => x.edge === path[i]), b = nd.arms.find(x => x.edge === path[i + 1]); if (Math.abs(norm(b.bearing - a.bearing - 180)) > 33) t++; } }
+    if (loop) continue;
+    const q = route(w, from.id, first, to.id, 0), short = q.join() !== path.join();
+    seen.push({ from: from.id, first, to: to.id, score: -Math.abs(c - calls) * 1.4 + Math.min(t, turns + 1) * 1.1 + (short ? 1.4 : 0) + (from.town ? 0.6 : 0) + (to.town ? 0 : 0.5) + r() * 0.8 });
+  }
+  for (const s of seen.sort((a, b) => b.score - a.score)) { const setup = { from: s.from, first: s.first, to: s.to }; if (par(w, setup)) return setup; }
+  throw new Error('nowhere to go');
+}
+
+// ---- One a day, the same for everybody: easy on Monday, harder every day until Sunday ----
+const WEEK = [ // by getDay(), Sunday first
+  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. So did the map.' },
+  { size: [4, 4], signs: 2, look: 'clear', mark: true, want: { calls: 4, turns: 2 }, line: 'Signs at every junction. Nice day for it.' },
+  { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.' },
+  { size: [5, 5], signs: 2, look: 'morning', want: { calls: 5, turns: 3 }, gravel: 0.3, line: 'Early start, and a lot of gravel.' },
+  { size: [5, 5], signs: 1, look: 'clear', wear: 'coffee', want: { calls: 5, turns: 3 }, line: 'Somebody put their cup down on the map.' },
+  { size: [5, 5], signs: 1, look: 'gold', old: true, want: { calls: 5, turns: 3 }, line: 'An old map. Things have changed.' },
+  { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.' },
+];
+export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
+const ERRANDS = [['There’s a pie cooling.', 'pie'], ['The casserole’s in your lap. Mind the map.', 'supper'], ['The birthday girl is eighty.', 'party'], ['Somebody’s selling a canoe.', 'canoe'], ['The reunion started without you.', 'reunion'], ['They said to bring ice. It’s melting.', 'cookout'], ['There’s a piano, and it’s free if you can move it.', 'piano'], ['The yard sale shuts when it shuts.', 'yard sale'], ['The band goes on whether you’re there or not.', 'dance'], ['Somebody has to feed the chickens.', 'chickens'], ['The puppies are ready to go home.', 'puppies'], ['It’s a christening, so the back seat had better stay clean.', 'christening']];
+export function daySpec(key) {
+  const d = new Date(key + 'T12:00:00Z').getUTCDay(), k = WEEK[d], r = rng('day' + key), [note, circle] = r.pick(ERRANDS);
+  return { ...k, id: 'day-' + key, world: worldFor('day' + key, r, k), title: 'Today’s trip', note, circle, sleeper: r.pick(SLEEPERS), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
+}
+export function randomSpec(seed, level) {
+  const r = rng('any' + level + seed), [note, circle] = r.pick(ERRANDS);
+  const k = level === 0 ? { size: r.pick([[4, 4], [4, 5]]), signs: 2, look: r.pick(['clear', 'morning', 'gold', 'clear']), mark: true, want: { calls: 4, turns: 2 } }
+    : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
+      : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
+  return { ...k, id: `any-${level}-${seed}`, world: worldFor('any' + level + seed, r, k), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
+}
+function worldFor(seed, r, k) { return { seed, cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
+
+// The set trips.
+export const tripSpec = (map, i) => { const m = MAPS.find(x => x.id === map), t = m.trips[i]; return { ...m.all, ...t, id: `${map}-${i + 1}`, world: m.world, sheet: m.title, due: t.due ?? m.all.due }; };
+export { distances };
