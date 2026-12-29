@@ -376,31 +376,35 @@ function place(w, c, notes = []) {
   for (const l of [w.rail, w.river]) if (l) for (const p of l.pts) road.push([...p, 0.35]);
   const icon = 17 * U / 2; for (const m of w.marks) if (!m.fresh) busy.push([m.mx - icon, m.my - icon, m.mx + icon, m.my + icon]);
   for (const n of w.nodes) if (n.town) busy.push([n.x - 0.13, n.y - 0.13, n.x + 0.13, n.y + 0.13]);
+  for (const e of w.edges) if (!e.unmapped) for (const x of e.crossings) { const r = x.kind === 'river' ? 0.16 : 0.14; busy.push([x.x - r, x.y - r, x.x + r, x.y + r, 9]); } // a bridge or the tracks are what you go by
   const cost = (b, soft = 1) => {
     let k = 0;
     if (b[0] < 0.06 || b[1] < 0.06 || b[2] > w.W - 0.06 || b[3] > w.H - 0.06) k += 60;
-    for (const o of busy) { const x = Math.min(b[2], o[2]) - Math.max(b[0], o[0]), y = Math.min(b[3], o[3]) - Math.max(b[1], o[1]); if (x > 0 && y > 0) k += 14 + 80 * x * y; }
+    for (const o of busy) { const x = Math.min(b[2], o[2]) - Math.max(b[0], o[0]), y = Math.min(b[3], o[3]) - Math.max(b[1], o[1]); if (x > 0 && y > 0) k += (o[4] ?? 14) + 80 * x * y; }
     for (const p of road) if (p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]) k += p[2] * soft;
     return k;
   };
+  const water = (text, x, y, size, rot = 0) => out.push({ text, x, y, size, rot, font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170', halo: 'rgba(214, 233, 228, .9)' });
+  for (const l of w.lakes) { // in the middle, or as near as keeps it off whatever's beside it
+    const h = l.name.length * 11 * 0.25 * U; let best = null;
+    for (const dx of [0, -0.12, 0.12, -0.24, 0.24]) for (const dy of [0, -0.12, 0.12, -0.24, 0.24]) { const b = [l.x + dx - h, l.y + dy - 0.17, l.x + dx + h, l.y + dy + 0.17], k = cost(b) + (Math.abs(dx) + Math.abs(dy)) * 9; if (!best || k < best.k) best = { k, x: l.x + dx, y: l.y + dy, b }; }
+    water(l.name, best.x, best.y, 11); busy.push(best.b);
+  }
   for (const n of [...w.nodes].filter(n => n.town).sort((a, b) => b.town.size - a.town.size)) {
     const size = [0, 11, 12, 13.5][n.town.size], font = `${n.town.size > 2 ? 800 : 700} SIZEpx Overpass, sans-serif`;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = font.replace('SIZE', size); const tw = c.measureText(n.town.name).width * U, h = size * 0.92 * U; c.restore();
     let best = null;
-    for (const [dx, dy, extra] of [[1, 0, 0], [-1, 0, 0.4], [0, -1, 0.5], [0, 1, 0.6], [1, -1, 0.1], [1, 1, 0.2], [-1, -1, 0.4], [-1, 1, 0.5]]) for (const far of [0.2, 0.3, 0.42]) {
+    for (const [dx, dy, extra] of [[1, 0, 0], [-1, 0, 0.4], [0, -1, 0.5], [0, 1, 0.6], [1, -1, 0.1], [1, 1, 0.2], [-1, -1, 0.4], [-1, 1, 0.5]]) for (const far of dx && dy ? [0.2, 0.3, 0.42, 0.54] : [0.2, 0.3, 0.42]) {
       const cx = n.x + dx * (tw / 2 + far * (dy ? 0.6 : 1)), cy = n.y + dy * (h / 2 + far * (dx ? 0.55 : 1)), b = [cx - tw / 2 - 0.02, cy - h / 2, cx + tw / 2 + 0.02, cy + h / 2];
       const k = cost(b) + extra + far * 6; if (!best || k < best.k) best = { k, cx, cy, b };
     }
     busy.push(best.b); out.push({ text: n.town.name, x: best.cx, y: best.cy, size, font, color: C.ink, wide: tw });
   }
   // One or two shields to a highway, on the longest clear stretches.
-  for (const num of w.routes ?? []) {
-    const on = w.edges.filter(e => e.routes.includes(num) && !e.unmapped).map(e => { let best = null; for (const t of [0.5, 0.38, 0.62, 0.3, 0.7]) { const p = along(e, e.len * t), b = [p.x - 0.27, p.y - 0.27, p.x + 0.27, p.y + 0.27], k = cost(b, 0.1); if (!best || k < best.k) best = { k, ...p, b }; } return best; }).sort((a, b) => a.k - b.k);
-    let first = null, put = 0;
-    for (const s of on) { if (put === 2 || (put && s.k > 8)) break; if (first && Math.hypot(first.x - s.x, first.y - s.y) < 3.2) continue; first ??= s; put++; busy.push(s.b); out.push({ shield: num, x: s.x, y: s.y }); }
-  }
-  const water = (text, x, y, size, rot = 0) => out.push({ text, x, y, size, rot, font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170', halo: 'rgba(214, 233, 228, .9)' });
-  for (const l of w.lakes) { water(l.name, l.x, l.y, 11); const h = l.name.length * 11 * 0.25 * U; busy.push([l.x - h, l.y - 0.2, l.x + h, l.y + 0.2]); }
+  const highways = (w.routes ?? []).map(num => ({ num, put: [], on: w.edges.filter(e => e.routes.includes(num) && !e.unmapped) }));
+  const room = e => { let best = null; for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.2, 0.8]) { const p = along(e, e.len * t), b = [p.x - 0.27, p.y - 0.27, p.x + 0.27, p.y + 0.27], k = cost(b, 0.1); if (!best || k < best.k) best = { k, ...p, b, e }; } return best; };
+  const add = (h, s) => { h.put.push(s); busy.push(s.b); out.push({ shield: h.num, x: s.x, y: s.y }); }, apart = (h, s) => Math.min(Infinity, ...h.put.map(o => Math.hypot(o.x - s.x, o.y - s.y)));
+  for (const h of highways) for (const s of h.on.map(room).sort((a, b) => a.k - b.k)) { if (h.put.length === 2 || (h.put.length && s.k > 8)) break; if (apart(h, s) >= (h.put.length ? 2.2 : 0)) add(h, s); }
   const label = (line, text, size, style) => { // along a line, where it's clear
     if (!line) return;
     const len = text.length * size * 0.5 * U; let best = null;
@@ -408,7 +412,7 @@ function place(w, c, notes = []) {
       const [x, y] = line.pts[i], a = line.pts[i - 4], b = line.pts[i + 4]; let rot = Math.atan2(b[1] - a[1], b[0] - a[0]); if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI;
       for (const s of [-1, 1]) {
         const cx = x - Math.sin(rot) * 0.24 * s, cy = y + Math.cos(rot) * 0.24 * s; let k = 0;
-        for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) { const px = cx + Math.cos(rot) * len * t, py = cy + Math.sin(rot) * len * t; k += cost([px - 0.16, py - 0.13, px + 0.16, py + 0.13], 0.8); for (const p of line.pts) if (Math.hypot(p[0] - px, p[1] - py) < 0.14) k += 2; }
+        for (const t of [-0.5, -0.25, 0, 0.25, 0.5]) { const px = cx + Math.cos(rot) * len * t, py = cy + Math.sin(rot) * len * t; k += cost([px - 0.16, py - 0.13, px + 0.16, py + 0.13], 1.6); for (const p of line.pts) if (Math.hypot(p[0] - px, p[1] - py) < 0.14) k += 2; }
         if (!best || k < best.k) best = { k, cx, cy, rot };
       }
     }
@@ -418,6 +422,17 @@ function place(w, c, notes = []) {
   };
   label(w.river, w.river?.name ?? '', 10.5, { font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170' });
   label(w.rail, w.rail?.name ?? '', 7.5, { font: '700 SIZEpx Overpass, sans-serif', color: C.ink, space: 0.8 });
+  // Then one for any stretch from one highway junction to the next that hasn't got one, where there's room, so you needn't trace it back to find out what it is.
+  const joins = n => n.arms.filter(a => w.edges[a.edge].cls === 'hwy' && !w.edges[a.edge].unmapped).length !== 2;
+  for (const h of highways) {
+    const left = new Set(h.on);
+    for (const e of h.on) {
+      if (!left.delete(e)) continue; const run = [e]; // and whatever it runs into without meeting another
+      for (const r of run) for (const n of [w.nodes[r.a], w.nodes[r.b]]) if (!joins(n)) for (const a of n.arms) if (left.delete(w.edges[a.edge])) run.push(w.edges[a.edge]);
+      if (run.some(r => h.put.some(s => s.e === r))) continue;
+      const s = run.map(room).filter(s => s.k < 8 && apart(h, s) > 1.2).sort((a, b) => a.k - b.k)[0]; if (s) add(h, s);
+    }
+  }
   // What's written by the circles goes on whichever side covers the least.
   out.sides = notes.map(o => {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.font = '15px "Patrick Hand", cursive'; const tw = c.measureText(o.note ?? '').width * U, R = 13 * U; c.restore(); let best = null;

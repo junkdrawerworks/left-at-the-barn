@@ -62,6 +62,24 @@ for (const [what, act, size] of [
   await touch('touchStart', [x, y]); for (let i = 1; i <= 6; i++) await touch('touchMove', [x + i * 12, y]); await driveOn(page, 300); assert.deepEqual(await page.evaluate(() => [barn.car.inside.phase, barn.car.inside.map.copy.strokes.length, barn.car.inside.map.mode]), ['end', 1, 'hand']); await touch('touchEnd'); await page.context().close();
 }
 
+// ---- What's printed ----
+{ // No lettering and no shield is over a bridge or the tracks, which are what you go by, and a highway has its number on it between one junction and the next, but for a few short stretches with no room
+  const page = await open('#barlow-1', PHONE), printed = await page.evaluate(async () => {
+    const { MAPS } = await import('./js/trips.js'), c = document.createElement('canvas').getContext('2d'), U = 1 / 30, over = [], bare = []; let crossings = 0;
+    for (const m of MAPS) for (let i = 0; i < m.trips.length; i++) {
+      const id = `${m.id}-${i + 1}`; barn.go(id); const { map } = barn.car.inside, { w, labels } = map, roads = w.edges.filter(e => !e.unmapped), at = roads.flatMap(e => e.crossings); crossings += at.length;
+      for (const l of labels) { // the ink itself, turned the way it's printed
+        c.font = (l.font ?? '').replace('SIZE', l.size); const wide = l.shield ? 0.24 : (c.measureText(l.text).width + (l.space ?? 0) * l.text.length) * U / 2, high = l.shield ? 0.24 : l.size * 0.36 * U, r = -(l.rot || 0);
+        for (const x of at) { const dx = x.x - l.x, dy = x.y - l.y; if (Math.abs(dx * Math.cos(r) - dy * Math.sin(r)) < wide + 0.08 && Math.abs(dx * Math.sin(r) + dy * Math.cos(r)) < high + 0.08) over.push(`${id}: ${l.shield ? 'Route ' + l.shield : l.text} on the ${x.kind === 'river' ? 'bridge' : 'tracks'}`); }
+      }
+      const hwy = n => n.arms.filter(a => w.edges[a.edge].cls === 'hwy' && !w.edges[a.edge].unmapped), near = (e, l) => Math.min(...e.pts.map(p => Math.hypot(p[0] - l.x, p[1] - l.y))) < 0.12;
+      for (const num of w.routes) { const left = new Set(roads.filter(e => e.routes.includes(num))); for (const e of left) { left.delete(e); const run = [e]; for (const r of run) for (const n of [w.nodes[r.a], w.nodes[r.b]]) if (hwy(n).length === 2) for (const a of n.arms) if (left.delete(w.edges[a.edge])) run.push(w.edges[a.edge]); const long = run.reduce((t, r) => t + r.len, 0); if (!labels.some(l => l.shield === num && run.some(r => near(r, l)))) bare.push([id, num, +long.toFixed(1)]); } }
+    }
+    return { over, bare, crossings };
+  });
+  assert.deepEqual(printed.over, []); assert.ok(printed.crossings > 200); assert.deepEqual(printed.bare.filter(b => b[2] > 2.5), [], 'long stretches with no number'); await page.context().close();
+}
+
 // ---- The key ----
 { // It's drawn with the strokes the maps are, so nothing on a map is missing from it or looks any different, and every name starts with a capital
   const page = await open('#barlow-1', PHONE), drawn = await page.evaluate(async () => {
