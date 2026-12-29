@@ -154,6 +154,16 @@ await page.evaluate(() => barn.go('ridge-1')); await page.tap('#go');
   assert.ok(said[0].off, 'setting off: ' + JSON.stringify(said)); const g = said.findIndex(s => s.gravel); assert.ok(g > 0 && said[g].at > 3.5, 'the gravel is left till they’ve set off: ' + JSON.stringify(said));
 }
 await out();
+// Pulled over for two minutes by the dash, the driver mentions it, once for each stop. Not if there's no hurry, or if you've been and asked. The first Step on it of a trip gets a word as well, though never over a question.
+{
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, extra: `localStorage.setItem('left-at-the-barn.v1', '{"drove":3}')` }), got = await page.evaluate(async () => {
+    const { LINES } = await import('./js/lines.js'), { car } = barn, I = car.inside, b = document.getElementById('bubble'), says = l => !b.hidden && l.includes(b.textContent), dash = () => Math.floor(I.trip.clock);
+    const wait = (secs, list = LINES.two) => { const at = [], from = dash(); let was = false; for (let i = 0; i < secs * 30; i++) { car.tick(1 / 30); const now = says(list); if (now && !was) at.push(dash() - from); was = now; } return at; }, set = (relaxed = false) => { barn.go('barlow-1'); car.setOff(); I.stop(); I.trip.relaxed = relaxed; wait(5); }, over = () => { car.over(); while (I.trip.v) car.tick(1 / 30); };
+    set(); over(); const twice = [wait(40)]; car.over(); wait(1); over(); twice.push(wait(20)); set(true); over(); const relaxed = wait(40); set(); over(); car.ask(); car.ask(); const asked = wait(40);
+    const step = () => { car.pace('cruise'); car.pace('step'); return says(LINES.step); }; set(); const first = [step(), step(), (wait(9), step())]; set(); while (!I.trip.asked) car.tick(1 / 30); const posed = [step(), says(LINES.junction)]; return { twice, relaxed, asked, first, posed };
+  });
+  assert.deepEqual(got, { twice: [[2], [2]], relaxed: [], asked: [], first: [true, true, false], posed: [false, true] }); await page.context().close();
+}
 // Asking, and then changing your mind: driving on, a call and turning round all let it go, and the car doesn't ask by itself at the next stop.
 for (const what of ['#over', '[data-way=left]', '#round']) {
   await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await drive(4, false); const wide = () => page.evaluate(() => [...document.querySelectorAll('#gears button')].map(b => Math.round(b.getBoundingClientRect().width))), was = await wide();

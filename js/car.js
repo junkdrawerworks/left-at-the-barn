@@ -15,7 +15,7 @@ const some = (n, one, many = one + 's') => (n === 1 ? `1 ${one}` : `${n} ${many}
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, changed = -Infinity, last = '';
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '';
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -141,7 +141,7 @@ function heard(e, all) {
       if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) tell(line(LINES.same)); else if (free() && n.town) hush();
       break; }
     case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
-    case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 1.5) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
+    case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 2.2) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
     case 'gravel': if (free() && !tips.has('gravel') && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (free() && trip.nap < 80) say(line(LINES.smooth)); break;
     case 'stir': news(line(back.stir), () => !trip.awake && trip.nap <= 40 && trip.nap > 16); break;
@@ -149,7 +149,7 @@ function heard(e, all) {
     case 'woke': sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); nagAt = trip.t + (e.why === 'ask' ? 14 : 7); news((e.why ? line(LINES.woke[e.why]) + ' ' : '') + line(back.woke), () => true, true); if (e.why === 'honk') longer(); break; // what did it, and who's up
     case 'asleep': news(line(back.asleep), () => !trip.awake); break;
     case 'uturn': if (!unread()) say(line(LINES.uturn)); count('the U-turn'); calls(); break;
-    case 'asked': map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); tell(line(LINES.asked), { secs: 5, keep: true }); break;
+    case 'asked': stopped = Infinity; map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); tell(line(LINES.asked), { secs: 5, keep: true }); break;
     case 'arrived': arrived(); break;
   }
 }
@@ -165,7 +165,7 @@ function calls() {
   if (asking === 2 && trip.state !== 'over') unsure(); // told to go on, so nobody's stopping to ask
   for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (!unanswered()) { $('calls').classList.remove('asking'); $('chip').hidden = true; }
 }
-export function pace(p) { if (phase === 'there') return; nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
+export function pace(p) { if (phase === 'there') return; nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); if (p === 'step' && phase === 'drive' && trip.state === 'drive' && once('step') && free()) say(line(LINES.step)); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); if (!unread()) hush(); } else { trip.pullOver(); if (!unread()) say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
 export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else tell(line(LINES.cantturn)); // whoever was coming is behind you now
@@ -308,6 +308,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   teach();
   if (trip.rough && trip.e.id === built.setup.first && trip.t > 4 && !spoke && !tips.has('gravel') && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
   if (trip.spare < 0 && !spoke?.tip && !unread() && !posed() && once('late')) say(line(LINES.late));
+  if (trip.state !== 'over' || trip.v) stopped = null; else if ((stopped ??= Math.floor(trip.clock)) + 2 <= Math.floor(trip.clock) && !trip.relaxed && free()) { stopped = Infinity; say(line(LINES.two)); } // once a stop
   if (trip.awake && trip.relaxed && !trip.v) nagAt = Math.max(nagAt, trip.t + 3); // stopped, with no hurry: they let you read
   else if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.nap > 40 && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper); } // when they're stirring it stops, and it's worth hearing that it has
