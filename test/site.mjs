@@ -77,4 +77,10 @@ export const driveOn = (on, secs, well = true) => on.evaluate(([secs, well]) => 
   for (let k = 0; k < secs * 30 && I.phase === 'drive'; k++) { if (well && t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); }
   I.draw();
 }, [secs, well]);
+// Somebody else's phone or computer, with the game open at `hash`. `options` are the browser's; `at` is what its clock says, and `extra` runs before the page does.
+export async function open(hash, { at, extra, ...options }) {
+  const page = await (await browser.newContext({ serviceWorkers: 'block', ...options })).newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
+  if (at) await page.clock.install({ time: new Date(at) }); if (extra) await page.addInitScript(extra);
+  await page.goto(base + hash); await page.waitForFunction(() => window.barn); return page;
+}
 export const done = async () => { await browser.close(); server.close(); };

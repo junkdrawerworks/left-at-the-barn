@@ -16,18 +16,21 @@ const button = (text, cls, f) => { const b = el('button', cls, text); b.type = '
 // ---- What day it is, here ----
 const pad = n => String(n).padStart(2, '0'), keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => { const k = keyOf(new Date()); return k < DAY_ONE ? DAY_ONE : k; };
+// A friend further east can be a day on from here, so a link to any day it already is somewhere on Earth is good.
+const latest = () => { const k = new Date(Date.now() + 14 * 36e5).toISOString().slice(0, 10), t = today(); return k > t ? k : t; };
+const dayIn = id => { const k = id.match(/^day-(\d{4}-\d\d-\d\d)$/)?.[1], d = k && new Date(k + 'T12:00:00Z'); return k && !isNaN(d) && d.toISOString().startsWith(k) ? k : null; }; // there's no 30th of February
 const dayText = (key, how) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', how);
 
 // ---- Which trip is which: an id goes in the address, so a trip can be linked to ----
 function specFor(id) {
   let m;
   if (id === 'day') id = 'day-' + today();
-  if ((m = id.match(/^day-(\d{4}-\d\d-\d\d)$/)) && !isNaN(new Date(m[1])) && m[1] >= DAY_ONE && m[1] <= today()) return daySpec(m[1]);
+  const day = dayIn(id); if (day) return day >= DAY_ONE && day <= latest() ? daySpec(day) : null;
   if ((m = id.match(/^any-([0-2])-([a-z0-9]{1,12})$/))) return randomSpec(m[2], +m[1]);
   if ((m = id.match(/^([a-z]+)-(\d)$/))) { const map = MAPS.find(x => x.id === m[1]); if (map?.trips[m[2] - 1]) return tripSpec(m[1], m[2] - 1); }
   return null;
 }
-const idInHash = () => { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* a broken link */ } return h && specFor(h) ? specFor(h).id : null; };
+const inHash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; /* a broken link */ } };
 const newSeed = () => Math.random().toString(36).slice(2, 8);
 const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
 function nextTrip(after) { // the next one nobody's driven, looking on from here
@@ -37,8 +40,9 @@ function nextTrip(after) { // the next one nobody's driven, looking on from here
 
 // ---- The first screen ----
 const TODAY = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2.500L45.500 24 24 45.500 2.500 24z" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linejoin="round"/><path d="M19 35V25a5 5 0 0 1 5-5h4" fill="none" stroke="currentColor" stroke-width="4.200"/><path d="M27 13.500v13l8-6.500z" fill="currentColor"/></svg>'.replace(/(\.\d)00/g, '$1');
+let shown = null; // the day the glovebox was laid out for
 function home() {
-  const t = today(), spec = daySpec(t), T = $('today');
+  const t = shown = today(), spec = daySpec(t), T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
   const last = kept.last, next = order.includes(last) && kept.done[last] === undefined ? last : nextTrip(last), box = $('maps'); box.replaceChildren(); // got out halfway: it's still that one
@@ -52,6 +56,12 @@ function home() {
   LEVELS.forEach((name, i) => { const b = button('', '', () => go(`any-${i}-${newSeed()}`)); b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
 }
 $('today').addEventListener('click', () => go('day-' + today()));
+function redraw() { // with whatever was picked out in it still picked out
+  if ($('home').hidden) return;
+  const all = () => [...$('home').querySelectorAll('button')], i = all().indexOf(document.activeElement); home(); if (i >= 0) all()[i].focus({ preventScroll: true });
+}
+const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
+addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
 
 // The road above it, with nobody navigating.
 const hero = { scene: new Scene($('hero')), trip: null, was: 0, raf: 0, seen: true };
@@ -85,14 +95,18 @@ function go(id, replace) { // `first` is a trip opened from a link: there's noth
   enter(id);
 }
 function enter(id) {
-  const spec = specFor(id); if (!spec) { leave(); return; }
+  const spec = specFor(id); if (!spec) { nowhere(id); return; }
   sound.setSound(kept.sound); sound.wake();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
-  let b; try { b = buildTrip(spec); } catch { leave(); return; }
-  $('home').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { coach: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
+  let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
+  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { coach: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
   $('go').focus({ preventScroll: true });
 }
 function leave() { car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); }
+function nowhere(id) { // a link to nothing: say so, once, and take it out of the address
+  swap({}, location.pathname + location.search); leave(); scrollTo(0, 0);
+  $('lost').hidden = false; $('lost').textContent = (dayIn(id) ?? '') > latest() ? 'That trip isn’t out yet. Here’s today’s.' : 'There’s no trip at that address.';
+}
 function toHome() {
   const out = () => { if (car.inCar()) { swap({}, location.pathname + location.search); leave(); } }; // still in the car: the glovebox wasn't behind us
   if (history.state?.trip && !history.state.first) back(out, 400); else out();
@@ -102,7 +116,7 @@ addEventListener('popstate', e => {
   if (!ours && id && guard.slip()) { push(sheet ? { sheet, trip: id } : { trip: id }, '#' + id); return; }
   if (sheet && !s.sheet) hide();
   if (s.sheet && !sheet) back(); // Forward, onto a sheet that's been closed: there's only what was under it
-  else { const to = s.trip ?? idInHash(); if (to) { if (id !== to) enter(to); } else if (id) leave(); }
+  else { const h = inHash(), to = s.trip ?? specFor(h)?.id ?? h; if (to) { if (id !== to) enter(to); } else if (id) leave(); }
   if (ours?.then) setTimeout(ours.then);
 });
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
@@ -145,7 +159,7 @@ function soundOn() { sound.setSound(kept.sound); if (kept.sound) sound.wake(); $
 $('menu').addEventListener('click', menu);
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
 $('how').addEventListener('click', how);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else if (car.inCar()) sound.wake(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.wake(); } });
 
 // ---- The car's buttons ----
 // With a finger already on the map, Chromium sends no click for the one that taps a button. So the buttons you drive with work
@@ -200,8 +214,8 @@ async function share(btn, b, mask, day) {
 
 // ---- Off we go ----
 soundOn(); sound.rest();
-const first = idInHash(), here = history.state; // a reload is still where it was
-if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else { home(); heroStart(); }
+const link = inHash(), first = specFor(link)?.id, here = history.state; // a reload is still where it was
+if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
 if (here?.sheet) back(); // but the sheet it had open is gone
 document.fonts?.ready.then(() => { if (car.inCar()) car.resize(); });
 if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }

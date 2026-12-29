@@ -1,11 +1,7 @@
 // Driving it by keyboard, by mouse and by thumb:  node test/hands.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { base, browser, problems, done, driveOn } from './site.mjs';
+import { open, problems, done, driveOn } from './site.mjs';
 
-async function open(hash, { extra, ...options }) { // `extra` runs before the page does
-  const page = await (await browser.newContext({ serviceWorkers: 'block', ...options })).newPage(); if (extra) await page.addInitScript(extra); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
-  await page.goto(base + hash); await page.waitForFunction(() => window.barn); return page;
-}
 const trip = page => page.evaluate(() => { const { trip: t, phase } = barn.car.inside; return { phase, state: t.state, call: t.call, pace: t.pace, uturns: t.uturns, nap: Math.round(t.nap) }; });
 const ring = page => page.evaluate(() => { const b = document.activeElement; return b.matches('button') && getComputedStyle(b).outlineStyle !== 'none'; });
 
