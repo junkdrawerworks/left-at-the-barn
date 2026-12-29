@@ -130,8 +130,11 @@ assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)
   }
   assert.deepEqual(at, [['2:59', false, false, true, 'On time, with 1 minute to spare'], ['3:00', false, false, true, 'On time, just'], ['3:01', true, true, false, 'Late by 1 minute']]);
 }
-// The dial counts from the last junction, straight on or not, which is what it says it does.
+// The dial counts from the last junction, straight on or not, which is what it says it does. Where it's counting from somewhere else it says so.
 {
+  await page.evaluate(() => barn.go('barlow-4')); const says = () => page.locator('#trip').evaluate(x => [...x.children].map(c => c.textContent)); assert.deepEqual(await says(), ['0.0', 'since you woke'], 'asleep, you missed the junction'); await page.tap('#go'); await page.evaluate(() => barn.car.inside.stop()); await drive(4, false);
+  await page.tap('#trip'); assert.deepEqual(await says(), ['0.0', 'since you tapped']); await drive(2, false); await page.tap('#round'); await drive(0.1, false); await page.evaluate(() => barn.car.inside.dials()); assert.deepEqual(await says(), ['0.0', 'since the U-turn']); await out();
+  await page.evaluate(() => barn.go('barlow-1')); assert.deepEqual(await says(), ['0.0', 'since the junction']); await out();
   await page.evaluate(() => barn.go('barlow-4')); const turns = await page.evaluate(() => {
     const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, out = []; car.setOff(); I.stop(); let way, e = t.e, big = false;
     for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.asked && !t.call) { const o = t.ways(); car.call(way = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } big = t.ready; car.tick(1 / 30); if (t.e !== e && I.phase === 'drive') { e = t.e; if (big) { I.dials(); out.push([way, document.getElementById('miles').textContent]); } } }

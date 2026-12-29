@@ -38,7 +38,7 @@ function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet();
 function setup() {
   tidy();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); zero = 0; cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; $('round').disabled = true;
   const due = clockText(built.setup.due), nod = built.nod;
@@ -108,7 +108,7 @@ function heard(e) {
     case 'honk': sound.honk(); flashAt = trip.t; say(line(LINES.honk), { hold: true }); break;
     case 'picked': say(LINES.picked[e.way]); calls(); break;
     case 'turned': {
-      zero = trip.miles; calls();
+      count('the junction'); calls();
       const n = built.w.nodes[e.node];
       if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) say(line(LINES.same)); else if (free() && n.town) hush();
       break; }
@@ -119,7 +119,7 @@ function heard(e) {
     case 'stir': if (!spoke?.tip) say(line(back.stir)); break;
     case 'woke': sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); say(line(back.woke), { back: false }); nagAt = trip.t + 7; break;
     case 'asleep': if (!spoke?.tip) say(line(back.asleep)); break;
-    case 'uturn': say(line(LINES.uturn)); zero = trip.miles; calls(); break;
+    case 'uturn': say(line(LINES.uturn)); count('the U-turn'); calls(); break;
     case 'asked': map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); say(line(LINES.asked), { secs: 5 }); break;
     case 'arrived': arrived(); break;
   }
@@ -146,7 +146,8 @@ export function ask() { // it costs six minutes, so it takes two taps
   clearTimeout(sureT); asking = 2; $('ask').textContent = 'Asking…'; if (trip.state !== 'over') trip.pullOver(); calls();
 }
 function unsure() { asking = 0; $('ask').textContent = 'Ask'; $('ask').classList.remove('sure'); }
-export function zeroMiles() { if (trip) { zero = trip.miles; sound.tick(false); dials(true); } }
+export function zeroMiles() { if (phase === 'drive') { count('you tapped'); sound.tick(false); dials(true); } }
+function count(from) { zero = trip.miles; $('since').textContent = 'since ' + from; } // the miles on the dial, from here on
 export function tool(mode) { map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); car.querySelector('[data-tool=pencil]').setAttribute('aria-pressed', mode === 'pencil'); car.querySelector('[data-tool=rub]').hidden = mode !== 'pencil' || !map.copy?.strokes.length; }
 export function useTool(t) { if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
