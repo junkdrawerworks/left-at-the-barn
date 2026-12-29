@@ -39,5 +39,21 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   const page = await open('#barlow-1', PHONE); assert.equal(await ring(page), false, 'Set off'); await page.tap('#go'); await page.waitForTimeout(100); assert.equal(await ring(page), false, 'on the way');
   await driveOn(page, 300); assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Next trip'); assert.equal(await ring(page), false, 'Next trip'); await page.tap('#menu'); assert.equal(await ring(page), false, 'the menu'); await page.keyboard.press('Tab'); assert.equal(await ring(page), true, 'with a keyboard'); await page.context().close();
 }
+{ // One hand on the map, and the other thumb on the buttons
+  const page = await open('#barlow-1', PHONE), cdp = await page.context().newCDPSession(page), now = () => trip(page), points = [], send = (type, touchPoints = points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), pause = () => page.waitForTimeout(60);
+  const spot = async sel => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  const tap = async (sel, { slideTo } = {}) => { points.push({ ...await spot(sel), id: 1 }); await send('touchStart'); await pause(); if (slideTo) { Object.assign(points.at(-1), await spot(slideTo)); await send('touchMove'); await pause(); } await send('touchEnd', [points.pop()]); await pause(); }; // for an end, it's the ones that lift
+  await page.tap('#go'); await driveOn(page, 3, false);
+  for (const holding of [true, false]) {
+    if (holding) { points.push({ x: 180, y: 480, id: 0 }); await send('touchStart'); points[0].x += 30; await send('touchMove'); await pause(); }
+    const said = holding ? 'with a finger on the map' : 'by itself';
+    await tap('[data-way=left]'); assert.equal((await now()).call, 'left', `a tap on Left ${said}`); await tap('[data-way=left]'); assert.equal((await now()).call, null, `the same again takes it back, ${said}`);
+    await page.waitForTimeout(700); await tap('[data-way=right]'); assert.equal((await now()).call, 'right'); await tap('[data-way=straight]', { slideTo: '[data-way=left]' }); assert.equal((await now()).call, 'right', `a finger that slides off before it lifts, ${said}`);
+    await tap('[data-pace=easy]'); assert.equal((await now()).pace, 'easy'); await tap('[data-pace=cruise]'); await tap('#over'); assert.equal((await now()).state, 'over', `Pull over, ${said}`); await tap('#over'); assert.equal((await now()).state, 'drive');
+    const { uturns } = await now(); await driveOn(page, 3, false); await tap('#round'); assert.equal((await now()).uturns, uturns + 1, `Turn round, ${said}`); await driveOn(page, 3, false);
+    if (holding) { await send('touchEnd', [points.pop()]); await pause(); }
+  }
+  await page.context().close();
+}
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

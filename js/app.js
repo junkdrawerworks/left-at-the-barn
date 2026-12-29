@@ -148,9 +148,20 @@ $('how').addEventListener('click', how);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.quiet(); } });
 
 // ---- The car's buttons ----
-$('calls').addEventListener('click', e => { const b = e.target.closest('[data-way]'); if (b) car.call(b.dataset.way); });
-$('pace').addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (b) car.pace(b.dataset.pace); });
-$('over').addEventListener('click', car.over); $('round').addEventListener('click', car.round); $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
+// With a finger already on the map, Chromium sends no click for the one that taps a button. So the buttons you drive with work
+// as a finger or a pen lifts off them, and the click that comes after most taps isn't counted again. A mouse and a keyboard click.
+function press(el, f) {
+  const down = new Map(); let last = null, at = 0;
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') down.set(e.pointerId, e.target.closest('button')); });
+  el.addEventListener('pointercancel', e => { down.delete(e.pointerId); });
+  el.addEventListener('pointerup', e => {
+    const b = down.get(e.pointerId), r = b?.getBoundingClientRect(); down.delete(e.pointerId);
+    if (r && !b.disabled && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) { last = b; at = performance.now(); f(b); }
+  });
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !(b === last && performance.now() - at < 600)) f(b); });
+}
+press($('calls'), b => car.call(b.dataset.way)); press($('pace'), b => car.pace(b.dataset.pace)); press($('over'), car.over); press($('round'), car.round);
+$('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
 $('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
 const KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey };
 const left = () => car.call('left'), straight = () => car.call('straight'), right = () => car.call('right');
