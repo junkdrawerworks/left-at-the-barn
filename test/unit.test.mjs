@@ -115,7 +115,11 @@ test('the note says where you are, or it’s circled', () => {
 
 test('no other county has the name of one in the glovebox', () => {
   const names = MAPS.map(m => m.title); for (const s of sets) assert.ok(names.includes(trip(s).copy.title), s.id);
-  for (const s of [...days('2026-12-29', 365).map(daySpec), ...any(0, 100), ...any(1, 100), ...any(2, 100)]) { const { w, copy } = trip(s); assert.ok(!names.includes(copy.title), `${s.id} is ${copy.title}`); assert.ok(w.towns.some(n => w.nodes[n].town.name + ' County' === copy.title), s.id); }
+  for (const s of [...days('2026-12-29', 365).map(daySpec), ...any(0, 100), ...any(1, 100), ...any(2, 100)]) { const { w, copy } = trip(s); assert.ok(!names.includes(copy.title), `${s.id} is ${copy.title}`); if (!s.sheet) assert.ok(w.towns.some(n => w.nodes[n].town.name + ' County' === copy.title), s.id); }
+});
+test('and two days don’t have the same name in the same six weeks', () => {
+  const all = days(MIXED, 730).map(key => daySpec(key).sheet); assert.ok(all.every(name => / County$/.test(name) && !MAPS.some(m => m.title === name))); assert.deepEqual(all.filter((name, i) => all.slice(Math.max(0, i - 40), i).includes(name)), []); assert.ok(new Set(all).size > 100);
+  const first = days('2026-12-29', 60).map(daySpec), called = first.map(s => trip(s).copy.title); assert.deepEqual(called.filter((name, i) => first[i].sheet && called.slice(Math.max(0, i - 7), i).includes(name)), [], 'nor either side of the Monday it starts'); assert.deepEqual(first.filter(s => !s.sheet).map(s => s.id), days('2026-12-29', 60).filter(d => d < MIXED).map(d => 'day-' + d), 'and before that they’re named after a town, as they were');
 });
 
 // ---- The card at the end ----

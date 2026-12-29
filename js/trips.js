@@ -2,11 +2,12 @@
 import { makeWorld, KINDS, other, ways, norm, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
 import { rng } from './rng.js';
+import { TOWNS } from './names.js';
 
 export const DAY_ONE = '2026-12-29';
 export const LEVELS = ['Sunday drive', 'Back roads', 'Good luck'];
-// From this Monday the day's county has a mix of landmarks on its corners, and before it they're as they were when it first went online: a day that's been
-// driven keeps its county. It has to be still to come when it goes online, or that week's trips would change under people. If it isn't, move it on to a Monday that is.
+// From this Monday the day's county has a mix of landmarks on its corners and a name of its own, and before it they're as they were when it first went online: a day
+// that's been driven keeps its county. It has to be still to come when it goes online, or that week's trips would change under people. If it isn't, move it on to a Monday that is.
 export const MIXED = '2027-01-11';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
@@ -251,10 +252,12 @@ function deal(what, list, day, apart) {
   }
   return pack[day % list.length];
 }
+// What the day's county is called. Named after the first of its towns, two in one week could be the same.
+const NAMES = TOWNS.map(t => t + ' County').filter(name => !MAPS.some(m => m.title === name));
 export function daySpec(key) {
   const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = errand(day);
   r.pick(ERRANDS); const world = worldFor('day' + key, r, k, key >= MIXED); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
-  return { ...k, id: 'day-' + key, world, title: 'Today’s trip', note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: 'day-' + key, world, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
   const r = rng('any' + level + seed); r.pick(ERRANDS); // still drawn, for the same reason
