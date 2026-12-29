@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances, inside } from '../js/world.js';
-import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
+import { Trip, par, driven, surprised, bump, SPEED, MPH } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict } from '../js/lines.js';
 import { rng } from '../js/rng.js';
@@ -115,6 +115,18 @@ test('what the card says about the short way is what happens if you drive it', (
     const kind = line?.replace(/\d+ minutes?/, 'N minutes').replace(who, 'them'); said[kind] = (said[kind] ?? 0) + 1;
   }
   for (const k of [/if you go easy on the gravel/, /over the tracks/, /no quicker/, /about the same/, /same corner twice/]) assert.ok(Object.keys(said).some(s => k.test(s)), `${k} never comes up: ${JSON.stringify(said)}`);
+});
+test('the good way is the best there is: no other gets there sooner with nobody woken', () => {
+  let tried = 0; const missed = [];
+  for (const b of [...sets, ...days('2026-12-29', 60).map(daySpec), ...['2027-07-11', '2027-10-14', '2027-11-05'].map(daySpec), ...any(1, 15), ...any(2, 15)].map(trip)) { // the odd three are days it used to be minutes out on
+    const { w, setup, par: { minutes } } = b, mins = e => e.len * 60 / (SPEED[e.cls] / MPH), { d } = distances(w, setup.to, mins);
+    const on = (n, path, been, t) => { // every way that isn't already longer than the good one, taken at the limit and never slowing down
+      if (n === setup.to) { const it = driven(w, setup, path); tried++; if (it.stamps.nap && it.stamps.way && it.low > 18 && it.clock - it.start < minutes - 0.01) missed.push(`${b.id}: ${path} is ${(minutes - it.clock + it.start).toFixed(1)} minutes quicker`); return; }
+      for (const { edge } of w.nodes[n].arms) { const e = w.edges[edge], o = other(e, n); if (!e.closed && !e.unmapped && !path.includes(edge) && !been.includes(o) && t + mins(e) + d[o] < minutes) on(o, [...path, edge], [...been, o], t + mins(e)); }
+    };
+    const e = w.edges[setup.first], n = other(e, setup.from); on(n, [e.id], b.nod ? [n] : [n, setup.from], mins(e) * (1 - setup.behind / e.len));
+  }
+  assert.deepEqual(missed, []); assert.ok(tried > 300, `${tried} ways driven`);
 });
 test('and it never says you did worse than you did', () => {
   const gently = { minutes: 20.2, woke: 0, repeat: false, gravel: true, tracks: false }, par = { path: [1, 2, 3], minutes: 24.9, shortcut: true, quick: { path: [1, 4], gently } }, did = (roads, mins, woke = 0) => ({ roads, start: 600, clock: 600 + mins, woke }), say = (t, over = {}, g = {}) => verdict({ ...par, ...over, quick: { ...par.quick, gently: { ...gently, ...g } } }, t, 'the baby');

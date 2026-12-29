@@ -101,13 +101,13 @@ export function buildTrip(spec) {
 function build(spec, last) { // `last`: there's no more looking, so one that isn't much of a trip will do
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
   const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null;
+  const leave = (p, met) => due - Math.ceil(Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2)); // time to be surprised by a barrier, and a couple of minutes to think
   for (const s of spec.from === undefined ? candidates(w, r, spec.want) : [spec]) {
     const setup = { from: s.from, first: s.first, to: s.to, ...(spec.nod ? { behind: w.edges[s.first].len * 0.3, slept: true } : { behind: 0.12 }) }; // woken with most of the road still ahead, and what's on it
     if (!par(w, setup)) continue;
     const since = spec.old ? spec.since ?? age(w, r, setup) : null, back = since && change(w, since), p = par(w, setup), met = since ? surprised(w, setup) : p;
     if (p && met) {
-      const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2); // time to be surprised by a barrier, and a couple of minutes to think
-      Object.assign(setup, { start: due - Math.ceil(slack), due }); trip = { setup, p, since };
+      Object.assign(setup, { start: leave(p, met), due }); trip = { setup, met, since };
       if (spec.from !== undefined || (!oneWord(w, setup) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)))) break; // and an old map has something shut
       spare ??= trip; trip = null;
     }
@@ -115,7 +115,7 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   }
   if (!trip && spare && last) { trip = spare; if (trip.since) change(w, trip.since); }
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
-  const { setup, p } = trip;
+  const { setup, met, since } = trip, p = par(w, setup, null, true); setup.start = leave(p, since ? met : p); // the one trip that's worth being sure about
   const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places
   const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that

@@ -32,8 +32,13 @@ export class Trip {
   get ready() { return this.w.nodes[this.node].arms.length > 2; }
   get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
   get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
-  ways() { return ways(this.w, this.node, this.e.id); }
-  open() { const o = this.ways(); for (const k in o) if (this.w.edges[o[k]].closed) delete o[k]; return o; }
+  get ahead() { // the junction the car's coming to: its ways out, and how far each turns. It's asked about thirty times a second, so it's worked out once
+    if (this.corner?.node === this.node && this.corner.e === this.e) return this.corner;
+    const { w, node, e } = this, o = ways(w, node, e.id), { arms } = w.nodes[node], a = arms.find(x => x.edge === e.id), turn = {}; for (const b of arms) turn[b.edge] = Math.abs(norm(b.bearing - a.bearing - 180));
+    return this.corner = { node, e, ways: o, turn };
+  }
+  ways() { return this.ahead.ways; }
+  open() { return Object.fromEntries(Object.entries(this.ways()).filter(([, e]) => !this.w.edges[e].closed)); }
   next() { // the road after this one, if it's settled
     if (this.node === this.to) return null;
     const o = this.ways(), e = this.ready ? o[this.call] : Object.values(o)[0]; // at a bend there's only the one
@@ -110,8 +115,7 @@ export class Trip {
     if (arrive) stop = d - 15;
     else if (next === null) stop = d - LINE;
     else {
-      const a = n.arms.find(x => x.edge === this.e.id), b = n.arms.find(x => x.edge === next), turn = Math.abs(norm(b.bearing - a.bearing - 180));
-      const vt = turn > 55 ? 7.4 : turn > 33 ? 9.5 : turn > 18 ? 15 : 99;
+      const turn = this.ahead.turn[next], vt = turn > 55 ? 7.4 : turn > 33 ? 9.5 : turn > 18 ? 15 : 99;
       v = Math.min(v, Math.sqrt(vt * vt + 2 * BRAKE * Math.max(0, d - 6)));
     }
     if (this.state === 'over') v = 0; else if (stop < 400) v = Math.min(v, arrive ? roll(stop) : Math.sqrt(2 * BRAKE * Math.max(0, stop)));
@@ -237,19 +241,34 @@ function takes(w, setup, path) {
   path.slice(0, -1).forEach((e, i) => { const n = w.edges[e].a === w.edges[path[i + 1]].a || w.edges[e].a === w.edges[path[i + 1]].b ? w.edges[e].a : w.edges[e].b; if (w.nodes[n].arms.length > 2) { calls++; if (ways(w, n, e).straight !== path[i + 1]) turns++; } });
   const it = { path, minutes: t.clock - t.start, miles: t.miles, low: t.low, woke: t.woke, secs: t.t, calls, turns, repeat: t.repeat }; known.set(key, it); return it;
 }
+// Every way there that doesn't pass anywhere twice, in the same order on every phone, each handed to `look`, which says how many
+// minutes the best one takes. It goes no further down one that couldn't beat that with a clear road all the way.
+function others(w, setup, look, best, most = 300) {
+  const mins = e => (e.closed || e.unmapped ? 1e6 : e.len * 60 / (SPEED[e.cls] / MPH)), e = w.edges[setup.first], n = other(e, setup.from), { d } = distances(w, setup.to, mins), seen = new Set(setup.slept ? [n] : [setup.from, n]);
+  const on = (n, path, t) => {
+    if (n === setup.to) { most--; best = look(path); return; }
+    for (const a of w.nodes[n].arms) {
+      const e = w.edges[a.edge], o = other(e, n), at = t + mins(e); if (!most) return; if (seen.has(o) || path.includes(e.id) || at + d[o] >= best) continue;
+      seen.add(o); on(o, [...path, e.id], at); seen.delete(o);
+    }
+  };
+  if (n !== setup.to) on(n, [e.id], mins(e) * (1 - Math.min(setup.behind / e.len, 0.6)));
+}
 // The quickest way there that lets them sleep, and what it takes: the trip's best route, and what its due time is set by.
 // With some of the roads driven already (`so`), it's the best of what's left, without going back past anywhere they've been.
-export function par(w, setup, so = null) {
-  let quick = null, best = null, from = setup.from; const seen = new Set(), been = new Set(), roads = so ?? [setup.first];
+// Which ways are worth driving is a guess at how much each would bother the sleeper, and now and then it misses one. So for the
+// trip that's been picked, `every` way that could be quicker is driven as well.
+export function par(w, setup, so = null, every = false) {
+  let quick = null, best = null, from = setup.from; const seen = new Set(), been = new Set(), roads = so ?? [setup.first], better = t => { if (!t.woke && t.low > 18 && !t.repeat && (!best || t.minutes < best.minutes)) best = t; };
   for (const e of so ?? []) { if (e !== setup.first || !setup.slept) been.add(from); if (e !== roads.at(-1)) from = other(w.edges[e], from); }
   for (const care of [0, 0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
     const rest = route(w, from, roads.at(-1), setup.to, care, been), path = rest && [...roads.slice(0, -1), ...rest];
     if (!path) return null;
     if (seen.has(path.join())) continue; seen.add(path.join());
     const t = takes(w, setup, path); if (!t) return null;
-    quick ??= t;
-    if (!t.woke && t.low > 18 && !t.repeat && (!best || t.minutes < best.minutes)) best = t;
+    quick ??= t; better(t);
   }
+  if (every && best) others(w, setup, path => { const t = takes(w, setup, path); if (t) better(t); return best.minutes; }, best.minutes);
   const shortcut = !!best && quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3;
   if (shortcut) { // is it still the quick way for somebody going easy on it? It's worked out when it's asked for, once they've got there
     const { path } = quick, rough = path.some(e => w.edges[e].cls === 'gravel');
