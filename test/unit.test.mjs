@@ -62,6 +62,12 @@ test('all three stamps can be earned every day', () => {
   for (const key of days('2026-12-29', 42)) { const b = buildTrip(daySpec(key)), t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, key); assert.deepEqual(b.setup, buildTrip(daySpec(key)).setup, 'the same for everybody'); }
 });
 
+test('a new errand every day for a week, and somebody else asleep in the back every day', () => {
+  const all = days('2026-12-29', 365).map(daySpec), soon = (f, n) => all.filter((s, i) => all.slice(Math.max(0, i - n), i).some(x => x[f] === s[f])).map(s => s.id);
+  assert.deepEqual(soon('circle', 6), []); assert.deepEqual(soon('note', 6), []); assert.deepEqual(soon('sleeper', 1), []);
+  for (const f of ['circle', 'sleeper']) { const n = Object.values(Object.groupBy(all, s => s[f])).map(l => l.length); assert.ok(n.length === { circle: 12, sleeper: 4 }[f] && Math.max(...n) - Math.min(...n) <= 1, `each ${f} comes round as often as the rest: ${n}`); }
+  assert.deepEqual(daySpec('2027-06-01'), daySpec('2027-06-01'));
+});
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
 });

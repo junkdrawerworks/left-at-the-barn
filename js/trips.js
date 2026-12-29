@@ -203,9 +203,20 @@ const WEEK = [ // by getDay(), Sunday first
 ];
 export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
 const ERRANDS = [['There’s a pie cooling.', 'pie'], ['The casserole’s in your lap. Mind the map.', 'supper'], ['The birthday girl is eighty.', 'party'], ['Somebody’s selling a canoe.', 'canoe'], ['The reunion started without you.', 'reunion'], ['They said to bring ice. It’s melting.', 'cookout'], ['There’s a piano, and it’s free if you can move it.', 'piano'], ['The yard sale shuts when it shuts.', 'yard sale'], ['The band goes on whether you’re there or not.', 'dance'], ['Somebody has to feed the chickens.', 'chickens'], ['The puppies are ready to go home.', 'puppies'], ['It’s a christening, so the back seat had better stay clean.', 'christening']];
+// Dealt a day at a time like a pack of cards: all of them go round before any comes up again, and each is more than `apart` days
+// after the last time, even when that was at the end of the pack before.
+function deal(what, list, day, apart) {
+  let pack = [];
+  for (let k = 0; k <= Math.floor(day / list.length); k++) {
+    const r = rng(what + k), before = pack, left = [...list];
+    pack = list.map((_, i) => { const x = r.pick(left.filter(x => before.indexOf(x) < i + list.length - apart)); left.splice(left.indexOf(x), 1); return x; });
+  }
+  return pack[day % list.length];
+}
 export function daySpec(key) {
-  const d = new Date(key + 'T12:00:00Z').getUTCDay(), k = WEEK[d], r = rng('day' + key), [note, circle] = r.pick(ERRANDS);
-  return { ...k, id: 'day-' + key, world: worldFor('day' + key, r, k), title: 'Today’s trip', note, circle, sleeper: r.pick(SLEEPERS), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
+  const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = deal('errands', ERRANDS, day, 6);
+  r.pick(ERRANDS); const world = worldFor('day' + key, r, k); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county
+  return { ...k, id: 'day-' + key, world, title: 'Today’s trip', note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
   const r = rng('any' + level + seed), [note, circle] = r.pick(ERRANDS);
