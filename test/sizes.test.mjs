@@ -55,20 +55,36 @@ for (const [w, h, ids] of [[1280, 800], [390, 844, /barlow|lakes|vesper/]]) { //
 { // On a tablet all of the sheet can be read, so all of it shows
   const page = await phone(768, 1024); assert.equal(await page.evaluate(() => { const { map } = barn.car.inside; return map.view.k === map.fitK; }), true); await page.context().close();
 }
-{ // Half a mile of road on the narrowest phone, with the widest signposts: what's said keeps off the sign and off the dash
-  const page = await phone(320, 568), wrong = await page.evaluate(async ids => {
-    const { LINES } = await import('./js/lines.js'), { M } = await import('./js/trip.js'), $ = id => document.getElementById(id), box = id => $(id).getBoundingClientRect(), out = [], seen = new Set(), lines = [...LINES.junction, ...LINES.noway.left, ...LINES.closed, ...LINES.honk, ...LINES.longer, ...LINES.ask, 'Junction. Which way? Left, straight or right, down there.'].sort((a, b) => b.length - a.length).slice(0, 9);
+// Half a mile of road on a phone, with the widest signposts and the longest things there are to say: what's said keeps off the sign, the dash, the mirror and the buttons. It's
+// just above the dash, clear of the skyline, and it's the signpost that gives way when there isn't the room for both, though never for a question.
+for (const [w, h, which] of [[320, 568, /-[12]$/], [360, 640, /-1$/], [390, 844, /-1$/], [667, 375, /-1$/], [844, 390, /-1$/]]) {
+  const page = await phone(w, h); await page.addStyleTag({ content: '#bubble { animation: none !important; }' }); const wrong = await page.evaluate(async ids => {
+    const { LINES, BACK } = await import('./js/lines.js'), { M } = await import('./js/trip.js'), $ = id => document.getElementById(id), box = id => $(id).getBoundingClientRect(), out = new Set(), seen = new Set();
+    const long = (n, ...lists) => lists.flat().sort((a, b) => b.length - a.length).slice(0, n), asks = long(5, LINES.junction, LINES.noway.left, LINES.closed, LINES.honk, LINES.longer, LINES.wait, 'Junction. Which way? Left, straight or right, down there.'), lines = [...asks, ...long(3, LINES.ask, ...Object.values(LINES.woke).flatMap(l => l.flatMap(a => Object.values(BACK).map(b => b.woke.map(w => `${a} ${w}`))))), 'River.'];
     for (const id of ids) {
       barn.go(id); barn.car.setOff(); const I = barn.car.inside, t = I.trip, { w } = I.built; I.stop();
       for (const n of w.nodes) for (const a of n.arms) {
         if (n.id === t.to) continue; const e = w.edges[a.edge]; t.e = e; t.dir = e.b === n.id ? 1 : -1; t.s = e.len - 50 / M; t.asked = true; I.signs(); const post = $('sign'), says = post.innerText; if (post.hidden || seen.has(says)) continue; seen.add(says);
-        const s = box('sign'), dash = box('dash').top; if (s.bottom > dash || s.width > 320 * 0.58 || post.scrollWidth > post.clientWidth) out.push(`the sign: ${says}`);
-        for (const text of lines) { I.say(text); const b = box('bubble'); if (b.bottom > dash + 1 || b.left < 0 || b.right > 320 || (b.right > s.left && b.bottom > s.top && b.top < s.bottom)) out.push(`${text} beside ${says}`); }
+        const s = box('sign'), dash = box('dash').top; if (s.bottom > dash || s.width > innerWidth * 0.58 || post.scrollWidth > post.clientWidth) out.add(`the sign: ${says}`);
+        for (const text of lines) for (const back of text === 'River.' ? [false, true] : [false]) {
+          I.say(text, { back }); const b = box('bubble'), at = `${text} beside ${says}`, up = getComputedStyle(post).visibility === 'visible', gap = dash - b.bottom; if (!up && asks.includes(text)) out.add(`no sign: ${at}`);
+          if (gap < 5 || gap > 12 || b.left < 0 || b.right > box('glass').right || (back ? b.left < 30 : b.left > 13)) out.add(`where it is: ${at}`);
+          for (const id of ['sign', 'mirror', 'menu', 'sound']) { const s = box(id); if ((id !== 'sign' || up) && b.right > s.left && b.left < s.right && b.bottom > s.top && b.top < s.bottom) out.add(`${id}: ${at}`); }
+        }
       }
     }
-    return [seen.size > 60, out];
-  }, (await set(page)).filter(id => /-[12]$/.test(id)));
-  assert.deepEqual(wrong, [true, []]); await page.context().close();
+    return [seen.size > 20, [...out]];
+  }, (await set(page)).filter(id => which.test(id)));
+  assert.deepEqual(wrong, [true, []], `at ${w}x${h}`); await page.context().close();
+}
+{ // On the trip where you've both been asleep, the first thing there is to go by is there to be seen while the driver's still saying so. And turned over with something being said, it finds its place again.
+  const page = await phone(390, 844, null, '#pickett-4'); await page.addStyleTag({ content: '#bubble { animation: none !important; }' }); const got = await page.evaluate(() => {
+    const { car } = barn, I = car.inside, $ = id => document.getElementById(id), light = [...I.scene.set.grid.values()].flat().find(i => I.built.w.marks[i.mark]?.kind === 'light'), view = $('view').getBoundingClientRect(); car.setOff(); I.stop(); let up = 0, seen = 0, hid = 0;
+    for (let k = 0; k < 120; k++) { car.tick(1 / 30); I.draw(); const b = $('bubble').getBoundingClientRect(), [x, y, d] = I.scene.at(light.x, light.y, 0) ?? [], px = I.scene.f / d; if (!(x > 0 && x < view.width)) continue; seen++; if ($('bubble').hidden) continue; up++; if (b.left - view.left < x + 4 * px && b.right - view.left > x - 4 * px && b.top - view.top < y - 2 * px) hid++; }
+    return [seen > 100, up > 50, hid];
+  });
+  assert.deepEqual(got, [true, true, 0]); const gap = () => page.evaluate(() => { barn.car.inside.say('You’re up. Watch for things that are on the map. Barns, churches, bridges.', { hold: true }); }); await gap();
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForFunction(() => document.getElementById('glass').clientHeight < 210); await page.evaluate(() => { barn.car.resize(); }); const [low, right, top] = await page.evaluate(() => { const [b, d, m] = ['bubble', 'dash', 'mirror'].map(id => document.getElementById(id).getBoundingClientRect()); return [d.top - b.bottom, b.right, b.top - m.bottom]; }); assert.ok(low > 5 && low < 12 && right < 320 && top > 3, JSON.stringify([low, right, top])); await page.context().close();
 }
 
 // ---- Nothing in the way of the road, and nothing under the buttons ----

@@ -84,7 +84,7 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390]
 // What's said never covers the signpost, whoever says it.
 for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
   await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await drive(9, false); await page.waitForSelector('#sign:visible');
-  for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { barn.car.inside.say('Left, straight or right? Take your time, there’s nobody behind us.', { back }); const p = document.getElementById('bubble').getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
+  for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { barn.car.inside.say('Left, straight or right? Take your time, there’s nobody behind us.', { back }); const p = document.getElementById('bubble').getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left || p.top >= q.bottom, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
   await out();
 }
 // By the road, only the boards that face the car have words on them. The rest are for whoever's coming the other way, and would send you wrong.

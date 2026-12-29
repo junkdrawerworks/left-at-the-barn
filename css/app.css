@@ -71,6 +71,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #bubble { --at: max(12px, var(--left)); position: absolute; left: var(--at); top: calc(63px + var(--top)); max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - var(--at) - 12px); margin: 0; padding: 7px 12px 6px; background: var(--cream); border-radius: 13px 13px 13px 3px; font-size: 15.5px; line-height: 1.22; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); animation: pop .16s ease-out; text-wrap: balance; }
 #bubble.back { left: auto; right: calc(12px + var(--sign-w, 0px)); border-radius: 13px 13px 3px 13px; background: #ffe2d8; font-family: var(--hand); font-size: 18px; }
 #bubble.small { font-size: 13.5px; padding: 5px 10px 4px; } #bubble.under { margin-top: var(--sign-h); max-width: min(330px, 100% - 24px); } #bubble.back.small { font-size: 15.5px; } #bubble.back.under { right: 12px; }
+/* On a phone it sits low, over the road just ahead and not across the skyline, where the things to look for turn up. `wide` is as wide as the glass, below the signpost, and otherwise it's beside it. If it won't go in either way, the signpost gives it the room for as long as it's up. */
+@media (max-aspect-ratio: 1/1), (max-height: 480px) { #bubble { --low: 1; top: auto; bottom: 62px; } #bubble.small { bottom: 58px; } #bubble.wide { max-width: min(330px, 100% - var(--at) - 12px); } #bubble.back.wide { right: 12px; } #sign:has(~ #bubble.alone:not([hidden], .tucked)) { visibility: hidden; } }
 #bubble.tucked { clip-path: inset(50%); animation: none; }
 #chip { position: absolute; right: calc(50% + 73px); top: calc(12px + var(--top)); width: min-content; margin: 0; padding: 5px 8px 3px; background: var(--cream); border-radius: 11px 11px 3px 11px; font-size: 13.5px; line-height: 1.1; font-weight: 700; text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); animation: pop .16s ease-out; pointer-events: none; }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } }
@@ -135,11 +137,11 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 }
 @media (min-aspect-ratio: 1/1) and (min-height: 620px) {
   #dash { height: 66px; padding: 9px 16px 7px max(16px, var(--left)); gap: 12px; } #view { inset: 0 0 60px; height: calc(100% - 60px); } .dial b { font-size: 25px; } .dial small { font-size: 13px; }
-  #bubble { --at: max(18px, var(--left)); font-size: 19px; top: calc(74px + var(--top)); padding: 10px 16px 8px; max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - var(--at) - 24px); } #sign { font-size: 20px; top: calc(74px + var(--top)); right: 16px; padding: 11px 16px 7px 13px; } #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { min-height: 31px; } #sign svg.a { width: 23px; height: 23px; } #sign svg.r { width: 30px; height: 28px; }
+  #bubble { --low: 0; --at: max(18px, var(--left)); font-size: 19px; top: calc(74px + var(--top)); bottom: auto; padding: 10px 16px 8px; max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - var(--at) - 24px); } #sign { font-size: 20px; top: calc(74px + var(--top)); right: 16px; padding: 11px 16px 7px 13px; } #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { min-height: 31px; } #sign svg.a { width: 23px; height: 23px; } #sign svg.r { width: 30px; height: 28px; }
   #mirror { transform: scale(1.35); transform-origin: top; top: calc(11px + var(--top)); } #chip { right: calc(50% + 102px); top: calc(21px + var(--top)); font-size: 16px; padding: 7px 11px 5px; } #calls button { height: 70px; font-size: 21px; } #controls { padding: 12px 16px calc(14px + var(--foot)) max(16px, var(--left)); } #note, #end { bottom: 84px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 480px) {
-  #calls button { height: 46px; } #controls { gap: 6px; padding-top: 6px; } #gears button { min-height: 40px; } #go { min-height: 60px; } #note, #end { bottom: 4px; max-height: calc(100% - 8px); z-index: 2; } #note.folded { bottom: 58px; } #bubble, #sign { top: 58px; } #mirror { transform: scale(.88); transform-origin: top; }
+  #calls button { height: 46px; } #controls { gap: 6px; padding-top: 6px; } #gears button { min-height: 40px; } #go { min-height: 60px; } #note, #end { bottom: 4px; max-height: calc(100% - 8px); z-index: 2; } #note.folded { bottom: 58px; } #sign { top: 58px; } #mirror { transform: scale(.88); transform-origin: top; }
 }
 /* Upright, on a small phone or with a browser's bars above and below: the map comes first */
 @media (max-aspect-ratio: 1/1) and (max-height: 740px) {
@@ -150,7 +152,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) {
   #tools { gap: 3px; bottom: 5px; } #tools [data-tool=rub] { top: 94px; }
   #car { grid-template-rows: minmax(calc(200px + var(--top)), 36fr) minmax(0, 52fr) auto; } #calls button { height: 52px; } #go { min-height: 60px; } #controls { gap: 7px; }
-  #sign, #bubble { top: calc(57px + var(--top)); } #sign { padding: 5px 10px 2px 8px; font-size: 14px; } #sign div { min-height: 20px; } #sign svg.r { width: 20px; height: 18px; }
+  #sign { top: calc(57px + var(--top)); padding: 5px 10px 2px 8px; font-size: 14px; } #sign div { min-height: 20px; } #sign svg.r { width: 20px; height: 18px; }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 552px) { /* four in a column would be up over the dash, so they're two and two, and rubbing out takes turns with looking closer */
   #tools { display: grid; grid-template-columns: 44px 44px; gap: 7px; } #tools [data-tool=near], #tools [data-tool=rub] { position: static; grid-area: 1 / 1; } #tools [data-tool=turn] { grid-area: 1 / 2; } #tools [data-tool=pencil] { grid-area: 2 / 1; } #tools [data-tool=near]:has(~ [data-tool=rub]:not([hidden])) { display: none; }

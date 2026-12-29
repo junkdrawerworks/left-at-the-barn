@@ -97,13 +97,15 @@ function aloud(text) { if (aired.push(text) === 1) queueMicrotask(air); }
 function air() { if (!aired.length) return; const text = aired.join(' '); aired = []; $('heard').textContent = text + (text === $('heard').textContent ? '\u00a0' : ''); } // said again, it's news again
 // Asked, and long enough ago to have been read: it gets out of the road's way, up by the mirror.
 function tuck() { $('bubble').classList.add('tucked'); $('chip').hidden = false; }
-// Beside the signpost and clear of the dash. On a narrow phone it goes under the sign, or in smaller writing, when there isn't the room.
+// On a phone it's just above the dash, and as wide as the glass if that's clear of the signpost, or else beside it. On anything bigger it's
+// up beside the signpost, and clear of the dash, or under the sign. When there isn't the room, it's in smaller writing.
 function seat() {
-  const b = $('bubble'), glass = $('glass').getBoundingClientRect(), dash = $('dash').getBoundingClientRect().top, post = $('sign'); if (b.hidden) return;
-  const tight = !post.hidden && glass.width - post.offsetWidth < 160; b.style.width = '';
-  for (const how of tight ? [['under'], [], ['under', 'small'], ['small']] : [[], ['small'], ['under', 'small']]) { b.classList.remove('under', 'small'); b.classList.add(...how); if (b.offsetTop + b.offsetHeight + glass.top <= dash) break; }
+  const b = $('bubble'), post = $('sign'), foot = el => el.offsetTop + el.offsetHeight; if (b.hidden) return;
+  const at = getComputedStyle(b), low = +at.getPropertyValue('--low'), dash = $('dash').offsetTop, roof = foot($('mirror')) + 4, tight = !post.hidden && $('glass').offsetWidth - post.offsetWidth < 160; b.style.width = '';
+  const ways = low ? [['wide'], [], ['wide', 'small'], ['small'], ['wide', 'alone']] : tight ? [['under'], [], ['under', 'small'], ['small']] : [[], ['small'], ['under', 'small']], fits = low ? how => b.offsetTop >= (how[0] === 'wide' && !post.hidden ? foot(post) + 3 : roof) : () => foot(b) <= dash;
+  for (const how of ways) { b.classList.remove('wide', 'under', 'small', 'alone'); b.classList.add(...how); if (fits(how)) break; }
   // The box is only as wide as its longest line: the lines are evened out, and the box doesn't follow them by itself.
-  const words = document.createRange(), at = getComputedStyle(b), k = b.getBoundingClientRect().width / b.offsetWidth || 1; words.selectNodeContents(b);
+  const words = document.createRange(), k = b.getBoundingClientRect().width / b.offsetWidth || 1; words.selectNodeContents(b);
   b.style.width = `${Math.ceil(Math.max(...[...words.getClientRects()].map(r => r.width / k)) + parseFloat(at.paddingLeft) + parseFloat(at.paddingRight)) + 1}px`;
 }
 function hush() { spoke = null; $('bubble').hidden = true; $('chip').hidden = !unanswered(); }
@@ -210,6 +212,7 @@ export function resize() {
   skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
   map.buttons = [...car.querySelectorAll('#tools button:not([data-tool=rub])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2 - lap.x, r.y + r.height / 2 - lap.y]; });
+  if (!$('sign').hidden) room($('sign').offsetWidth + 6, $('sign').offsetHeight + 5); seat(); // the phone's been turned over with something being said
   map.resize(); for (const [k, v] of [['--x', map.ox], ['--y', map.oy]]) $('aim').style.setProperty(k, `${v}px`); if (trip) draw();
 }
 let shown = {}, skyline = 0.47;
