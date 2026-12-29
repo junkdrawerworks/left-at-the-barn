@@ -143,6 +143,29 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   await page.tap('#ask'); assert.equal(await page.innerText('#ask'), 'Sure? 6 min'); assert.deepEqual(await wide(), was, 'the others stay where they are'); await page.tap('#ask'); assert.equal(await page.innerText('#ask'), 'Asking…'); assert.deepEqual(await wide(), was);
   await page.tap(what); assert.equal(await page.innerText('#ask'), 'Ask', `${what} lets it go`); await drive(14, false); s = await state(); assert.deepEqual([s.asks, s.xs], [0, 0], `nobody asked after ${what}`); await out();
 }
+// The first time out, a few things to know: each comes up once, when there's one to look at, and stays up as long as it takes to read. After that there's none of it.
+{
+  const lines = async (id, how = 'path', pace = '') => { // what's said, and when, driving the good way (or the quick one)
+    await page.evaluate(id => barn.go(id), id);
+    const said = await page.evaluate(([how, pace]) => {
+      const { car } = barn, I = car.inside, t = I.trip, path = how === 'path' ? I.built.par.path : I.built.par.quick.path, out = [], b = document.getElementById('bubble'); car.setOff(); I.stop();
+      for (let k = 0; k < 9000 && I.phase === 'drive'; k++) {
+        const text = b.hidden ? '' : b.textContent, was = out.at(-1); if (text !== was?.text) { if (was) was.secs = t.t - was.at; out.push({ text, at: t.t, rail: t.far('rail') }); }
+        if (t.asked && !t.call) { for (let i = 0; i < 20; i++) car.tick(1 / 30); const o = t.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } if (pace && t.far('rail') < 40) car.pace(pace); car.tick(1 / 30);
+      }
+      return out;
+    }, [how, pace]); await out(); return said;
+  };
+  const known = [/^Watch for things that are on the map\. Barns, churches, bridges\.$/, /Left, straight or right, down there\.$/, /^You can call the next one now/, /^Gravel\. That’s the dashed line on the map\. Easy keeps it quiet\.$/, /^Tracks ahead\. Tap Easy\.$/], which = said => said.filter(s => s.text).map(s => known.findIndex(k => k.test(s.text))).filter(i => i >= 0);
+  const afresh = async () => { await page.goto('about:blank'); await page.goto(base); await page.evaluate(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn); };
+  for (const [id, how, want] of [['barlow-1', 'path', [0, 1, 2, 4]], ['barlow-1', 'quick', null], ['lakes-1', 'path', [0, 4, 1, 3, 2]], ['ridge-1', 'path', [0, 4, 3, 1, 2]], ['pickett-1', 'path', null]]) {
+    await afresh(); const said = await lines(id, how), all = JSON.stringify(said.map(s => [s.text, +s.at.toFixed(1), +(s.secs ?? 0).toFixed(1)])); if (want) assert.deepEqual(which(said), want, `${id}: ${all}`);
+    assert.equal(said[0].at, 0, all); assert.match(said[0].text, known[0]); assert.ok(said[0].secs > 4.9, all); assert.equal(new Set(which(said)).size, which(said).length, 'each once: ' + all);
+    for (const s of said) { const i = known.findIndex(k => k.test(s.text)); if (i === 3) assert.ok(s.secs > 4.9, all); if (i === 2) assert.ok(s.secs > 4.9, all); if (i === 4) assert.ok(s.secs > 3.9 && s.rail > 30 && s.rail < 95, all); }
+    assert.deepEqual(which(await lines(id, how)), [], `${id}: the second time out it’s only small talk`);
+  }
+  await afresh(); const quick = (await lines('barlow-1', 'path', 'easy')).find(s => known[4].test(s.text)); assert.ok(quick.secs < 3.9, 'done as it says, it goes');
+}
 // Whatever was going on when a trip was left, the next one starts clean: every control, every label, every noise, and the car as far as the first junction.
 {
   await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn);

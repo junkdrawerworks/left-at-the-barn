@@ -103,7 +103,7 @@ function enter(id) {
   sound.setSound(kept.sound); sound.wake();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
-  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { coach: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
+  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { first: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
   $('go').focus({ preventScroll: true });
 }
 function leave() { car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); }
