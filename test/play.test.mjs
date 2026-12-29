@@ -257,6 +257,17 @@ const LATE = { clock: 2000 }, WOKE = { woke: 1, woken: ['honk'] }, NOW = 'has la
   const page = await open('#day-2027-01-05', { ...having({ days: { '2027-01-05': 3 }, done: { 'barlow-1': 7 } }), at: '2027-01-05T10:00:00' }), c = await card(page, WOKE); assert.deepEqual([c.head, c.stamps], ['That’s all three now.', [NOW, WAS, NOW]]); await page.context().close();
 }
 
+// An old day's trip says which day it was, and at the end there's today's, until that's been driven. Tomorrow's, from a friend it's already tomorrow for, has its own day as well.
+for (const [day, title, end, days] of [['2027-02-10', 'Today’s trip', 'Next trip', {}], ['2027-02-06', 'Saturday’s trip', 'Today’s trip', {}], ['2027-02-04', 'Thursday’s trip', 'Next trip', { '2027-02-10': 0 }], ['2027-02-03', 'The trip for February 3', 'Today’s trip', { '2027-02-03': 7 }], ['2027-02-11', 'Thursday’s trip', 'Today’s trip', {}]]) {
+  const page = await open('#day-' + day, { ...having({ days }), at: '2027-02-10T10:00:00Z', timezoneId: 'UTC' }); assert.deepEqual([await page.innerText('#note-title'), await page.title()], [title, title + ' · Left at the Barn']);
+  if (day === '2027-02-06') { await page.tap('#menu'); assert.equal(await page.innerText('#sheet-title'), title); await page.keyboard.press('Escape'); await page.waitForTimeout(100); }
+  assert.equal((await card(page)).next, end, `after ${title}`); await settled(page); if (end === 'Today’s trip') { await page.tap('#after .big'); assert.deepEqual([await page.innerText('#note-title'), await page.evaluate(() => location.hash)], [end, '#day-2027-02-10']); assert.equal((await card(page)).next, 'Next trip', 'and then it has been'); }
+  await page.context().close();
+}
+{ // A year on there's been another February
+  const page = await open('#day-2027-02-10', { ...PHONE, at: '2028-02-10T10:00:00Z', timezoneId: 'UTC' }); assert.equal(await page.innerText('#note-title'), 'The trip for February 10, 2027'); await page.context().close();
+}
+
 // Getting out halfway leaves it as the next one.
 await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await page.goBack(); await page.waitForTimeout(100);
 assert.match(await page.locator('.map .next').innerText(), /A pie in Eastwick/);

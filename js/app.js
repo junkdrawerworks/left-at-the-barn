@@ -21,6 +21,8 @@ const today = () => { const k = keyOf(new Date()); return k < DAY_ONE ? DAY_ONE 
 const latest = () => { const k = new Date(Date.now() + 14 * 36e5).toISOString().slice(0, 10), t = today(); return k > t ? k : t; };
 const dayIn = id => { const k = id.match(/^day-(\d{4}-\d\d-\d\d)$/)?.[1], d = k && new Date(k + 'T12:00:00Z'); return k && !isNaN(d) && d.toISOString().startsWith(k) ? k : null; }; // there's no 30th of February
 const dayText = (key, how) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', how);
+// What a day's trip is called, seen from today: a weekday for as long as there's only one it could mean, and then the date.
+const dayTitle = key => { const ago = Math.round((Date.parse(today()) - Date.parse(key)) / 864e5); return !ago ? 'Today’s trip' : ago < 7 ? `${dayText(key, { weekday: 'long' })}’s trip` : `The trip for ${dayText(key, { month: 'long', day: 'numeric', ...(ago > 364 && { year: 'numeric' }) })}`; };
 
 // ---- Which trip is which: an id goes in the address, so a trip can be linked to ----
 function specFor(id) {
@@ -103,6 +105,7 @@ function enter(id) {
   sound.setSound(kept.sound); sound.wake();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
+  const day = dayIn(b.id); if (day) b.title = dayTitle(day);
   $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { first: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
   $('go').focus({ preventScroll: true });
 }
@@ -225,8 +228,8 @@ car.setHandlers({
   arrived(b, mask) {
     const day = b.id.startsWith('day-') ? b.id.slice(4) : null, any = b.id.match(/^any-(\d)/);
     if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(any ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
-    const box = $('after'), next = any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren();
-    if (next) box.append(button(any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
+    const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
+    if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
     box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, day)));
   },
 });

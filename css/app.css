@@ -100,7 +100,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #pace { display: grid; grid-template-columns: 1fr 1.14fr 1.1fr; border-radius: 9px; background: #171514; padding: 3px; gap: 2px; } #pace button { min-height: 38px; padding: 3px 2px 0; background: none; box-shadow: none; border-radius: 7px; font-size: 13.5px; } #pace [aria-pressed=true] { background: #5d554e; color: #fff8e2; }
 #go, .big { min-height: 60px; padding: 4px 18px 0; border: 0; border-radius: 11px; background: var(--yellow); color: var(--ink); font-size: 20px; font-weight: 800; box-shadow: var(--ring), inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
 #go { min-height: 88px; font-size: 23px; }
-#after { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; box-shadow: var(--ring); }
+#after { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .big { padding-inline: 5px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; box-shadow: var(--ring); }
 
 /* On paper the ring's blue. In the car it's over anything from the sky to the dash, so it's cream with a dark line either side. */
 #car :focus-visible { outline-color: var(--cream); --ring: 0 0 0 6.5px #171412; } #car :is(#note, #end) :focus-visible { outline-color: #1f6fd1; --ring: 0 0 transparent; } #pace :focus-visible { outline-offset: -2px; } #fold:focus-visible { outline-offset: -4px; }
