@@ -57,6 +57,13 @@ export class Scene {
     c.beginPath(); s.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
     return true;
   }
+  // A straight run of something w metres thick, cut off at the glass, and thinner the farther off it gets. It goes on the path; whoever wanted it fills it in.
+  line(a, b, w, least = 0.6) {
+    const seen = p => { const dx = p[0] - this.cx, dy = p[1] - this.cy; return [dx * this.cs + dy * this.sn, dx * this.sn - dy * this.cs, p[2]]; }, cut = (p, q) => { const t = (NEAR - p[1]) / (q[1] - p[1]); return p.map((v, i) => v + (q[i] - v) * t); };
+    let p = seen(a), q = seen(b); if (p[1] < NEAR) { if (q[1] < NEAR) return; p = cut(p, q); } else if (q[1] < NEAR) q = cut(q, p);
+    const c = this.c, to = p => [this.W / 2 + this.f * p[0] / p[1], this.hor + this.f * (this.up - p[2]) / p[1], Math.max(least, w * this.f / p[1]) / 2], [x, y, u] = to(p), [X, Y, U] = to(q), l = Math.hypot(X - x, Y - y) || 1, nx = (y - Y) / l, ny = (X - x) / l;
+    c.moveTo(x + nx * u, y + ny * u); c.lineTo(X + nx * U, Y + ny * U); c.lineTo(X - nx * U, Y - ny * U); c.lineTo(x - nx * u, y - ny * u); c.closePath();
+  }
   strip(line, half, color, from = 0, to = line.length - 1, off = 0) { // a road, river or railroad: points [x, y, nx, ny]
     const L = [], R = [];
     for (let i = from; i <= to; i++) { const p = line[i]; L.push([p[0] + p[2] * (off - half), p[1] + p[3] * (off - half)]); R.push([p[0] + p[2] * (off + half), p[1] + p[3] * (off + half)]); }
@@ -118,8 +125,9 @@ export class Scene {
       const h = hash(`${this.w.seed}|${i0 + i}|${j0 + j}`), col = L.land[h % L.land.length];
       if (this.shape([[x, y], [x + S, y], [x + S, y + S], [x, y + S]])) { c.fillStyle = css(col); c.fill(); }
       if (fd < 95 && h % 3 !== 0) { // furrows, close to
-        const dir = (h >> 4) % 2; c.strokeStyle = css(mix(col, [90, 70, 40], 0.16)); c.lineWidth = 1;
-        for (let k = 4; k < S; k += 5) { const a = dir ? this.at(x + k, y + 1, 0) : this.at(x + 1, y + k, 0), b = dir ? this.at(x + k, y + S - 1, 0) : this.at(x + S - 1, y + k, 0); if (a && b) { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
+        const dir = (h >> 4) % 2; c.fillStyle = css(mix(col, [90, 70, 40], 0.16)); c.beginPath();
+        for (let k = 4; k < S; k += 5) if (dir) this.line([x + k, y + 1, 0], [x + k, y + S - 1, 0], 0.05, 1); else this.line([x + 1, y + k, 0], [x + S - 1, y + k, 0], 0.05, 1);
+        c.fill();
       }
     }
     for (const b of this.set.woods) if (this.shape(b)) { c.fillStyle = css(mix(L.verge, L.tree[0], 0.45)); c.fill(); }
@@ -165,8 +173,8 @@ export class Scene {
     const { c, W, L } = this, list = [], reach = this.f, side = W / 2 / this.f, max = Math.min(640, L.far * (L.night ? 6 : 3));
     const B = 60, cells = Math.ceil(max / B), ci = Math.floor(this.cx / B), cj = Math.floor(this.cy / B);
     const push = it => {
-      const dx = it.x - this.cx, dy = it.y - this.cy, f = dx * this.sn - dy * this.cs, r = dx * this.cs + dy * this.sn, big = it.m ? it.m.r : 4;
-      if (f < (it.m ? -big : 1.4) || f > (it.far ?? max) || Math.abs(r) > f * side + big + 6) return;
+      const dx = it.x - this.cx, dy = it.y - this.cy, f = dx * this.sn - dy * this.cs, r = dx * this.cs + dy * this.sn, big = it.m?.r ?? it.r ?? 4;
+      if (f < (it.tree ? 1.4 : -big) || f > (it.far ?? max) || Math.abs(r) > f * side + big + 6) return;
       list.push([it.tunnel ? f + 13 : f, it, f]);
     };
     for (let j = -cells; j <= cells; j++) for (let i = -cells; i <= cells; i++) {
@@ -189,17 +197,15 @@ export class Scene {
     }
   }
   wire(it, haze) { // a pole, and the wires on to the next one
-    const { c, L } = this, col = css(mix(mix([92, 72, 56], L.haze, haze), L.haze, 0)), a = this.at(it.x, it.y, 0), b = this.at(it.x, it.y, 8.6); if (!a) return;
-    const k = this.f / a[2]; c.strokeStyle = col; c.lineCap = 'butt'; c.lineWidth = Math.max(0.8, 0.26 * k); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
-    c.lineWidth = Math.max(0.7, 0.2 * k); c.beginPath(); const arm = (x, y, nx, ny, s) => this.at(x + nx * s, y + ny * s, 7.9), l = arm(it.x, it.y, it.nx, it.ny, -1.3), r = arm(it.x, it.y, it.nx, it.ny, 1.3); if (l && r) { c.moveTo(l[0], l[1]); c.lineTo(r[0], r[1]); c.stroke(); }
-    if (!it.to || haze > 0.8) return;
-    c.lineWidth = Math.max(0.4, 0.05 * k); c.strokeStyle = css(mix([70, 62, 60], L.haze, haze), 0.75);
-    for (const s of [-1.2, 1.2]) { const p = this.at(it.x + it.nx * s, it.y + it.ny * s, 8), q = this.at(it.to.x + it.to.nx * s, it.to.y + it.to.ny * s, 8), m = this.at((it.x + it.to.x) / 2 + it.nx * s, (it.y + it.to.y) / 2 + it.ny * s, 6.6); if (p && q && m) { c.beginPath(); c.moveTo(p[0], p[1]); c.quadraticCurveTo(m[0], m[1] * 1.0, q[0], q[1]); c.stroke(); } }
+    const { c, L } = this, { to } = it, arm = s => [it.x + it.nx * s, it.y + it.ny * s, 7.9]; c.fillStyle = css(mix([92, 72, 56], L.haze, haze));
+    c.beginPath(); this.line([it.x, it.y, 0], [it.x, it.y, 8.6], 0.26, 0.8); this.line(arm(-1.3), arm(1.3), 0.2, 0.7); c.fill(); if (!to || haze > 0.8) return;
+    c.fillStyle = css(mix([70, 62, 60], L.haze, haze), 0.75); c.beginPath(); const N = 8;
+    for (const s of [-1.2, 1.2]) for (let i = 0, a = null; i <= N; i++) { const t = i / N, b = [it.x + (to.x - it.x) * t + (it.nx + (to.nx - it.nx) * t) * s, it.y + (to.y - it.y) * t + (it.ny + (to.ny - it.ny) * t) * s, 8 - 2.8 * t * (1 - t)]; if (a) this.line(a, b, 0.05, 0.4); a = b; }
+    c.fill();
   }
-  guard(it, haze) { // a bridge's railing
-    const { c, L } = this, col = css(mix(hex('#e9e2d2'), L.haze, Math.min(0.96, haze + (L.night ? 0.2 : 0))));
-    c.strokeStyle = col; const a = it.rail; let prev = null;
-    for (const [x, y] of a) { const lo = this.at(x, y, 0), hi = this.at(x, y, 1.15); if (lo) { c.lineWidth = Math.max(0.7, 0.24 * this.f / lo[2]); c.beginPath(); c.moveTo(lo[0], lo[1]); c.lineTo(hi[0], hi[1]); c.stroke(); if (prev) for (const z of [1.1, 0.6]) { const p = this.at(prev[0], prev[1], z), q = this.at(x, y, z); if (p) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); } } } prev = lo ? [x, y] : null; }
+  guard(it, haze) { // a length of a bridge's railing
+    const { c, L } = this; c.fillStyle = css(mix(hex('#e9e2d2'), L.haze, Math.min(0.96, haze + (L.night ? 0.2 : 0)))); c.beginPath();
+    it.rail.forEach(([x, y], i) => { this.line([x, y, 0], [x, y, 1.15], 0.24, 0.7); if (i) for (const z of [1.08, 0.6]) this.line([...it.rail[i - 1], z], [x, y, z], 0.17, 0.7); }); c.fill();
   }
   mesh(it, haze, f) {
     const { c, L } = this, m = it.m, small = Math.max(m.tall, m.r * 2) * this.f < 24 * f, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD); // there are dozens of these, too far off for the seam between two sides to show
@@ -207,6 +213,7 @@ export class Scene {
     const sun = this.sunB * RAD, sx = Math.sin(sun), sy = -Math.cos(sun), low = L.sun > 0 && L.sun < 20;
     const dark = Math.min(0.985, haze), air = L.haze;
     const dx = this.cx - it.x, dy = this.cy - it.y, eye = [dx * fc + dy * fs, dx * fs - dy * fc, this.up]; // where you are, the way the thing itself is measured
+    let ink = null; const lift = () => { if (ink) c.fill(); ink = null; }; // bars of one colour go down together
     const face = f => {
       if (beyond(f, eye) <= 0 && (small ? f.two !== true : !f.two)) return;
       const q = f.p.map(world); if (!this.shape(q)) return;
@@ -215,15 +222,15 @@ export class Scene {
       const col = css(mix(lit ? hex(f.glow) : [f.c[0] * shade, f.c[1] * shade * (low ? 0.97 : 1), f.c[2] * shade * (low ? 0.9 : 1)], air, lit ? dark * 0.35 : dark));
       c.fillStyle = col; c.fill(); if (!small || lit) { c.strokeStyle = col; c.lineWidth = 0.6; c.stroke(); }
     };
-    const strut = s => { const a = this.at(...world(s.a)), b = this.at(...world(s.b)); if (a && b) { c.strokeStyle = css(mix(s.c, air, dark)); c.lineWidth = Math.max(0.6, s.w * this.f * 2 / (a[2] + b[2])); c.lineCap = 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } };
+    const strut = s => { if (ink !== s.c) { lift(); ink = s.c; c.fillStyle = css(mix(s.c, air, dark)); c.beginPath(); } this.line(world(s.a), world(s.b), s.w); };
     const apple = ([x, y]) => { const p = this.at(...world([x, y, 0])); if (p) { const h = 4.6 * this.f / p[2]; c.drawImage(this.tree('apple', Math.min(9, Math.round(haze * 9))), p[0] - h * 0.4, p[1] - h, h * 0.8, h); } };
-    const paint = x => (x.p ? face(x) : x.a ? strut(x) : x.tree ? apple(x.at) : x.wheel ? this.wheel(x.wheel, world, dark, air) : this.board(x.board, world, dark, air, it));
+    const paint = x => { if (x.a) { strut(x); return; } lift(); if (x.p) face(x); else if (x.tree) apple(x.at); else if (x.wheel) this.wheel(x.wheel, world, dark, air); else this.board(x.board, world, dark, air, it); };
     const away = x => { const [a, b] = x.at ? [x.at, x.at] : [x.a, x.b]; return Math.hypot((a[0] + b[0]) / 2 - eye[0], (a[1] + b[1]) / 2 - eye[1], (a[2] + b[2]) / 2 - eye[2]) - (x.wheel ? 0.4 : x.board ? 0.6 : 0); };
     const walk = o => {
       if (!o.face) { if (o.length > 1) o.sort((a, b) => away(b) - away(a)); o.forEach(paint); return; } // no more faces, so only bars and suchlike, farthest first
       const near = beyond(o.face, eye) > 0; walk(near ? o.back : o.front); o.on.forEach(paint); walk(near ? o.front : o.back);
     };
-    if (m.order) walk(m.order);
+    if (m.order) { walk(m.order); lift(); }
     if (it.sign) this.signpost(it, dark, air);
     if (it.town) this.name(it, dark, air);
     if (m.lamps) for (const [x, y, z, color, r, when] of m.lamps) {
@@ -320,7 +327,8 @@ export function dress(w) {
     const x = c.x * M, y = c.y * M, dx = Math.sin(c.road * RAD), dy = -Math.cos(c.road * RAD), nx = -dy, ny = dx, h = (e.cls === 'hwy' ? 4.6 : 3.8) + 0.3;
     if (c.kind === 'rail') { for (const s of [-1, 1]) put({ x: x + dx * s * 6 + nx * s * -(h + 1.3), y: y + dy * s * 6 + ny * s * -(h + 1.3), face: norm(c.road + (s > 0 ? 0 : 180)), m: mesh('crossbuck') }); continue; }
     if (c.covered) { put({ x, y, face: c.road, m: mesh('covered'), tunnel: true }); keep(x, y, 16); continue; }
-    for (const s of [-1, 1]) { const rail = []; for (let t = -12; t <= 12; t += 3) rail.push([x + dx * t + nx * s * h, y + dy * t + ny * s * h]); put({ x: x + nx * s * h, y: y + ny * s * h, rail }); }
+    // The railings, in short lengths, so each is behind or in front of whatever's crossing. They bend with the road.
+    const post = (t, s) => { const p = along(e, c.s + t / M); return [p.x * M - p.dy * s * h, p.y * M + p.dx * s * h]; }; for (const s of [-1, 1]) for (let t = -12; t < 12; t += 6) { const rail = [t, t + 3, t + 6].map(t => post(t, s)); put({ x: rail[1][0], y: rail[1][1], rail }); }
   }
   // Barriers across a road that's shut, where it meets the others and not at the bends in it.
   for (const e of w.edges) if (e.closed) for (const n of [e.a, e.b]) if (w.nodes[n].arms.length > 2) { const p = along(e, n === e.a ? 0.13 : e.len - 0.13); put({ x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (n === e.a ? 180 : 0), m: mesh('closed') }); }
@@ -367,7 +375,7 @@ export function dress(w) {
         else if (what < 0.27 && o > 26) { put({ x: px, y: py, face: bearing(-nx * s, -ny * s), m: mesh('house', r.int(0, 11)) }); keep(px, py, 7); put({ x: x + nx * s * 6.4, y: y + ny * s * 6.4, face: bearing(-nx * s, -ny * s), m: mesh('mailbox') }); }
       }
     }
-    if (road.cls === 'hwy') { let last = null; const s = road.e.id % 2 ? 1 : -1; for (let i = 3; i < L.length - 2; i += 6) { const [x, y, nx, ny] = L[i], it = { x: x + nx * s * 8.6, y: y + ny * s * 8.6, nx, ny, wire: true }; if (last) last.to = it; put(it); last = it; } }
+    if (road.cls === 'hwy') { let last = null; const s = road.e.id % 2 ? 1 : -1; for (let i = 3; i < L.length - 2; i += 6) { const [x, y, nx, ny] = L[i], it = { x: x + nx * s * 8.6, y: y + ny * s * 8.6, nx, ny, wire: true }; if (last) { last.to = it; last.r = Math.hypot(it.x - last.x, it.y - last.y); } put(it); last = it; } }
   }
   return set;
 }

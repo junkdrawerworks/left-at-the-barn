@@ -1,5 +1,5 @@
 // The things out the window, built from flat-coloured faces and struts. Metres: x across, y towards the road, z up.
-const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+const known = {}, hex = s => (known[s] ??= [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16))); // the same colour is the same three numbers every time
 const norm3 = ([a, b, c]) => { const l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
 class Mesh {
   constructor() { this.faces = []; this.struts = []; this.r = 8; this.tall = 8; }

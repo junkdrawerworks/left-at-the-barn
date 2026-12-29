@@ -325,7 +325,7 @@ test('everything by the road has all its parts', () => {
 // ---- Out the window, with nothing on the end of the brush ----
 const flat = (q, u = q[0]) => { let n = [0, 0, 0]; for (let i = 1; i < q.length - 1; i++) { const [a, b] = [q[i], q[i + 1]].map(p => p.map((v, k) => v - u[k])); n = n.map((v, k) => v + a[(k + 1) % 3] * b[(k + 2) % 3] - a[(k + 2) % 3] * b[(k + 1) % 3]); } return n; }; // which way a side faces, whatever shape it is
 const eye = (w = null, look = 'clear') => { // a windshield that isn't there
-  const c = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: (t, k, v) => (t[k] = v, true) }), s = new Scene({ getContext: () => c });
+  const c = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: (t, k, v) => (t[k] = v, true) }), s = new Scene({ getContext: () => c }); s.pen = c;
   s.resize(390, 330, 1); s.tree = () => null; if (w) s.show(w, look); else Object.assign(s, { L: LOOKS[look], t: 0, sunB: 180, hor: 155, f: 284, up: 2.5 }); return s;
 };
 test('a roof’s gable ends face out', () => {
@@ -351,4 +351,23 @@ test('what’s nearest is what you see: no holes in a building, and nothing show
     }
     assert.ok(hit > 60 && bad <= hit * 0.01, `${kind + v} from ${az} degrees: ${bad} of ${hit} are wrong`);
   }
+});
+// Every corner of what `part` (guard, wire...) puts on the glass from here, a shape at a time.
+const inked = (s, part, pose) => {
+  const all = [], was = s[part]; let at = null; s.pen.moveTo = (x, y) => { at?.push(x, y); }; s.pen.lineTo = s.pen.moveTo; s.pen.closePath = () => { if (at) { all.push(at); at = []; } };
+  s[part] = function (...a) { at = []; was.apply(this, a); at = null; }; s.render(pose, { t: 0 }); delete s[part]; return all.filter(q => q.length);
+};
+const onGlass = q => { for (let i = 0; i < q.length; i += 2) if (q[i] >= 0 && q[i] <= 390 && q[i + 1] >= 0 && q[i + 1] <= 330) return true; return false; };
+test('a bridge has its railings till you’re off it, on both sides', () => {
+  let n = 0;
+  for (const w of worlds.slice(0, 6)) { const s = eye(w); for (const e of w.edges) for (const c of e.crossings.filter(c => c.kind === 'river' && !c.covered)) for (const dir of [1, -1]) for (const on of [-6, 0, 6]) { // `on` metres past the middle. By 6 the last of the left one is out of the side window
+    const t = new Trip(w, { from: dir > 0 ? e.a : e.b, first: e.id, to: -1 }); t.s = (dir > 0 ? c.s : e.len - c.s) + on / 135; const seen = inked(s, 'guard', t.pose()).filter(onGlass); n++;
+    for (const side of on > 0 ? [1] : [-1, 1]) assert.ok(seen.some(q => (q[0] - 195) * side > 0), `${w.seed}: no railing on the ${side > 0 ? 'right' : 'left'} ${on} m past the middle`);
+  } }
+  assert.ok(n > 60, String(n));
+});
+test('the wires overhead are wires, however close they come', () => {
+  let n = 0;
+  for (const { w, setup, id } of sets.map(trip)) for (const q of inked(eye(w), 'wire', new Trip(w, setup).pose())) for (const [i, j] of [[0, 6], [2, 4]]) if (onGlass(q.slice(i, i + 2)) && ++n) assert.ok(Math.hypot(q[i] - q[j], q[i + 1] - q[j + 1]) < 14, `${id}: ${Math.hypot(q[i] - q[j], q[i + 1] - q[j + 1])} across`);
+  assert.ok(n > 200, String(n));
 });
