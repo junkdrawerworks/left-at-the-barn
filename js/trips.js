@@ -126,6 +126,7 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   if (!trip) { trip = (spec.world.mix ? null : short) ?? (last ? spare : null); if (trip?.since) change(w, trip.since); } // a road somebody may have shared stays in its county, though the only trips in it are short
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
   const { setup, met, since } = trip, p = par(w, setup, null, true); setup.start = leave(p, since ? met : p); // the one trip that's worth being sure about
+  if (spec.from === undefined) spec = { ...spec, ...instead(w, spec, setup.to) };
   const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
   const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: mine[0], start: mine[1] ?? null, circles, wear: wearFor(w, r, p.path, setup, spec.wear) };
@@ -231,6 +232,12 @@ const ERRANDS = [
   ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk'], ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night'], ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night'],
   ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night'], ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night'], ['The night shift forgot their supper.', 'night shift', 'dusk night'],
 ];
+// An errand's given out before anybody knows where it ends. There's no birthday party at a cemetery, and a Ferris wheel's at the fairground or in a town, so there it's one of these instead.
+const FLOWERS = ['The flowers are in your lap. Keep them upright.', 'flowers'], ROSES = ['Somebody has to water the roses. It’s your week.', 'roses'], SLIDES = ['They’re showing their slides of the Grand Canyon. All of them.', 'slides'];
+function instead(w, { id, look, circle }, to) {
+  const at = w.nodes[to].town ? 'town' : w.marks.find(m => m.node === to).kind, dry = !['rain', 'night'].includes(look);
+  const it = at === 'graves' ? (dry && rng('graves' + id).chance(0.5) ? ROSES : FLOWERS) : circle === 'the fair' && at !== 'ferris' && at !== 'town' ? SLIDES : null; return it && { note: it[0], circle: it[1] };
+}
 const suits = look => ERRANDS.filter(e => e[2].split(' ').includes(look));
 // Today's is one that suits, and that nobody's been asked for in the last week: one of the few it's been longest since. That goes
 // by every day before it, so they're worked out from the first one on, and it's the same for everybody.

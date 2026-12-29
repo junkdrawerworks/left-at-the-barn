@@ -70,13 +70,21 @@ test('a new errand every day for a week, and somebody else asleep in the back ev
   assert.deepEqual(daySpec('2027-06-01'), daySpec('2027-06-01'));
 });
 test('nobody’s asked to anything at the wrong time of day, or in the wrong weather', () => {
-  const hours = { cookout: [11, 21], christening: [9, 16], dance: [18, 24], supper: [17, 20], 'yard sale': [8, 16], 'bake sale': [8, 16], chickens: [6, 19], puppies: [8, 19], pie: [11, 19], party: [11, 19], canoe: [8, 17], piano: [8, 17], apples: [9, 19], kite: [10, 18], rooster: [5, 16], coffee: [7, 16], 'ball game': [12, 20], bingo: [13, 21], campfire: [18, 24], 'the movie': [19.5, 22], 'the fair': [19, 23], stars: [21, 24], 'night shift': [19.5, 24], bucket: [0, 24], reunion: [11, 21], dominoes: [11, 21], 'your hat': [8, 19] };
-  const dry = ['cookout', 'yard sale', 'kite', 'ball game', 'campfire', 'stars', 'the fair'], roads = [0, 1, 2].flatMap(level => any(level, 150)); let looks = new Set();
-  for (const s of [...days('2026-12-29', 730).map(daySpec), ...roads]) {
+  const hours = { cookout: [11, 21], christening: [9, 16], dance: [18, 24], supper: [17, 20], 'yard sale': [8, 16], 'bake sale': [8, 16], chickens: [6, 19], puppies: [8, 19], pie: [11, 19], party: [11, 19], canoe: [8, 17], piano: [8, 17], apples: [9, 19], kite: [10, 18], rooster: [5, 16], coffee: [7, 16], 'ball game': [12, 20], bingo: [13, 21], campfire: [18, 24], 'the movie': [19.5, 22], 'the fair': [19, 23], stars: [21, 24], 'night shift': [19.5, 24], bucket: [0, 24], reunion: [11, 21], dominoes: [11, 21], 'your hat': [8, 19], flowers: [8, 22], roses: [8, 21], slides: [19.5, 23] };
+  const dry = ['cookout', 'yard sale', 'kite', 'ball game', 'campfire', 'stars', 'the fair', 'roses'], roads = [0, 1, 2].flatMap(level => any(level, 150)); let looks = new Set();
+  const built = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(trip); // as it's put once it's known where it ends
+  for (const s of [...days('2026-12-29', 730).map(daySpec), ...roads, ...built]) {
     const [from, to] = hours[s.circle] ?? assert.fail(`when’s “${s.circle}”?`), at = s.due / 60; looks.add(s.look); assert.ok(at >= from && at < to, `${s.id}: ${s.circle} at ${at}`);
     assert.ok(s.look !== 'rain' || !dry.includes(s.circle), `${s.id}: ${s.circle} in the rain`); assert.ok(s.circle !== 'bucket' || s.look === 'rain', s.id + ': no rain'); assert.ok(!['stars', 'kite'].includes(s.circle) || s.look !== 'fog', s.id);
   }
   assert.equal(looks.size, 7);
+});
+test('nobody has a birthday at the cemetery, and the Ferris wheel’s where there’d be one', () => {
+  let graves = 0; for (const b of [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(trip)) {
+    const at = b.w.nodes[b.setup.to].town ? 'town' : b.w.marks.find(m => m.node === b.setup.to).kind, theirs = ['flowers', 'roses'].includes(b.circle); assert.equal(at === 'graves', theirs, `${b.id}: “${b.note}” ${b.place}`); graves += theirs; assert.equal(b.copy.circle.note, b.circle);
+    if (b.circle === 'the fair') assert.ok(['town', 'ferris'].includes(at), `${b.id}: a Ferris wheel at ${b.place}`); if (b.circle === 'slides') assert.ok(!['town', 'ferris'].includes(at), b.id);
+  }
+  assert.ok(graves > 10, `${graves} to the cemetery`);
 });
 test('whatever’s on the note, the county and the hour are what they’ve always been', () => { // a day that's been driven, or a road that's been shared, is the same drive it was
   const kept = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]), print = x => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 10), plain = kept.map(([id, { mix, ...world }, ...rest]) => [id, world, ...rest]);
