@@ -86,6 +86,7 @@ export class Scene {
     if (L.rain) this.rain(o);
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
   }
+  fade(k) { if (k <= 0) return; this.c.fillStyle = css(this.L.haze, k); this.c.fillRect(0, 0, this.W, this.H); }
   sky() {
     const { c, W, H, L, hor } = this, g = c.createLinearGradient(0, 0, 0, hor);
     g.addColorStop(0, css(L.top)); g.addColorStop(0.55, css(mix(L.top, L.low, 0.5))); g.addColorStop(1, css(L.low));
@@ -283,19 +284,20 @@ export class Scene {
     c.restore(); if (turn <= 0) posts(p[1] - h / 2 + 0.2 * k);
   }
   rain(o) {
-    const { c, W, H } = this, r = rng(Math.floor(this.t * 24)); c.strokeStyle = 'rgba(225, 235, 238, .34)'; c.lineWidth = 1; c.beginPath(); if (!o.dry) for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, l = 9 + r() * 16; c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } c.stroke();
+    const { c, W, H } = this, t = o.still ? 0 : this.t, r = rng(Math.floor(t * 24)); // for anybody who'd rather things didn't move, the rain hangs there and the wipers are parked
+    c.strokeStyle = 'rgba(225, 235, 238, .34)'; c.lineWidth = 1; c.beginPath(); if (!o.dry) for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, l = 9 + r() * 16; c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } c.stroke();
     // Drops on the glass, and the wipers that take them off.
-    const sweep = 0.5 - 0.5 * Math.cos(this.t * WIPERS), going = Math.sin(this.t * WIPERS) > 0; const age = (this.t * WIPERS / Math.PI) % 1; const d = rng(Math.floor(this.t * WIPERS / Math.PI) + 5); c.fillStyle = 'rgba(235, 243, 244, .42)';
+    const sweep = 0.5 - 0.5 * Math.cos(t * WIPERS), going = Math.sin(t * WIPERS) > 0; const age = o.still ? 0.5 : (t * WIPERS / Math.PI) % 1; const d = rng(Math.floor(t * WIPERS / Math.PI) + 5); c.fillStyle = 'rgba(235, 243, 244, .42)';
     for (let i = 0; i < 46; i++) { const x = d(), y = d(), a = d(); if (o.dry || a > age) continue; if ((going ? x > sweep : x < sweep)) continue; c.beginPath(); c.ellipse(x * W, y * H, 1 + a * 1.8, 1.4 + a * 2.6, 0, 0, 7); c.fill(); }
     c.strokeStyle = 'rgba(26, 24, 26, .85)'; c.lineCap = 'round'; for (const px of [0.2, 0.62]) { const a = -Math.PI * (0.06 + 0.72 * sweep) - 0.12, x = W * px, y = H * 1.02, l = Math.min(H * 0.86, W * 0.46); c.lineWidth = 3; c.beginPath(); c.moveTo(x + Math.cos(Math.PI + a * -1) * l * 0.1, y); c.lineTo(x - Math.cos(-a) * l, y - Math.sin(-a) * l); c.stroke(); }
   }
 }
 
-// Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
 // Do two plots of ground touch? They don't if there's a side of one with all of the other beyond it.
 const overlap = (a, b) => ![[a, b], [b, a]].some(([p, q]) => p.some(([x, y], i) => { const [u, v] = p[(i + 1) % 4], [s, t] = p[(i + 2) % 4], side = (m, n) => (m - x) * (v - y) - (n - y) * (u - x), own = side(s, t); return q.every(([m, n]) => side(m, n) * own <= 0); }));
 const HALF = { hwy: 4.6, road: 3.8, gravel: 3.4 }, MOUTH = 11; // half the width of each kind of road, and how far out from the middle of a junction it starts, in metres
 const plate = name => Math.max(4.6, name.length * 0.62 + 1.4); // how wide a town's board is
+// Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
 export function dress(w) {
   const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [] };
   const put = it => { const k = Math.floor(it.x / B) * 4096 + Math.floor(it.y / B); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); };

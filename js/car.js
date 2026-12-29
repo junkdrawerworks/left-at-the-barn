@@ -184,7 +184,7 @@ const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function ball(h) { // the little ball compass stuck to the dash
   const cv = $('compass'), c = cv.getContext('2d'), d = cv.d || 1, W = cv.width / d, H = cv.height / d; c.setTransform(d, 0, 0, d, 0, 0);
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0d0c0c'); g.addColorStop(0.5, '#33302d'); g.addColorStop(1, '#0d0c0c'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  if (!built.compass) h = 14 + Math.sin(trip.t * 0.7) * 3;
+  if (!built.compass) h = 14 + (moving.matches ? 0 : Math.sin(trip.t * 0.7) * 3);
   c.textAlign = 'center'; c.textBaseline = 'middle'; const size = Math.min(21, H * 0.46), R = W * 0.5;
   for (let b = 0; b < 360; b += 15) {
     const a = ((b - h + 540) % 360) - 180; if (Math.abs(a) > 74) continue;
@@ -211,12 +211,13 @@ function signs() {
 function room(w, h) { car.style.setProperty('--sign-w', w + 'px'); car.style.setProperty('--sign-h', h + 'px'); } // how much of the windshield the signpost takes
 const moving = matchMedia('(prefers-reduced-motion: reduce)');
 function draw() {
-  const p = trip.pose(), L = LOOKS[built.look], rough = trip.rough && !moving.matches ? Math.min(1, trip.v / 14) : 0;
-  const shake = moving.matches ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
-  scene.render(p, { dry: under, t: trip.t + idle, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline });
+  // For anybody who'd rather things didn't move, the rain, the z's and a stuck compass keep still, and turning round is the way you were going, a short fade, and the way back.
+  const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
+  const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
+  scene.render(p, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
-  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: trip.t + idle, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(trip.swing * Math.PI / 180), tail, flash: moving.matches ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
+  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
 }
 function traffic(dt) { // somebody coming the other way
   for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } place(o); }
@@ -258,7 +259,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (trip.spare < 0 && !spoke?.tip && once('late')) say(line(LINES.late));
   if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.nap > 40 && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper); } // when they're stirring it stops, and it's worth hearing that it has
-  const turns = Math.floor((trip.t + idle) * WIPERS / Math.PI); if (turns !== swept) { swept = turns; if (LOOKS[built.look].rain) sound.wipe(); }
+  const turns = Math.floor((trip.t + idle) * WIPERS / Math.PI); if (turns !== swept) { swept = turns; if (LOOKS[built.look].rain && !moving.matches) sound.wipe(); }
   const blink = (trip.call === 'left' || trip.call === 'right') && trip.asked && !trip.spin; car.dataset.blink = blink ? trip.call : '';
   if (!blink) { tickAt = 0; tickHi = false; } else if (trip.t > tickAt) { tickAt = trip.t + 0.36; tickHi = !tickHi; sound.tick(tickHi); }
   car.classList.toggle('lit', tickHi); // the arrow on the call goes on and off with it

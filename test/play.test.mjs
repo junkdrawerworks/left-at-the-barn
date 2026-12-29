@@ -199,6 +199,13 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
     const n = coming(); car.round(); return [n, coming(), t.uturns];
   }); assert.deepEqual([before, after, uturns], [1, 0, 1]); await out();
 }
+// For anybody who'd rather things didn't move: parked in the rain nothing does, and turning round goes from one way to the other with nothing in between.
+{
+  await page.evaluate(() => barn.go('lakes-1')); const glass = () => page.evaluate(() => ['view', 'mirror', 'compass'].map(id => document.getElementById(id).toDataURL())), later = async () => { const was = await glass(); await page.waitForTimeout(500); return (await glass()).map((x, i) => x === was[i]); };
+  assert.deepEqual((await later()).slice(0, 2), [false, false], 'it rains, and they breathe'); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.waitForTimeout(200); assert.deepEqual(await later(), [true, true, true], 'and not a thing moves');
+  const headings = () => page.evaluate(() => { const { car } = barn, I = car.inside, t = I.trip, seen = new Set(); if (I.phase === 'plan') { car.setOff(); I.stop(); } while (!t.canTurn()) car.tick(1 / 30); I.scene.render = p => { seen.add(Math.round(p.h + 720) % 360); }; I.scene.fade = () => {}; I.draw(); car.round(); while (t.spin) { I.draw(); car.tick(1 / 30); } I.draw(); delete I.scene.render; delete I.scene.fade; return [...seen]; });
+  const [there, back, ...more] = await headings(); assert.equal((back - there + 360) % 360, 180); assert.deepEqual(more, []); await page.emulateMedia({ reducedMotion: 'no-preference' }); assert.ok((await headings()).length > 20, 'the car swings round'); await out();
+}
 // Asleep they can be heard breathing, and when they're about to wake it stops. In the rain the wipers can be heard, as often as they're seen to turn.
 {
   await page.evaluate(() => { const make = AudioContext.prototype.createBufferSource; AudioContext.prototype.createBufferSource = function () { window.noises++; return make.call(this); }; });
