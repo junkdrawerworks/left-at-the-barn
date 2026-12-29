@@ -1,6 +1,6 @@
 // The glovebox (the first screen), the sheets, and getting from one to the other.
 import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec } from './trips.js';
-import { kept, keep, row, bits } from './store.js';
+import { kept, keep, takeIn, keeping, row } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld, KINDS } from './world.js';
@@ -45,6 +45,7 @@ function home() {
   const t = shown = today(), spec = daySpec(t), T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
+  $('unkept').hidden = keeping();
   const last = kept.last, next = order.includes(last) && kept.done[last] === undefined ? last : nextTrip(last), box = $('maps'); box.replaceChildren(); // got out halfway: it's still that one
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
@@ -62,6 +63,8 @@ function redraw() { // with whatever was picked out in it still picked out
 }
 const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
 addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
+const others = () => { takeIn(); redraw(); }; // and it shows what's been earned in another tab, or while this page was put by for the Back button
+addEventListener('storage', others); addEventListener('pageshow', e => { if (e.persisted) others(); });
 
 // The road above it, with nobody navigating.
 const hero = { scene: new Scene($('hero')), trip: null, was: 0, raf: 0, seen: true };

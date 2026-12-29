@@ -14,9 +14,17 @@ function read() {
   return s;
 }
 export const kept = read();
-export function keep(change) { Object.assign(kept, change); try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* full, or not allowed: it lasts as long as the page does */ } }
-// Another tab earned something: take it in, so this one doesn't write over it.
-addEventListener('storage', e => { if (e.key === KEY) { const s = read(); for (const id in s.done) kept.done[id] = (kept.done[id] ?? 0) | s.done[id]; Object.assign(kept.days, s.days); } });
+function merge({ done = {}, days = {}, drove = 0 }) { // the stamps from both, so nothing earned is ever lost
+  for (const [to, from] of [[kept.done, done], [kept.days, days]]) for (const id in from) to[id] = (to[id] ?? 0) | from[id];
+  kept.drove = Math.max(kept.drove, drove);
+}
+export const takeIn = () => merge(read()); // whatever another tab has earned since
+let held = true;
+export const keeping = () => held; // false when the last write didn't take: it's full, or not allowed
+export function keep({ done, days, drove, ...rest }) {
+  takeIn(); merge({ done, days, drove }); Object.assign(kept, rest);
+  try { localStorage.setItem(KEY, JSON.stringify(kept)); held = true; } catch { held = false; }
+}
 
 // The three stamps, as bits: got there on time, never woke anybody, never went wrong.
 export const STAMPS = [
