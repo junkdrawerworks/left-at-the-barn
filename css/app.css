@@ -57,6 +57,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 /* A notch, a home bar and round corners each take a strip off a side. Nothing you read or press goes under them, and the windshield is taller by what the top one takes. */
 #car { --top: env(safe-area-inset-top, 0px); --right: env(safe-area-inset-right, 0px); --foot: env(safe-area-inset-bottom, 0px); --left: env(safe-area-inset-left, 0px); position: fixed; inset: 0; display: grid; grid-template-rows: minmax(calc(228px + var(--top)), 36fr) minmax(0, 52fr) auto; background: var(--vinyl); user-select: none; -webkit-user-select: none; }
 #car.plan, #car.done { grid-template-rows: minmax(min(var(--card, 162px) + 122px + var(--top), 62%), var(--look, 36fr)) minmax(0, 52fr) auto; } #car.done { --look: 40fr; } /* --card is how tall the note is, or the card at the end: there's always room for all of it, and the map has the rest */
+/* Two fingers on the windshield would zoom the whole page, and the map, which has its own use for two fingers, couldn't put it back. The glovebox can be zoomed, so if it was, two fingers in here undo it. */
+#car { touch-action: none; } #note, #end { touch-action: pan-y; } #car.zoomed { touch-action: manipulation; } #car.zoomed #map { touch-action: pinch-zoom; }
 #glass { position: relative; min-height: 0; overflow: hidden; background: #8ebfd2; }
 #view { position: absolute; inset: 0 0 46px; width: 100%; height: calc(100% - 46px); }
 #mirror { position: absolute; left: 50%; top: calc(7px + var(--top)); width: 132px; height: 46px; margin-left: -66px; border-radius: 17px; box-shadow: 0 0 0 3px #1e1b1a, 0 0 0 4.5px #5c5550, 0 5px 10px rgba(0, 0, 0, .35); background: #1e1b1a; }

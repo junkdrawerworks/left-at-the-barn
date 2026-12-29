@@ -67,5 +67,17 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
   assert.deepEqual(wrong, [true, []]); await page.context().close();
 }
 
+// ---- Two fingers ----
+{ // In the car they're for the map, and the page stays the size it is. Anywhere there's something to read, they zoom it.
+  const page = await phone(390, 844, null, ''), touch = (type, ...points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) }), scale = () => page.evaluate(() => visualViewport.scale);
+  const spread = async (x, y, from = 30, to = 95) => { const at = r => [[x - r, y - 4, 1], [x + r, y + 4, 2]]; await touch('touchStart', at(from)[0]); await touch('touchStart', ...at(from)); for (let i = 1; i <= 10; i++) { await touch('touchMove', ...at(from + (to - from) * i / 10)); await page.waitForTimeout(16); } await touch('touchEnd'); await page.waitForTimeout(200); };
+  const over = async sel => { const b = await page.locator(sel).boundingBox(); return [Math.max(100, Math.min(290, b.x + b.width / 2)), b.y + b.height / 2]; };
+  await spread(200, 600); assert.ok(await scale() > 1.5, 'the glovebox zooms');
+  // Zoomed in when you get in the car, it goes back with two fingers anywhere, the map too.
+  for (const where of ['#glass', '#map']) { await page.evaluate(() => barn.go('barlow-1')); assert.ok(await scale() > 1.5); for (let i = 0; i < 4 && await scale() > 1.01; i++) { const v = await page.evaluate(sel => { const v = visualViewport, r = document.querySelector(sel).getBoundingClientRect(), y = Math.max(r.top, v.offsetTop) + Math.min(r.bottom, v.offsetTop + v.height); return [v.width / 2, y / 2 - v.offsetTop, v.scale]; }, where); await spread(v[0] * v[2], v[1] * v[2], 95, 30); } assert.ok(await scale() < 1.02, `out again on ${where}`); await page.evaluate(() => barn.car.setOff()); if (where === '#glass') { await page.goBack(); await page.waitForTimeout(150); await spread(200, 600); } }
+  for (const sel of ['#glass', '#dash', '#controls', '#map']) { await spread(...await over(sel)); assert.equal(await scale(), 1, `two fingers on ${sel} zoom the page`); }
+  await page.tap('#menu'); await spread(200, 420); assert.ok(await scale() > 1.2, 'the menu zooms'); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

@@ -196,6 +196,7 @@ addEventListener('keydown', e => {
 // A click or a tap doesn't leave a button waiting for the next Space, which pulls over. One that's been tabbed to keeps it.
 $('car').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }, true);
 function trap(e) { const f = [...$('page').querySelectorAll('button, input, a')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
+const near = () => $('car').classList.toggle('zoomed', visualViewport.scale > 1.01); globalThis.visualViewport?.addEventListener('resize', near);
 addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStart(); });
 
 // ---- The end of a trip ----
