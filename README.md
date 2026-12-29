@@ -14,7 +14,7 @@
 
 ## How it plays
 
-- **Read the note, then the map.** It says where you're going and when you're due. Where you are and where you're headed are circled.
+- **Read the note, then the map.** It says where you're going and when you're due. Where you are and where you're headed are circled. Tap the note to fold it away and see the road.
 - **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
 - **Barns, silos, water towers, rivers, tracks and bridges are all where the map says.** So are the curves, the compass on the dash and the miles since your last turn.
 - **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking). They don't have to come from the same drive.
