@@ -125,37 +125,6 @@ function build(s, r) {
     }
   }
 
-  // The roads themselves, as curves.
-  const edges = links.map((l, id) => {
-    const a = nodes[l.a], b = nodes[l.b], d = dist(a, b);
-    const aa = a.arms.find(x => x.link === l), ab = b.arms.find(x => x.link === l);
-    const k = d * (l.diag ? 0.48 : 0.38), [ax, ay] = dirOf(aa.bearing), [bx, by] = dirOf(ab.bearing);
-    const P = [[a.x, a.y], [a.x + ax * k, a.y + ay * k], [b.x + bx * k, b.y + by * k], [b.x, b.y]];
-    const pts = [], N = 56;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-      pts.push([q(P.reduce((v, p, m) => v + p[0] * c[m], 0)), q(P.reduce((v, p, m) => v + p[1] * c[m], 0))]);
-    }
-    const cum = [0];
-    for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-    aa.edge = ab.edge = id;
-    return { id, a: a.id, b: b.id, pts, cum, len: cum[N], cls: 'road', routes: [], crossings: [] };
-  });
-  for (const n of nodes) for (const a of n.arms) delete a.link;
-
-  for (const e of edges) {
-    if (e.len < 1.2) return null;
-    for (const n of nodes) if (n.id !== e.a && n.id !== e.b && e.pts.some(p => hypot(p[0] - n.x, p[1] - n.y) < 0.55)) return null;
-    for (const f of edges) {
-      if (f.id <= e.id) continue;
-      const shared = f.a === e.a || f.a === e.b ? nodes[f.a] : f.b === e.a || f.b === e.b ? nodes[f.b] : null;
-      for (let i = 0; i < e.pts.length; i += 2) for (let j = 0; j < f.pts.length; j += 2) {
-        const p = e.pts[i], o = f.pts[j];
-        if (hypot(p[0] - o[0], p[1] - o[1]) < 0.34 && !(shared && hypot(p[0] - shared.x, p[1] - shared.y) < 0.62)) return null;
-      }
-    }
-  }
-  const world = { W, H, cols, rows, nodes, edges, spec: s, ridge: s.ridge };
   // From every way into every junction: no two roads with the same name, and none that could be argued about.
   for (const n of nodes) for (const arm of n.arms) {
     const seen = new Set();
@@ -167,6 +136,39 @@ function build(s, r) {
     }
   }
 
+  // The roads themselves, as curves.
+  const edges = links.map((l, id) => {
+    const a = nodes[l.a], b = nodes[l.b], d = dist(a, b);
+    const aa = a.arms.find(x => x.link === l), ab = b.arms.find(x => x.link === l);
+    const k = d * (l.diag ? 0.48 : 0.38), [ax, ay] = dirOf(aa.bearing), [bx, by] = dirOf(ab.bearing);
+    const P = [[a.x, a.y], [a.x + ax * k, a.y + ay * k], [b.x + bx * k, b.y + by * k], [b.x, b.y]];
+    const pts = [], N = 56;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, u = 1 - t, c = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+      pts.push([q(P[0][0] * c[0] + P[1][0] * c[1] + P[2][0] * c[2] + P[3][0] * c[3]), q(P[0][1] * c[0] + P[1][1] * c[1] + P[2][1] * c[2] + P[3][1] * c[3])]);
+    }
+    const cum = [0];
+    for (let i = 1; i <= N; i++) cum.push(cum[i - 1] + hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    aa.edge = ab.edge = id;
+    return { id, a: a.id, b: b.id, pts, cum, len: cum[N], cls: 'road', routes: [], crossings: [] };
+  });
+  for (const n of nodes) for (const a of n.arms) delete a.link;
+
+  if (edges.some(e => e.len < 1.2)) return null;
+  const box = edges.map(e => bounds(e.pts)); // most roads are nowhere near each other, and it's quick to see
+  for (const e of edges) {
+    const A = box[e.id];
+    for (const n of nodes) if (n.id !== e.a && n.id !== e.b && n.x > A[0] - 0.55 && n.x < A[2] + 0.55 && n.y > A[1] - 0.55 && n.y < A[3] + 0.55 && e.pts.some(p => hypot(p[0] - n.x, p[1] - n.y) < 0.55)) return null;
+    for (const f of edges) {
+      const B = box[f.id]; if (f.id <= e.id || A[0] > B[2] + 0.34 || B[0] > A[2] + 0.34 || A[1] > B[3] + 0.34 || B[1] > A[3] + 0.34) continue;
+      const shared = f.a === e.a || f.a === e.b ? nodes[f.a] : f.b === e.a || f.b === e.b ? nodes[f.b] : null;
+      for (let i = 0; i < e.pts.length; i += 2) for (let j = 0; j < f.pts.length; j += 2) {
+        const p = e.pts[i], o = f.pts[j];
+        if (hypot(p[0] - o[0], p[1] - o[1]) < 0.34 && !(shared && hypot(p[0] - shared.x, p[1] - shared.y) < 0.62)) return null;
+      }
+    }
+  }
+  const world = { W, H, cols, rows, nodes, edges, spec: s, ridge: s.ridge };
   // Highways: a few long ways across. Even numbers run east and west, odd ones north and south, as they should.
   const used = new Set();
   for (let k = 0; k < s.routes; k++) {
@@ -327,11 +329,13 @@ function thread(r, w, down, wild) {
   for (const p of out) for (const e of w.nodes) if (hypot(p[0] - e.x, p[1] - e.y) < 0.52) return null;
   return out;
 }
+function bounds(pts) { let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity; for (const [x, y] of pts) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; } return [l, t, r, b]; }
 // Where a river or railroad meets the roads. Each road may meet it once, well away from its ends and near enough square.
 function cross(w, line, kind) {
   for (const e of w.edges) {
-    let hits = 0;
+    let hits = 0; const [l, t, r, b] = bounds(e.pts), near = line.map(([x0, y0], j) => { const [x1, y1] = line[j + 1] ?? [x0, y0]; return Math.max(x0, x1) > l - 1e-3 && Math.min(x0, x1) < r + 1e-3 && Math.max(y0, y1) > t - 1e-3 && Math.min(y0, y1) < b + 1e-3; }); // the bits of it anywhere near this road
     for (let i = 0; i < e.pts.length - 1; i++) for (let j = 0; j < line.length - 1; j++) {
+      if (!near[j]) continue;
       const h = meet(e.pts[i], e.pts[i + 1], line[j], line[j + 1]);
       if (!h) continue;
       const s = e.cum[i] + (e.cum[i + 1] - e.cum[i]) * h.t;
