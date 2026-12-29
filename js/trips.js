@@ -108,7 +108,7 @@ function build(spec) {
     if (p && met) {
       const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2); // time to be surprised by a barrier, and a couple of minutes to think
       Object.assign(setup, { start: due - Math.ceil(slack), due }); trip = { setup, p, since };
-      if (spec.from !== undefined || (!oneWord(w, setup) && since?.shut.length !== 0)) break; // and an old map has something shut
+      if (spec.from !== undefined || (!oneWord(w, setup) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)))) break; // and an old map has something shut
       spare ??= trip; trip = null;
     }
     back?.();
@@ -179,6 +179,13 @@ function candidates(w, r, { calls = 5, turns = 2 } = {}) {
     seen.push({ from: from.id, first, to: to.id, score: -Math.abs(c - calls) * 1.4 + Math.min(t, turns + 1) * 1.1 + (short ? 1.4 : 0) + (from.town ? 0.6 : 0) + (to.town ? 0 : 0.5) + r() * 0.8 });
   }
   return seen.sort((a, b) => b.score - a.score);
+}
+// Is there anything on the map to go by between waking up and the first junction: a landmark that's still there, a bridge, the tracks or a town?
+function passes(w, { from, first, behind }) {
+  for (let e = w.edges[first], n = other(e, from), at = behind; ; at = 0) {
+    const on = s => (e.b === n ? s : e.len - s) > at, there = m => !m.gone && !m.fresh; if (w.nodes[n].town || e.crossings.some(c => on(c.s)) || w.marks.some(m => there(m) && (m.node === n || (m.edge === e.id && on(m.s))))) return true;
+    if (w.nodes[n].arms.length > 2) return false; e = w.edges[w.nodes[n].arms.find(a => a.edge !== e.id).edge]; n = other(e, n);
+  }
 }
 // Would the same word at every junction do it, all three stamps, with one of the others where there's no road that way? Then you'd never need the map.
 function oneWord(w, setup) {

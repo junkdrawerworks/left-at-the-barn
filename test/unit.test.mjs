@@ -134,9 +134,9 @@ const ahead = ({ w, setup }) => {
   }
 };
 test('when you’ve nodded off you wake with something to go by still to come', () => {
-  for (const b of sets.filter(s => s.nod).map(trip)) {
+  for (const b of [...sets, ...days('2026-12-29', 365).map(daySpec), ...any(2, 200)].filter(s => s.nod).map(trip)) {
     const t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; assert.ok(ahead(b).length > 0, `${b.id}: nothing before the first junction`); assert.ok(Math.abs(t.s / first.len - 0.3) < 1e-9 && t.nodes.length === 0, b.id);
-    t.go(); until(t, t => t.asked); assert.ok(t.t > 5, `${b.id}: asked after ${t.t.toFixed(1)} s`);
+    if (b.id.startsWith('day') || b.id.startsWith('any')) continue; t.go(); until(t, t => t.asked); assert.ok(t.t > 5, `${b.id}: asked after ${t.t.toFixed(1)} s`);
   }
   assert.equal(new Trip(worlds[0], { from: 14, first: 13, to: 1, behind: 0.6 }).nodes.length, 1, 'it’s sleeping through a corner that lets you off it, and not how far on you are');
 });
