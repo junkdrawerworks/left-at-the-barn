@@ -45,7 +45,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 .map .in p { margin: 0 0 6px; font-size: 14.5px; line-height: 1.32; color: var(--soft); }
 .map button { display: flex; align-items: center; gap: 9px; width: calc(100% + 10px); min-height: 44px; margin: 0 -5px; padding: 4px 5px; background: none; border: 0; border-top: 1px solid rgba(120, 90, 40, .2); text-align: left; font-weight: 700; font-size: 15.5px; line-height: 1.15; }
 .map button > span:first-child { flex: 1; min-width: 0; }
-.map button.next > span:first-child::after { content: 'Next'; display: inline-block; margin-left: 7px; padding: 2px 6px 0; border-radius: 3px; background: var(--red); color: var(--cream); font-size: 11px; font-weight: 800; vertical-align: 1px; }
+.map button.next > span:first-child { white-space: pre-wrap; text-wrap: balance; } .map button.next > span:first-child::after { content: 'Next'; display: inline-block; padding: 2px 6px 0; border-radius: 3px; background: var(--red); color: var(--cream); font-size: 11px; font-weight: 800; vertical-align: 1px; }
 .got { display: inline-flex; gap: 3px; flex: none; } .got i { width: 21px; height: 21px; } .got svg { width: 21px !important; height: 21px !important; }
 .st { fill: none; } .st .bg { fill: transparent; stroke: rgba(107, 95, 82, .5); stroke-width: 1.4; stroke-dasharray: 2.4 2.2; } .st .ic { stroke: rgba(107, 95, 82, .45); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 .st.has .bg { fill: var(--k); stroke: var(--k); stroke-dasharray: none; } .st.has .ic { stroke: var(--cream); }

@@ -237,6 +237,13 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
     const now = await first(); for (const k in fresh) assert.deepEqual(now[k], fresh[k], `left while ${doing} (${how}): the next trip isn't a clean start`); await out();
   }
 }
+// The tag on the next trip is beside the last of its title, whichever trip that is. On the narrowest phones it can need a line to itself, and then it starts where the title does.
+for (const width of [320, 360, 390]) {
+  const page = await open('', { viewport: { width, height: 800 }, hasTouch: true }); await page.evaluate(() => document.fonts.ready);
+  const alone = await page.evaluate(() => { const was = document.querySelector('.map .next'), gap = was.textContent.slice(was.textContent.trimEnd().length); return [...document.querySelectorAll('.map button')].filter(b => { const t = b.firstElementChild, r = document.createRange(); if (b !== was) t.textContent += gap; b.classList.add('next'); r.selectNodeContents(t); if (b.scrollWidth > b.clientWidth || getComputedStyle(t, '::after').marginLeft !== '0px') throw new Error(t.textContent); return t.getBoundingClientRect().bottom - r.getBoundingClientRect().bottom > 12; }).map(b => b.firstElementChild.textContent.trim()); });
+  assert.ok(width < 360 ? alone.length < 20 : !alone.length, `${width}: ${alone}`); await page.context().close();
+}
+
 // ---- The card at the end ----
 // One drive of `id`, and what the card made of it. `went` is what's gone wrong by the time they get there: the clock, who woke, a turn round.
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }, having = kept => ({ ...PHONE, extra: `localStorage.getItem('left-at-the-barn.v1') ?? localStorage.setItem('left-at-the-barn.v1', ${JSON.stringify(JSON.stringify({ drove: 3, ...kept }))})` });

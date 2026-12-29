@@ -53,7 +53,7 @@ function home() {
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
-    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.dataset.id = id; b.append(el('span', '', x.title)); b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', () => go(id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
