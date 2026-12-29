@@ -30,8 +30,8 @@ export function openTrip(b, opts = {}) {
   sound.paper();
 }
 export function again() { const strokes = map.copy.strokes; setup(); map.show(built.w, { ...built.copy, strokes, xs: [] }); resize(); start(); $('go').focus({ preventScroll: true }); }
-export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.quiet(); }
-function tidy() { clearTimeout(sureT); unsure(); tickAt = 0; tickHi = false; car.dataset.blink = ''; } // nothing half done goes on into the next trip
+export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
+function tidy() { clearTimeout(sureT); unsure(); screenOn(false); tickAt = 0; tickHi = false; car.dataset.blink = ''; } // nothing half done goes on into the next trip
 function setup() {
   tidy();
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
@@ -50,10 +50,18 @@ function setup() {
 export function setOff() {
   if (phase !== 'plan') return;
   phase = 'drive'; car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
-  sound.wake(); sound.door(); trip.go(); resize(); calls();
+  sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
   const wake = built.nod ? 'Oh good, you’re up. Where are we?' : { baby: 'Everybody in? Shh. Off we go.', dog: 'Everybody in? Dog’s out cold. Off we go.', grandpa: 'He’s asleep already. Off we go.', cat: 'Not a sound from the carrier. Off we go.' }[built.sleeper];
   say(wake);
   $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
+}
+
+// A phone's screen goes dark after half a minute with nobody touching it, and there's plenty of road with nothing to touch.
+let lock = null, wants = 0;
+async function screenOn(v) {
+  const n = ++wants; if (!v) { lock?.release().catch(() => {}); lock = null; return; }
+  if (lock && !lock.released) return;
+  try { const l = await navigator.wakeLock.request('screen'); if (n === wants) lock = l; else l.release().catch(() => {}); } catch { /* there isn't one, or the battery's low: it goes dark when it likes */ }
 }
 
 // ---- The driver, and the back seat ----
@@ -98,7 +106,7 @@ function heard(e) {
 // ---- Buttons ----
 export function call(way) {
   if (phase !== 'drive') return;
-  const same = trip.call === way && !trip.asked;
+  sound.wake(); const same = trip.call === way && !trip.asked;
   if (same) trip.call = null; else trip.say(way);
   sound.tick(true); $('calls').classList.remove('asking'); if (spoke?.hold) hush(); calls();
 }
@@ -187,7 +195,7 @@ function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = 
 // ---- The loop ----
 function start() { stop(); was = performance.now(); paused = false; map.enabled = true; raf = requestAnimationFrame(frame); }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
-export function pause(v) { if (!built || paused === v) return; paused = v; if (v) sound.quiet(); was = performance.now(); }
+export function pause(v) { if (!built || paused === v) return; paused = v; if (v) sound.quiet(); else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
@@ -220,7 +228,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; hush(); unsure(); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; car.style.setProperty('--sign-w', '0px'); tool('hand');
+  phase = 'end'; hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; car.style.setProperty('--sign-w', '0px'); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = Math.floor(trip.due - trip.clock), lateBy = Math.ceil(trip.clock - trip.due), mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(lateBy, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];

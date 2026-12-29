@@ -145,7 +145,7 @@ function soundOn() { sound.setSound(kept.sound); if (kept.sound) sound.wake(); $
 $('menu').addEventListener('click', menu);
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
 $('how').addEventListener('click', how);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.quiet(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else if (car.inCar()) sound.wake(); });
 
 // ---- The car's buttons ----
 // With a finger already on the map, Chromium sends no click for the one that taps a button. So the buttons you drive with work
@@ -199,7 +199,7 @@ async function share(btn, b, mask, day) {
 }
 
 // ---- Off we go ----
-soundOn(); sound.quiet();
+soundOn(); sound.rest();
 const first = idInHash(), here = history.state; // a reload is still where it was
 if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else { home(); heroStart(); }
 if (here?.sheet) back(); // but the sheet it had open is gone

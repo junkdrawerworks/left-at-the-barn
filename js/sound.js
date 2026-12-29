@@ -1,8 +1,8 @@
 // Every noise in the car, made on the spot: no sound files.
-let ac = null, out = null, on = true, bed = null;
+let ac = null, out = null, on = true, bed = null, napT = 0;
 export const setSound = v => { on = v; if (!v) quiet(); };
 export function wake() { // browsers only allow sound after a tap, so this is called from one
-  if (!on) return;
+  if (!on) return; clearTimeout(napT);
   if (!ac) {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return;
     try { ac = new AC(); } catch { return; }
@@ -12,10 +12,11 @@ export function wake() { // browsers only allow sound after a tap, so this is ca
     const e1 = ac.createOscillator(), e2 = ac.createOscillator(), el = ac.createBiquadFilter(), eg = ac.createGain(); e1.type = 'sawtooth'; e2.type = 'triangle'; el.type = 'lowpass'; el.frequency.value = 190; eg.gain.value = 0; e1.connect(el); e2.connect(el); el.connect(eg).connect(out); e1.start(); e2.start();
     bed = { b, e1, e2, el, eg, road: hiss('lowpass', 420, 0.4), stones: hiss('bandpass', 1500, 0.6), rain: hiss('highpass', 2600, 0.3) };
   }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (ac.state !== 'closed') ac.resume().catch(() => {}); // it may be suspended, or on its way there, or 'interrupted', which is what iOS calls it after a phone call
 }
 const ease = (p, v, t = 0.12) => p.setTargetAtTime(v, ac.currentTime, t);
 export function quiet() { if (bed) for (const g of [bed.eg, bed.road.g, bed.stones.g, bed.rain.g]) ease(g.gain, 0, 0.08); }
+export function rest() { quiet(); clearTimeout(napT); napT = setTimeout(() => { if (ac?.state === 'running') ac.suspend().catch(() => {}); }, 1000); } // nobody's in the car: once it's quiet, nothing's left running
 export function drive({ v, gravel, rain }) { // called a few times a second with the car's speed
   if (!ac || !on) return;
   const k = Math.min(1, v / 26), hz = 34 + k * 40; ease(bed.e1.frequency, hz); ease(bed.e2.frequency, hz * 1.5); ease(bed.el.frequency, 130 + k * 170); ease(bed.eg.gain, 0.075 + k * 0.05); ease(bed.road.g.gain, k * 0.09); ease(bed.stones.g.gain, gravel ? 0.03 + k * 0.17 : 0); ease(bed.rain.g.gain, rain ? 0.028 : 0);

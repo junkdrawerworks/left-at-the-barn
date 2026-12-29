@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { base, browser, problems, done, driveOn } from './site.mjs';
 
-async function open(hash, options) {
-  const page = await (await browser.newContext({ serviceWorkers: 'block', ...options })).newPage(); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
+async function open(hash, { extra, ...options }) { // `extra` runs before the page does
+  const page = await (await browser.newContext({ serviceWorkers: 'block', ...options })).newPage(); if (extra) await page.addInitScript(extra); page.setDefaultTimeout(9000); page.on('pageerror', e => problems.push(e.message));
   await page.goto(base + hash); await page.waitForFunction(() => window.barn); return page;
 }
 const trip = page => page.evaluate(() => { const { trip: t, phase } = barn.car.inside; return { phase, state: t.state, call: t.call, pace: t.pace, uturns: t.uturns, nap: Math.round(t.nap) }; });
@@ -54,6 +54,24 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
     if (holding) { await send('touchEnd', [points.pop()]); await pause(); }
   }
   await page.context().close();
+}
+{ // The screen stays on while there's a road to watch, and only then
+  const page = await open('#barlow-1', { ...PHONE, extra: () => {
+    window.locks = 0; Object.defineProperty(navigator, 'wakeLock', { value: { request: async type => { if (window.refuse || type !== 'screen') throw new DOMException('no', 'NotAllowedError'); await 0; locks++; return { released: false, async release() { if (!this.released) locks--; this.released = true; } }; } } });
+    window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.ac = this; } get state() { return window.interrupted ? 'interrupted' : super.state; } async resume() { window.interrupted = false; return super.resume(); } };
+    Object.defineProperty(document, 'hidden', { get: () => !!window.away });
+  } });
+  const locks = async () => { await page.waitForTimeout(80); return page.evaluate(() => locks); }, menu = async n => { await page.tap('#menu'); if (n !== undefined) await page.locator('#page .list button').nth(n).tap(); };
+  const hear = (what, said) => page.waitForFunction(what => ac.state === what, what, { timeout: 3000 }).catch(() => assert.fail(`${said}: the sound's not ${what}`));
+  assert.equal(await locks(), 0); await page.tap('#go'); assert.equal(await locks(), 1, 'off we go'); await hear('running', 'setting off');
+  await page.tap('#over'); assert.equal(await locks(), 1, 'pulled over with the map'); await page.tap('#over'); await menu(); assert.equal(await locks(), 0, 'the menu'); await page.locator('#page .list button').nth(2).tap(); assert.equal(await locks(), 0); await page.getByText('Got it').tap(); assert.equal(await locks(), 1, 'and on again');
+  // A phone call comes in: iOS stops the sound and calls it interrupted. The next tap that means go on brings it back.
+  for (const go of ['[data-way=left]', 'menu']) { await page.evaluate(() => { window.interrupted = true; }); if (go === 'menu') await menu(0); else await page.tap(go); await hear('running', `interrupted, then ${go}`); }
+  // Another app for a minute: the car's stopped, the sound's put away, and both come back.
+  const away = v => page.evaluate(v => { window.away = v; document.dispatchEvent(new Event('visibilitychange')); }, v); await away(true); assert.equal(await locks(), 0, 'out of sight'); await hear('suspended', 'out of sight'); await away(false); await page.getByText('Drive on').tap(); assert.equal(await locks(), 1); await hear('running', 'back again');
+  await menu(1); assert.equal(await locks(), 0, 'starting again, it’s parked'); await page.tap('#go'); assert.equal(await locks(), 1); await driveOn(page, 300); assert.equal(await locks(), 0, 'there'); await page.locator('#after button').nth(1).tap(); await page.tap('#go'); assert.equal(await locks(), 1);
+  await page.waitForTimeout(1200); await hear('running', 'on the way'); await menu(3); await page.waitForTimeout(500); assert.equal(await page.isVisible('#home'), true); assert.equal(await locks(), 0, 'home'); await hear('suspended', 'home');
+  await page.evaluate(() => { window.refuse = true; barn.go('barlow-1'); }); await page.tap('#go'); assert.equal(await locks(), 0); await driveOn(page, 2); assert.equal((await trip(page)).phase, 'drive', 'a phone that won’t is driven just the same'); await page.context().close();
 }
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();
