@@ -36,6 +36,11 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   const page = await open('#barlow-1', { ...PHONE, ...having() }), honk = () => page.evaluate(() => { const { car } = barn, t = car.inside.trip; car.setOff(); car.inside.stop(); const seen = new Set(), b = document.getElementById('bubble'); while (!t.call) { car.tick(1 / 30); if (!b.hidden) seen.add(b.textContent); } return [...seen].join(' / '); }), tip = /There’s No hurry in the menu, if you’d like longer\./;
   assert.match(await honk(), tip); await page.evaluate(() => barn.car.again()); assert.doesNotMatch(await honk(), tip); await page.reload(); await page.waitForFunction(() => window.barn); assert.doesNotMatch(await honk(), tip, 'nor another day'); await page.context().close();
 }
+{ // That's kept beside everything else, and what was kept before there was any such thing is all still there
+  const was = { done: { 'barlow-1': 7, 'lakes-2': 3 }, days: { '2026-12-28': 5 }, sound: false, relaxed: false, last: 'lakes-2', drove: 9 }, page = await open('#barlow-1', { ...PHONE, ...having(was) }), now = () => page.evaluate(() => JSON.parse(localStorage.getItem('left-at-the-barn.v1')));
+  const whole = { ...was, last: 'barlow-1' }; assert.deepEqual(await page.evaluate(() => ({ ...barn.kept })), { ...whole, honked: false }); // the last trip's the one that's open now
+  await page.evaluate(() => { const { car } = barn, t = car.inside.trip; car.setOff(); car.inside.stop(); while (!t.call) car.tick(1 / 30); }); assert.deepEqual(await now(), { ...whole, honked: true }); await page.context().close();
+}
 
 // ---- How it works says what there is ----
 { // On the smallest phone: the miles, No hurry, with its switch, and a way out at the bottom
