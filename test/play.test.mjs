@@ -130,6 +130,15 @@ assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)
   }
   assert.deepEqual(at, [['2:59', false, false, true, 'On time, with 1 minute to spare'], ['3:00', false, false, true, 'On time, just'], ['3:01', true, true, false, 'Late by 1 minute']]);
 }
+// The dial counts from the last junction, straight on or not, which is what it says it does.
+{
+  await page.evaluate(() => barn.go('barlow-4')); const turns = await page.evaluate(() => {
+    const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, out = []; car.setOff(); I.stop(); let way, e = t.e, big = false;
+    for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.asked && !t.call) { const o = t.ways(); car.call(way = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } big = t.ready; car.tick(1 / 30); if (t.e !== e && I.phase === 'drive') { e = t.e; if (big) { I.dials(); out.push([way, document.getElementById('miles').textContent]); } } }
+    return out;
+  });
+  assert.ok(turns.some(([way]) => way === 'straight') && turns.some(([way]) => way !== 'straight'), JSON.stringify(turns)); for (const [way, miles] of turns) assert.equal(miles, '0.0', way); assert.equal(await page.locator('#trip small').textContent(), 'since the junction'); await out();
+}
 // Starting out on gravel: the driver sees everybody in before there's anything to say about the road.
 await page.evaluate(() => barn.go('ridge-1')); await page.tap('#go');
 {

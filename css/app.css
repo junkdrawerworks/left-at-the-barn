@@ -142,7 +142,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 }
 @media (max-width: 379px) { #calls button { gap: 4px; } #calls svg { width: 23px; } }
 @media (max-width: 339px) { #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
-@media (max-width: 359px) { .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
+@media (max-width: 359px) { .dial small { letter-spacing: -.02em; } .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 5px; } #calls button { font-size: 15px; } #gears button { padding: 3px 6px 0; font-size: 13px; } #over, #round { max-width: 50px; } #gears > #ask { width: 59px; padding-inline: 1px; } #pace button { padding: 3px 2px 0; font-size: 12.5px; } }
 @media (min-width: 900px) { .hero { height: 400px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }

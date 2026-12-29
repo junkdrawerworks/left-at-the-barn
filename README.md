@@ -16,7 +16,7 @@
 
 - **Read the note, then the map.** It says where you're going and when you're due. Where you are and where you're headed are circled. Tap the note to fold it away and see the road.
 - **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
-- **Barns, silos, water towers, rivers, tracks and bridges are all where the map says.** So are the curves, the compass on the dash and the miles since your last turn.
+- **Barns, silos, water towers, rivers, tracks and bridges are all where the map says.** So are the curves, the compass on the dash and the miles since the last junction.
 - **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking). They don't have to come from the same drive.
 - **What wakes them:** gravel, railroad tracks taken fast, sudden stops, turning round and being honked at. Go easy over the tracks. They settle again on a smooth road.
 - **Six maps, four trips each.** One's in the rain, one's in the fog, one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to.
