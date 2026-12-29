@@ -32,10 +32,8 @@ export class Trip {
   open() { const o = this.ways(); for (const k in o) if (this.w.edges[o[k]].closed) delete o[k]; return o; }
   next() { // the road after this one, if it's settled
     if (this.node === this.to) return null;
-    const o = this.ways();
-    if (!this.ready) return Object.values(o)[0] ?? null;
-    const e = this.call && o[this.call];
-    return e !== undefined && e !== null && !this.w.edges[e].closed ? e : null;
+    const o = this.ways(), e = this.ready ? o[this.call] : Object.values(o)[0]; // at a bend there's only the one
+    return e !== undefined && !this.w.edges[e].closed ? e : null;
   }
   tell(type, data) { this.events.push({ type, ...data }); }
   take() { const e = this.events; this.events = []; return e; }

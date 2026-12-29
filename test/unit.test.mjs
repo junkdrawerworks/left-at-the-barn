@@ -10,7 +10,7 @@ import { LINES, BACK } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
-import { Scene, LOOKS } from '../js/scene.js';
+import { Scene, LOOKS, dress } from '../js/scene.js';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 }))].map(makeWorld);
@@ -62,6 +62,24 @@ test('all three stamps can be earned every day', () => {
 
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
+});
+
+// ---- Old maps ----
+const old = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2027-01-01', 366).map(daySpec), ...Array.from({ length: 200 }, (_, i) => randomSpec('old' + i, 2))].filter(s => s.old).map(buildTrip);
+test('a road that’s shut can’t be driven into, whichever way you come at it', () => {
+  let none = 0, bends = 0;
+  for (const { id, w, setup } of old) {
+    const shut = w.edges.filter(e => e.closed), ends = shut.flatMap(e => [e.a, e.b]), junctions = ends.filter(n => w.nodes[n].arms.length > 2); if (!shut.length) none++; if (shut.length > 1) bends++;
+    assert.ok(!shut.some(e => e.id === setup.first) && !ends.some(n => w.nodes[n].arms.length === 2 && (n === setup.from || n === setup.to)), id + ': not the road you’re on, nor the one place you’re going');
+    for (const n of new Set(ends)) for (const a of w.nodes[n].arms) {
+      const e = w.edges[a.edge]; if (e.closed) continue; const from = other(e, n);
+      for (const way of ['left', 'straight', 'right', null]) { const t = new Trip(w, { from, first: e.id, to: -1 }); t.s = e.len - 0.02; t.call = way; const next = t.next(); assert.ok(next === null || !w.edges[next].closed, `${id}: ${way} at ${n}`); assert.ok(t.ready, `${id}: a barrier at a bend, where nobody asks`); }
+    }
+    // There's a barrier at each end of it, by the junction, and none in between.
+    const barriers = [...dress(w).grid.values()].flat().filter(it => it.m === mesh('closed')); assert.equal(barriers.length, junctions.length, id);
+    for (const b of barriers) assert.ok(junctions.some(n => Math.hypot(w.nodes[n].x * 135 - b.x, w.nodes[n].y * 135 - b.y) < 20), id);
+  }
+  assert.ok(old.length > 130 && bends > 10, `${old.length} old maps, ${bends} with a bend in the road that’s shut`); assert.ok(none < old.length * 0.12, `${none} of ${old.length} have nothing shut`);
 });
 
 // ---- One trip at a time ----

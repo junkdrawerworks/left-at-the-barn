@@ -326,8 +326,8 @@ export function dress(w) {
     if (c.covered) { put({ x, y, face: c.road, m: mesh('covered'), tunnel: true }); keep(x, y, 16); continue; }
     for (const s of [-1, 1]) { const rail = []; for (let t = -12; t <= 12; t += 3) rail.push([x + dx * t + nx * s * h, y + dy * t + ny * s * h]); put({ x: x + nx * s * h, y: y + ny * s * h, rail }); }
   }
-  // Barriers across a road that's shut.
-  for (const e of w.edges) if (e.closed) for (const s of [0.13, e.len - 0.13]) { const p = along(e, s); put({ x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (s < 1 ? 180 : 0), m: mesh('closed') }); }
+  // Barriers across a road that's shut, where it meets the others and not at the bends in it.
+  for (const e of w.edges) if (e.closed) for (const n of [e.a, e.b]) if (w.nodes[n].arms.length > 2) { const p = along(e, n === e.a ? 0.13 : e.len - 0.13); put({ x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (n === e.a ? 180 : 0), m: mesh('closed') }); }
 
   for (const n of w.nodes) {
     const X = n.x * M, Y = n.y * M;

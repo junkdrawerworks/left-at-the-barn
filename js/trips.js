@@ -124,15 +124,22 @@ function wearFor(w, r, path, s, kind) {
   if (kind.includes('torn')) { const a0 = r.range(0, 6), pts = Array.from({ length: 11 }, (_, i) => { const a = a0 + i / 11 * 6.283, k = r.range(0.42, 0.72); return [spot.x + Math.cos(a) * k, spot.y + Math.sin(a) * k]; }); out.hole = { pts }; }
   return out;
 }
+// Two roads can meet at a bend, where nobody's asked anything. A road that's shut is shut all the way, from one junction to the next, so the barriers stand where somebody can say so.
+function stretch(w, id) {
+  const out = [id];
+  for (const end of ['a', 'b']) for (let e = w.edges[id], n = e[end]; w.nodes[n].arms.length === 2;) { e = w.edges[w.nodes[n].arms.find(a => a.edge !== e.id).edge]; n = other(e, n); out.push(e.id); }
+  return out;
+}
 // Thirteen years of changes the map knows nothing about: a road shut, a road built, and things put up and taken down.
 function age(w, r, s) {
   // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round.
-  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy';
+  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy', at = id => [w.edges[id].a, w.edges[id].b];
   for (const id of r.shuffle((plan?.path ?? []).slice(1, -1)).sort((a, b) => hwy(a) - hwy(b))) {
-    w.edges[id].closed = true; const p = par(w, s);
-    if (p && p.minutes < was * 1.7 && p.calls > 1) break; delete w.edges[id].closed;
+    const shut = stretch(w, id); if (shut.includes(s.first) || (w.nodes[s.to].arms.length === 2 && shut.some(e => at(e).includes(s.to)))) continue; // not the one you're on, and not past the door
+    for (const e of shut) w.edges[e].closed = true; const p = par(w, s);
+    if (p && p.minutes < was * 1.7 && p.calls > 1) break; for (const e of shut) delete w.edges[e].closed;
   }
-  const p = par(w, s), on = new Set(p?.path), nodes = new Set([...on].flatMap(e => [w.edges[e].a, w.edges[e].b]));
+  const p = par(w, s), on = new Set(p?.path), nodes = new Set([...on].flatMap(at));
   const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !e.closed && e.cls !== 'hwy' && e.id !== s.first && (nodes.has(e.a) !== nodes.has(e.b) || nodes.has(e.a))));
   for (const e of add) { if (w.nodes[e.a].arms.length < 3 || w.nodes[e.b].arms.length < 3) continue; e.unmapped = true; if (e.cls === 'gravel') e.cls = 'road'; break; }
   const free = r.shuffle(w.marks.filter(m => m.node !== s.to));
