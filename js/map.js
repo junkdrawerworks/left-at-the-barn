@@ -24,7 +24,7 @@ export class PaperMap {
     this.buttons = []; // the middles of the round ones that sit on the map
     this.pad = { l: 0, r: 0, t: 0, b: 0 }; // what's under a notch: the paper can lie there, but it's laid out in the rest
     this.hands = new Map();
-    this.enabled = true; this.pens = [];
+    this.enabled = true; this.pens = []; this.due = 0;
     this.listen();
   }
   // The county, and what's drawn on this copy of the map: the trip's circles, the reader's pencil and penny.
@@ -153,7 +153,7 @@ export class PaperMap {
         this.down = { p, t: performance.now(), moved: false };
         if (this.mode === 'pencil' && !e.button) this.stroke = [this.toMap(...p)];
         else if (!e.button && this.onPenny(p, 24)) { const q = this.toScreen(...this.copy.penny); this.down.slides = { was: this.copy.penny, from: [q[0] - p[0], q[1] - p[1]], to: e.pointerType === 'mouse' ? null : [0, -LIFT], far: 0 }; }
-      } else { this.finish(SLIP); this.drop(SLIP); this.down = null; this.grip = this.pinch(); this.draw(); } // a second finger, or the side of your hand: what's drawn stays drawn, unless it's only the start of a pinch
+      } else { this.finish(SLIP); this.drop(SLIP); this.down = null; this.grip = this.pinch(); this.soon(); } // a second finger, or the side of your hand: what's drawn stays drawn, unless it's only the start of a pinch
     });
     cv.addEventListener('pointermove', e => {
       if (!this.hands.has(e.pointerId)) return;
@@ -162,20 +162,20 @@ export class PaperMap {
       if (this.hands.size === 1) {
         if (this.down && !this.down.moved && Math.hypot(p[0] - this.down.p[0], p[1] - this.down.p[1]) < 7) return;
         if (this.down) this.down.moved = true;
-        if (this.down?.slides) { this.slidePenny(p); this.draw(); return; }
-        if (this.stroke) { const m = this.toMap(...p), l = this.stroke[this.stroke.length - 1]; if (Math.hypot(m[0] - l[0], m[1] - l[1]) * this.view.k > 2.5) this.stroke.push(m); this.draw(); return; }
+        if (this.down?.slides) { this.slidePenny(p); this.soon(); return; }
+        if (this.stroke) { const m = this.toMap(...p), l = this.stroke[this.stroke.length - 1]; if (Math.hypot(m[0] - l[0], m[1] - l[1]) * this.view.k > 2.5) this.stroke.push(m); this.soon(); return; }
         const a = this.toMap(...was), b = this.toMap(...p); this.lying = null;
-        this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
+        this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.soon();
       } else if (this.hands.size === 2 && this.grip) {
         const g = this.pinch(), g0 = this.grip; this.lying = null;
         this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, g0.k * g.d / g0.d));
         let turn = g.a - g0.a; turn = ((turn + 540) % 360) - 180;
         if (g0.free || Math.abs(turn) > 14) { if (!g0.free) { g0.free = true; g0.a += Math.sign(turn) * 14; turn = g.a - g0.a; } this.view.rot = g0.rot + turn; }
-        const [mx, my] = this.toMap(...g.m); this.view.x += g0.at[0] - mx; this.view.y += g0.at[1] - my; this.settle(); this.draw();
+        const [mx, my] = this.toMap(...g.m); this.view.x += g0.at[0] - mx; this.view.y += g0.at[1] - my; this.settle(); this.soon();
       }
     });
     const up = e => {
-      if (!this.hands.delete(e.pointerId)) return;
+      if (!this.hands.delete(e.pointerId)) return; if (this.due) this.draw(); // it's caught up with the finger before anything's made of where that was
       if (this.hands.size === 1) { this.grip = null; this.down = null; this.square(); return; }
       if (this.hands.size) { if (this.hands.size === 2) this.grip = this.pinch(); return; } // one of three has gone: the two that are left take hold where they are
       this.drop(e.type === 'pointerup' ? 0 : SLIP); const d = this.down; this.down = null; this.grip = null;
@@ -189,7 +189,7 @@ export class PaperMap {
       e.preventDefault(); this.stop(); this.lying = null;
       const p = spot(e), a = this.toMap(...p);
       this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, this.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))));
-      const b = this.toMap(...p); this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
+      const b = this.toMap(...p); this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.soon();
     }, { passive: false });
   }
   pinch() { const [a, b] = [...this.hands.values()]; const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), a: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, m, at: this.toMap(...m), k: this.view.k, rot: this.view.rot }; }
@@ -199,8 +199,9 @@ export class PaperMap {
     if (Math.abs(this.view.rot - near) < 9) this.move({ rot: near }); else this.measure();
   }
 
+  soon() { this.due ||= requestAnimationFrame(() => this.draw()); } // two fingers say where they are twice as often as there's anything to see, so what they've done is drawn once a frame
   draw() {
-    if (!this.w || !this.cw) return;
+    cancelAnimationFrame(this.due); this.due = 0; if (!this.w || !this.cw) return;
     const { c, d, view: v } = this;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.cv.width, this.cv.height);

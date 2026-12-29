@@ -287,8 +287,8 @@ function frame(now) {
   if (paused || document.hidden) return;
   const live = phase === 'drive' || phase === 'there';
   if (live) tick(dt); else idle += dt;
-  // Parked, the view hardly changes, so it's drawn a few times a second; on the road, every frame.
-  beat += dt; if (!live && beat < 0.08) return; beat = 0;
+  // Parked, the view hardly changes, so it's drawn a few times a second. Stopped on the way it's about twenty, unless there's somebody coming, and on the move it's every frame.
+  const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length; beat += dt; if (beat < (!live ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
   // If it's taking too long to draw, it's drawn less sharp, before this frame and not after it: changing the size wipes the glass.
   if (frames === 45) { const each = cost / frames; cost = frames = 0; if (each > 13 && sharp > 1) { sharp = most = Math.max(1, sharp - 0.4); const b = $('view').getBoundingClientRect(); scene.resize(b.width, b.height, sharp); } }
   const t0 = performance.now(); draw(); if (live) dials();

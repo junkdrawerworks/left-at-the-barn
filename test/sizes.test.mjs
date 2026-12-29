@@ -156,6 +156,13 @@ for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [667, 375], [8
   }));
   assert.deepEqual(slow, { wide: [720, 576, 432, 360], blank: [], next: 360, css: 360 }); await page.context().close();
 }
+{ // On the move the road's drawn every frame. Stopped, with nobody coming, it's about twenty times a second, and it's every frame again as soon as they've set off
+  const page = await phone(360, 740); await page.evaluate(() => { Math.random = () => 0.99; barn.go('barlow-1'); const { scene } = barn.car.inside, draws = scene.render; window.drawn = 0; scene.render = function (...a) { window.drawn++; draws.apply(this, a); }; });
+  const count = secs => page.evaluate(secs => new Promise(done => { const from = performance.now(), was = window.drawn; let frames = 0; const go = now => { if (now - from < secs * 1000) { frames++; requestAnimationFrame(go); } else done([window.drawn - was, frames]); }; requestAnimationFrame(go); }), secs), moving = going => page.waitForFunction(going => !!barn.car.inside.trip.v === going, going);
+  await page.tap('#go'); await moving(true); let [n, frames] = await count(0.5); assert.ok(n >= frames - 2, `on the move, ${n} of ${frames}`);
+  await page.tap('#over'); await moving(false); await page.waitForTimeout(700); [n, frames] = await count(1); assert.ok(n > 5 && n < 26 && n < frames * 0.75, `stopped, ${n} of ${frames}`);
+  await page.tap('#over'); await moving(true); [n, frames] = await count(0.5); assert.ok(n >= frames - 2, `off again, ${n} of ${frames}`); await page.context().close();
+}
 { // What the haze has hidden isn't drawn, but a landmark always is, and so is anything with a light on it
   const page = await phone(390, 844), faded = await page.evaluate(() => { const { car } = barn, { scene } = car.inside, draws = scene.mesh, seen = { landmark: 0, light: 0, neither: 0 }; scene.mesh = function (it, haze, f) { if (haze >= 0.97) seen[it.mark !== undefined || it.town ? 'landmark' : it.m.lamps || it.m.beam ? 'light' : 'neither']++; draws.call(this, it, haze, f); }; for (const id of ['ridge-2', 'lakes-1']) { barn.go(id); car.setOff(); car.inside.stop(); for (let i = 0; i < 1800; i++) { if (car.inside.trip.asked && !car.inside.trip.call) car.call(Object.keys(car.inside.trip.open())[0]); car.tick(1 / 30); if (i % 30 === 0) car.inside.draw(); } } scene.mesh = draws; return [seen.landmark > 5, seen.neither]; });
   assert.deepEqual(faded, [true, 0]); await page.context().close();

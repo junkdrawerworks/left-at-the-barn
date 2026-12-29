@@ -101,6 +101,19 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   // By keyboard, it goes down where the cross is and comes up again.
   await page.focus('#map'); await page.keyboard.press('Shift'); await page.keyboard.press('Enter'); assert.ok(near(await at(), await page.evaluate(() => [barn.car.map.ox, barn.car.map.oy]))); await page.keyboard.press('Enter'); assert.equal(await at(), null); await page.context().close();
 }
+{ // However often fingers say where they are, the map's drawn once a frame, and by the time they've let go it's where they left it
+  const page = await open('#barlow-1', PHONE), { each, caught } = await page.evaluate(async () => {
+    const { map, stop } = barn.car.inside, cv = document.getElementById('map'), b = cv.getBoundingClientRect(), draw = map.draw, frame = () => new Promise(requestAnimationFrame), each = {}; let n = 0; stop(); map.draw = function () { n++; draw.call(this); };
+    const send = (type, id, x, y) => cv.dispatchEvent(new PointerEvent('pointer' + type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, bubbles: true, clientX: b.left + x, clientY: b.top + y })), run = async (what, move) => { await frame(); await frame(); each[what] = new Set(); for (let i = 1; i <= 12; i++) { n = 0; move(i); await frame(); each[what].add(n); } };
+    send('down', 1, 170, 200); send('down', 2, 220, 260); await run('two fingers', i => { send('move', 1, 170 - i * 2, 200 - i * 3); send('move', 2, 220 + i * 2, 260 + i * 3); });
+    send('move', 1, 60, 90); send('move', 2, 300, 330); send('up', 1, 60, 90); send('up', 2, 300, 330); const left = cv.toDataURL(); draw.call(map); const caught = [left === cv.toDataURL(), map.view.k > map.fitK * 2];
+    send('down', 1, 170, 200); await run('one', i => { for (let k = 0; k < 4; k++) send('move', 1, 170 + i * 8 + k * 2, 200); }); send('up', 1, 280, 200);
+    await run('a wheel', () => { for (let k = 0; k < 3; k++) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 20, clientX: b.left + 150, clientY: b.top + 150, bubbles: true, cancelable: true })); });
+    barn.car.useTool('pencil'); send('down', 1, 100, 200); await run('the pencil', i => { for (let k = 0; k < 4; k++) send('move', 1, 100 + i * 12 + k * 3, 200); }); send('up', 1, 260, 200);
+    return { each: Object.fromEntries(Object.entries(each).map(([k, v]) => [k, [...v]])), caught };
+  });
+  assert.deepEqual(each, { 'two fingers': [1], one: [1], 'a wheel': [1], 'the pencil': [1] }); assert.deepEqual(caught, [true, true]); await page.context().close();
+}
 { // A button for a trip goes down before the trip's worked out, however long that takes, and it's only opened once. `held` keeps the next frame from coming
   const page = await open('', { ...PHONE, extra: () => { window.held = null; const next = requestAnimationFrame, drop = cancelAnimationFrame, ids = new Map(); let n = 0; window.requestAnimationFrame = f => { if (!held) return next(f); held.set(--n, f); return n; }; window.cancelAnimationFrame = id => { held?.delete(id); drop(ids.get(id) ?? id); }; window.release = () => { const l = held; held = null; for (const [id, f] of l) ids.set(id, next(f)); }; window.ears = 0; window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); ears++; } }; } });
   const look = sel => page.evaluate(sel => { const b = document.querySelector(sel), s = getComputedStyle(b); return [b.classList.contains('down'), s.transform !== 'none', s.filter !== 'none' || s.backgroundColor !== 'rgba(0, 0, 0, 0)']; }, sel), at = () => page.evaluate(() => [barn.car.inside.built?.id ?? null, history.length, document.querySelectorAll('.down').length]), hold = () => page.evaluate(() => { window.held = new Map(); }), release = async id => { await page.evaluate(() => { release(); }); await page.waitForFunction(id => barn.car.inside.built?.id === id, id); await page.waitForTimeout(100); };
