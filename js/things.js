@@ -11,6 +11,8 @@ class Mesh {
   }
   // Everything in it, in an order to paint it in. Worked out the first time it's wanted.
   get order() { return this.sorted ??= order([...this.faces, ...this.struts, ...['wheel', 'board'].filter(k => this[k]).map(k => ({ [k]: this[k], at: this[k].at })), ...(this.trees ?? []).map(([x, y]) => ({ tree: true, at: [x, y, 0] }))]); }
+  // The ground it covers: from x to x and from y to y, going by whatever's lower than your head.
+  get foot() { if (!this.under) { const low = [...this.faces.flatMap(f => f.p), ...this.struts.flatMap(s => [s.a, s.b]), ...(this.trees ?? []).map(t => [...t, 0])].filter(p => p[2] < 3), x = low.map(p => p[0]), y = low.map(p => p[1]); this.under = [Math.min(...x), Math.max(...x), Math.min(...y), Math.max(...y)]; } return this.under; }
   strut(a, b, w, c, o = {}) { this.struts.push({ a, b, w, c: hex(c), ...o }); this.tall = Math.max(this.tall, a[2], b[2]); return this; }
   // A box standing on z: its middle at x, y. Faces wind so their normals point out. Anything above your eyes is seen from underneath, too.
   box(x, y, z, w, d, h, c, top = c) {

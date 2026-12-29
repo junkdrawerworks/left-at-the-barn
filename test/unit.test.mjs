@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { makeWorld, ways, other, norm, distances } from '../js/world.js';
+import { makeWorld, ways, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict } from '../js/lines.js';
@@ -375,4 +375,31 @@ test('the wires overhead are wires, however close they come', () => {
   let n = 0;
   for (const { w, setup, id } of sets.map(trip)) for (const q of inked(eye(w), 'wire', new Trip(w, setup).pose())) for (const [i, j] of [[0, 6], [2, 4]]) if (onGlass(q.slice(i, i + 2)) && ++n) assert.ok(Math.hypot(q[i] - q[j], q[i + 1] - q[j + 1]) < 14, `${id}: ${Math.hypot(q[i] - q[j], q[i + 1] - q[j + 1])} across`);
   assert.ok(n > 200, String(n));
+});
+// Everything beside the roads of a county, by name, with the points where it meets the ground, and how far any point is from the edge of a road, the river or the track.
+const survey = w => {
+  const set = dress(w), names = new Map(Object.keys(MESH).flatMap(k => Array.from({ length: 12 }, (_, v) => [mesh(k, v), k]))), squares = new Map(), key = (x, y) => Math.floor(x / 20) + ',' + Math.floor(y / 20);
+  const lay = (line, half, what) => line?.slice(1).forEach((b, i) => { for (const k of new Set([-20, 0, 20].flatMap(x => [-20, 0, 20].map(y => key(b[0] + x, b[1] + y))))) { if (!squares.has(k)) squares.set(k, []); squares.get(k).push([line[i], b, half, what]); } });
+  for (const r of set.roads) lay(r.line, r.half, 'a road'); lay(set.river, 8, 'the river'); lay(set.rail, 3, 'the track');
+  const off = ([x, y], where) => Math.min(99, ...(squares.get(key(x, y)) ?? []).filter(l => l[3] === where).map(([a, b, half]) => { const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t) - half; }));
+  const things = [...set.grid.values()].flat().map(it => {
+    const a = (it.face ?? 0) * Math.PI / 180, at = (u, v) => [it.x + u * Math.cos(a) + v * Math.sin(a), it.y + u * Math.sin(a) - v * Math.cos(a)], wide = it.sign ? 2.8 : it.town ? Math.max(4.6, it.town.name.length * 0.62 + 1.4) / 2 : 0;
+    const low = (it.m?.faces ?? []).flatMap(f => f.p).concat((it.m?.struts ?? []).flatMap(s => [s.a, s.b])).filter(p => p[2] < 3);
+    return { it, name: it.tree ?? (it.wire ? 'pole' : it.rail ? 'railing' : names.get(it.m) ?? (it.sign ? 'sign' : 'town board')), at, points: it.rail ?? (low.length ? low.map(p => at(p[0], p[1])) : wide ? [at(-wide, 0), at(wide, 0)] : [[it.x, it.y]]) };
+  });
+  return { set, things, off };
+};
+test('nothing stands on a road, on the track, in the water or in somebody’s house', () => {
+  const wrong = [], count = {};
+  for (const w of [...worlds.slice(0, 6), ...days('2027-01-05', 6).map(d => buildTrip(daySpec(d)).w)]) {
+    const { things, off } = survey(w), houses = things.filter(t => t.name === 'house' || t.name === 'shop'), say = (t, where) => wrong.push(`${w.seed}: a ${t.name} at ${t.it.x | 0}, ${t.it.y | 0} is in ${where}`);
+    for (const t of things) {
+      count[t.name] = (count[t.name] ?? 0) + 1; if (t.name === 'covered' || t.name === 'closed') continue; // which are meant to be
+      for (const where of ['a road', 'the river', 'the track']) if (!(where === 'the river' && t.it.rail) && t.points.some(p => off(p, where) < 0)) say(t, where);
+      if (t.name === 'crossbuck' && off([t.it.x, t.it.y], 'the track') < 1.4) say(t, 'the way of a train');
+      if (!t.it.rail && t.points.some(([x, y]) => w.lakes.some(l => inside(l.pts, x / 135, y / 135)))) say(t, 'a lake');
+      const [hw, hd] = [3.6, 3.2]; for (const h of houses) if (h !== t && Math.hypot(h.it.x - t.it.x, h.it.y - t.it.y) < 14 && t.points.some(([x, y]) => { const a = h.it.face * Math.PI / 180, dx = x - h.it.x, dy = y - h.it.y; return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) < hw && Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) < hd; })) say(t, `a ${h.name}`);
+    }
+  }
+  assert.deepEqual(wrong, []); for (const [k, least] of Object.entries({ house: 900, shop: 60, pole: 900, bale: 2000, heifer: 2000, crossbuck: 60, mailbox: 250, railing: 200, 'town board': 150, sign: 150, oak: 2000 })) assert.ok(count[k] > least, `${count[k]} of ${k}`); // and it's not because there's nothing there
 });

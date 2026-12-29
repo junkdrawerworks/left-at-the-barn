@@ -357,7 +357,6 @@ export function inside(poly, x, y) {
   }
   return c;
 }
-export const inWoods = (w, x, y) => w.woods.some(b => inside(b.pts, x, y));
 
 // Along a road: the point s miles from its a end, and which way it's heading there.
 export function along(e, s) {

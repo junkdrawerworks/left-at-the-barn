@@ -1,5 +1,5 @@
 // The view through the windshield: a flat county in perspective, painted back to front on a plain canvas.
-import { inWoods, inside, along, norm, bearing } from './world.js';
+import { inside, along, norm, bearing } from './world.js';
 import { M } from './trip.js';
 import { mesh, beyond, paintTree, TREES, TREE_H, hex } from './things.js';
 import { rng, hash } from './rng.js';
@@ -258,7 +258,7 @@ export class Scene {
   name(it, dark, air) { // a town's name: on its water tower, or on the board as you drive in
     const c = this.c;
     if (it.town.tower) { const p = this.at(it.x, it.y, 18.4); if (!p) return; const k = this.f / p[2]; if (k < 1.1) return; c.fillStyle = css(mix(hex('#2f2a26'), air, dark)); c.font = `800 ${Math.min(2.5 * k, 13 * k / it.town.name.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.town.name.toUpperCase(), p[0], p[1]); return; }
-    this.stand(it, 2.7, Math.max(4.6, it.town.name.length * 0.62 + 1.4), 2.3, '#8b6844', dark, air, (k, w) => {
+    this.stand(it, 2.7, plate(it.town.name), 2.3, '#8b6844', dark, air, (k, w) => {
       if (w < 14) { c.fillRect(w * -0.36, -0.62 * k, w * 0.72, 0.6 * k); return; }
       c.textAlign = 'center'; c.font = `800 ${1.05 * k}px Overpass, sans-serif`; c.fillText(it.town.name, 0, -0.3 * k); c.font = `600 ${0.55 * k}px Overpass, sans-serif`; c.fillText(`POP. ${it.town.pop}`, 0, 0.62 * k);
     });
@@ -291,11 +291,29 @@ export class Scene {
 }
 
 // Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
+// Do two plots of ground touch? They don't if there's a side of one with all of the other beyond it.
+const overlap = (a, b) => ![[a, b], [b, a]].some(([p, q]) => p.some(([x, y], i) => { const [u, v] = p[(i + 1) % 4], [s, t] = p[(i + 2) % 4], side = (m, n) => (m - x) * (v - y) - (n - y) * (u - x), own = side(s, t); return q.every(([m, n]) => side(m, n) * own <= 0); }));
+const plate = name => Math.max(4.6, name.length * 0.62 + 1.4); // how wide a town's board is
 export function dress(w) {
   const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [] };
   const put = it => { const k = Math.floor(it.x / B) * 4096 + Math.floor(it.y / B); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); };
-  const taken = new Set(), cell = (x, y) => Math.floor(x / 7) * 65536 + Math.floor(y / 7);
+  const boxed = list => list.map(({ pts }) => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]); return { pts, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; }), within = list => (x, y) => { x /= M; y /= M; return list.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && inside(b.pts, x, y)); };
+  const wet = within(boxed(w.lakes)), wood = within(boxed(w.woods)), taken = new Set(), cell = (x, y) => Math.floor(x / 7) * 65536 + Math.floor(y / 7);
   const keep = (x, y, rad) => { for (let a = -rad; a <= rad; a += 6) for (let b = -rad; b <= rad; b += 6) taken.add(cell(x + a, y + b)); };
+  // What's on the ground already, looked up a square at a time. The next thing goes where there's room for it: not on a road or the track, not in the water, and not in anything that got there first.
+  const S = 24, runs = new Map(), stood = new Map();
+  const file = (map, pts, pad, v) => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]); for (let i = Math.floor((Math.min(...x) - pad) / S); i <= (Math.max(...x) + pad) / S; i++) for (let j = Math.floor((Math.min(...y) - pad) / S); j <= (Math.max(...y) + pad) / S; j++) { const k = i * 4096 + j; if (!map.has(k)) map.set(k, []); map.get(k).push(v); } };
+  const lay = (line, half, what) => { for (let i = 1; i < line.length; i++) file(runs, [line[i - 1], line[i]], half + 8, { a: line[i - 1], b: line[i], half, what }); };
+  const gap = (x, y, only) => { // how far it is to the edge of the nearest of them, up to 8 metres
+    let best = 8; for (const { a, b, half, what } of runs.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if (only && what !== only) continue; const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); best = Math.min(best, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t) - half); }
+    return best;
+  };
+  const plot = (it, [x0, x1, y0, y1] = it.m.foot, pad = 0.4) => { const fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD); return [[x0 - pad, y0 - pad], [x1 + pad, y0 - pad], [x1 + pad, y1 + pad], [x0 - pad, y1 + pad]].map(([a, b]) => [it.x + a * fc + b * fs, it.y + a * fs - b * fc]); };
+  const stake = q => { file(stood, q, 0, q); return true; }, free = q => {
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if ([...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => gap(x, y) < 0.3 || wet(x, y))) return false;
+    const seen = new Set(); file({ has: () => true, get: k => ({ push: () => { for (const o of stood.get(k) ?? []) seen.add(o); } }) }, q, 0); return ![...seen].some(o => overlap(o, q));
+  };
+  const place = it => { const q = plot(it); if (!free(q)) return false; put(it); return stake(q); }; // puts it there, if there's room
   const resample = (pts, step) => {
     const out = []; let run = 0; const L = pts.map(p => [p[0] * M, p[1] * M]);
     for (let i = 0; i < L.length - 1; i++) { const [ax, ay] = L[i], [bx, by] = L[i + 1], l = Math.hypot(bx - ax, by - ay); if (!l) continue; const nx = -(by - ay) / l, ny = (bx - ax) / l; for (; run < l; run += step) { const t = run / l; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny]); } run -= l; }
@@ -308,60 +326,64 @@ export function dress(w) {
     const road = { e, cls: e.cls, half, line, dash: [], a: 2, b: line.length - 3, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
     for (const p of line) { road.x0 = Math.min(road.x0, p[0]); road.x1 = Math.max(road.x1, p[0]); road.y0 = Math.min(road.y0, p[1]); road.y1 = Math.max(road.y1, p[1]); keep(p[0], p[1], 6); }
     if (e.cls !== 'gravel') { const fine = resample(e.pts, 3); for (let i = 5; i < fine.length - 6; i += e.cls === 'hwy' ? 4 : 3) { const a = fine[i], b = fine[i + 1], h = 0.13; road.dash.push([[a[0] - a[2] * h, a[1] - a[3] * h], [b[0] - b[2] * h, b[1] - b[3] * h], [b[0] + b[2] * h, b[1] + b[3] * h], [a[0] + a[2] * h, a[1] + a[3] * h]]); } }
-    set.roads.push(road);
+    set.roads.push(road); lay(line, half, 'road');
   }
   // Where roads meet, the best of them carries on across.
   for (const n of w.nodes) { const cls = ['hwy', 'road', 'gravel'].find(k => n.arms.some(a => w.edges[a.edge].cls === k)), R = 6.4; set.pads.push({ x: n.x * M, y: n.y * M, cls, pts: Array.from({ length: 12 }, (_, i) => [n.x * M + Math.cos(i / 12 * 6.283) * R, n.y * M + Math.sin(i / 12 * 6.283) * R]) }); }
-  if (w.river) { set.river = resample(w.river.pts, 9); for (const p of set.river) keep(p[0], p[1], 14); }
+  if (w.river) { set.river = resample(w.river.pts, 9); lay(set.river, 8, 'river'); for (const p of set.river) keep(p[0], p[1], 14); }
   if (w.rail) {
-    set.rail = resample(w.rail.pts, 9); for (const p of set.rail) keep(p[0], p[1], 7);
-    for (const p of resample(w.rail.pts, 1.7)) set.ties.push([[p[0] - p[2] * 1.7 - p[3] * 0.25, p[1] - p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 - p[3] * 0.25, p[1] + p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 + p[3] * 0.25, p[1] + p[3] * 1.7 - p[2] * 0.25], [p[0] - p[2] * 1.7 + p[3] * 0.25, p[1] - p[3] * 1.7 - p[2] * 0.25]]);
+    set.rail = resample(w.rail.pts, 9); lay(set.rail, 3, 'rail'); for (const p of set.rail) keep(p[0], p[1], 7);
+    for (const p of resample(w.rail.pts, 1.7)) if ([-1.7, 0, 1.7].every(o => gap(p[0] + p[2] * o, p[1] + p[3] * o, 'road') > 0)) set.ties.push([[p[0] - p[2] * 1.7 - p[3] * 0.25, p[1] - p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 - p[3] * 0.25, p[1] + p[3] * 1.7 + p[2] * 0.25], [p[0] + p[2] * 1.7 + p[3] * 0.25, p[1] + p[3] * 1.7 - p[2] * 0.25], [p[0] - p[2] * 1.7 + p[3] * 0.25, p[1] - p[3] * 1.7 - p[2] * 0.25]]);
   }
   for (const l of w.lakes) set.lakes.push([l.pts.map(p => [p[0] * M, p[1] * M]), l.pts.map(p => [(l.x + (p[0] - l.x) * 1.07) * M, (l.y + (p[1] - l.y) * 1.07) * M])]);
   for (const b of w.woods) set.woods.push(b.pts.map(p => [p[0] * M, p[1] * M]));
 
   // The landmarks, where the map says they are.
-  for (const m of w.marks) if (!m.gone) { const me = mesh(m.kind); put({ x: m.x * M, y: m.y * M, face: m.face, m: me, far: me.tall > 30 ? 620 : 460, mark: m.id }); keep(m.x * M, m.y * M, me.r + 3); }
+  for (const m of w.marks) if (!m.gone) { const me = mesh(m.kind), it = { x: m.x * M, y: m.y * M, face: m.face, m: me, far: me.tall > 30 ? 620 : 460, mark: m.id }; put(it); stake(plot(it)); keep(m.x * M, m.y * M, me.r + 3); }
   // Bridges and crossings.
   for (const e of w.edges) for (const c of e.crossings) {
     const x = c.x * M, y = c.y * M, dx = Math.sin(c.road * RAD), dy = -Math.cos(c.road * RAD), nx = -dy, ny = dx, h = (e.cls === 'hwy' ? 4.6 : 3.8) + 0.3;
-    if (c.kind === 'rail') { for (const s of [-1, 1]) put({ x: x + dx * s * 6 + nx * s * -(h + 1.3), y: y + dy * s * 6 + ny * s * -(h + 1.3), face: norm(c.road + (s > 0 ? 0 : 180)), m: mesh('crossbuck') }); continue; }
-    if (c.covered) { put({ x, y, face: c.road, m: mesh('covered'), tunnel: true }); keep(x, y, 16); continue; }
+    if (c.kind === 'rail') { // the lights stand back from the track, however slantwise it comes over
+      for (const s of [-1, 1]) for (let t = 6; ; t += 0.5) { const p = along(e, c.s + s * t / M), it = { x: p.x * M + p.dy * s * (h + 1.3), y: p.y * M - p.dx * s * (h + 1.3), face: bearing(p.dx * s, p.dy * s), m: mesh('crossbuck') }; if (gap(it.x, it.y, 'rail') < 1.5 && t < 30) continue; put(it); stake(plot(it)); break; }
+      continue;
+    }
+    if (c.covered) { const it = { x, y, face: c.road, m: mesh('covered'), tunnel: true }; put(it); stake(plot(it)); keep(x, y, 16); continue; }
     // The railings, in short lengths, so each is behind or in front of whatever's crossing. They bend with the road.
     const post = (t, s) => { const p = along(e, c.s + t / M); return [p.x * M - p.dy * s * h, p.y * M + p.dx * s * h]; }; for (const s of [-1, 1]) for (let t = -12; t < 12; t += 6) { const rail = [t, t + 3, t + 6].map(t => post(t, s)); put({ x: rail[1][0], y: rail[1][1], rail }); }
   }
   // Barriers across a road that's shut, where it meets the others and not at the bends in it.
-  for (const e of w.edges) if (e.closed) for (const n of [e.a, e.b]) if (w.nodes[n].arms.length > 2) { const p = along(e, n === e.a ? 0.13 : e.len - 0.13); put({ x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (n === e.a ? 180 : 0), m: mesh('closed') }); }
+  for (const e of w.edges) if (e.closed) for (const n of [e.a, e.b]) if (w.nodes[n].arms.length > 2) { const p = along(e, n === e.a ? 0.13 : e.len - 0.13); const it = { x: p.x * M, y: p.y * M, face: bearing(p.dx, p.dy) + (n === e.a ? 180 : 0), m: mesh('closed') }; put(it); stake(plot(it)); }
 
   for (const n of w.nodes) {
     const X = n.x * M, Y = n.y * M;
-    for (const a of n.arms) { // looking out along each arm
-      const dx = Math.sin(a.bearing * RAD), dy = -Math.cos(a.bearing * RAD), nx = -dy, ny = dx;
-      const board = (d, off, what) => { // beside the road `d` metres out, round whatever bend it takes, and square on to it: on the right as you come in
+    for (const a of n.arms) {
+      const board = (d, off, wide, what) => { // beside the road `d` metres out, round whatever bend it takes, and square on to it: on the right as you come in
         const e = w.edges[a.edge], out = e.a === n.id ? 1 : -1, p = along(e, out > 0 ? d / M : e.len - d / M), b = bearing(p.dx * out, p.dy * out), x = p.x * M - Math.cos(b * RAD) * off, y = p.y * M - Math.sin(b * RAD) * off;
-        put({ x, y, face: b, m: { faces: [], struts: [], r: 4, tall: 6 }, ...what }); keep(x, y, 5);
+        const it = { x, y, face: b, m: { faces: [], struts: [], r: 4, tall: 6 }, ...what }; put(it); stake(plot(it, [-wide / 2, wide / 2, 0, 0])); keep(x, y, 5);
       };
-      if (n.arms.length > 2 && w.signs) { const sign = signFor(w, n, a); if (sign.length) board(34, 8.4, { sign }); }
-      if (!n.town) continue;
-      board(78, 8, { town: { ...n.town } });
+      if (n.arms.length > 2 && w.signs) { const sign = signFor(w, n, a); if (sign.length) board(34, 8.4, 5.6, { sign }); }
+      if (n.town) { const wide = plate(n.town.name); board(78, set.roads[a.edge].half + 1 + wide / 2, wide, { town: { ...n.town } }); }
+    }
+    if (n.town && n.town.size > 1) { // its water tower, with its name on, behind the houses
+      const g = n.arms.map((a, i) => { const b = n.arms[(i + 1) % n.arms.length], s = (b.bearing - a.bearing + 720) % 360 || 360; return { s, mid: a.bearing + s / 2 }; }).sort((a, b) => b.s - a.s)[0], it = { x: X + Math.sin(g.mid * RAD) * 40, y: Y - Math.cos(g.mid * RAD) * 40, face: g.mid + 180, m: mesh('watertower'), town: { ...n.town, tower: true }, far: 460 };
+      put(it); stake(plot(it)); keep(it.x, it.y, 8);
+    }
+  }
+  for (const n of w.nodes) if (n.town) for (const a of n.arms) { // the houses, looking out along each arm, and set back from the road wherever it bends their way
+      const X = n.x * M, Y = n.y * M, dx = Math.sin(a.bearing * RAD), dy = -Math.cos(a.bearing * RAD), nx = -dy, ny = dx;
       for (const s of [-1, 1]) for (let d = 17, k = 0; d < 34 + n.town.size * 12; d += 11 + r.range(0, 4), k++) {
         const shop = k === 0 && n.town.size > 1, off = shop ? 10.5 : 14 + r.range(0, 4), x = X + dx * d + nx * s * off, y = Y + dy * d + ny * s * off;
         if (taken.has(cell(x, y)) || r.chance(0.12)) continue;
-        put({ x, y, face: bearing(-nx * s, -ny * s), m: mesh(shop ? 'shop' : 'house', r.int(0, 11)) }); keep(x, y, 6);
+        const m = mesh(shop ? 'shop' : 'house', r.int(0, 11)), back = [0, 1.5, 3, 4.5, 6].find(o => place({ x: x + nx * s * o, y: y + ny * s * o, face: bearing(-nx * s, -ny * s), m })); if (back !== undefined) keep(x + nx * s * back, y + ny * s * back, 6);
       }
-    }
-    if (n.town && n.town.size > 1) { // its water tower, with its name on, behind the houses
-      const g = n.arms.map((a, i) => { const b = n.arms[(i + 1) % n.arms.length], s = (b.bearing - a.bearing + 720) % 360 || 360; return { s, mid: a.bearing + s / 2 }; }).sort((a, b) => b.s - a.s)[0], x = X + Math.sin(g.mid * RAD) * 40, y = Y - Math.cos(g.mid * RAD) * 40;
-      put({ x, y, face: g.mid + 180, m: mesh('watertower'), town: { ...n.town, tower: true }, far: 460 }); keep(x, y, 8);
-    }
   }
 
   // Then whatever grows, or got left there.
-  const wood = (x, y) => inWoods(w, x / M, y / M), wet = (x, y) => w.lakes.some(l => inside(l.pts, x / M, y / M)), nearTown = (x, y) => w.nodes.some(n => n.town && Math.hypot(n.x * M - x, n.y * M - y) < 62);
+  const nearTown = (x, y) => w.nodes.some(n => n.town && Math.hypot(n.x * M - x, n.y * M - y) < 62);
   const plant = (x, y, deep) => {
     if (taken.has(cell(x, y)) || wet(x, y) || x < -200 || y < -200) return;
     const f = wood(x, y); if (!f && !r.chance(deep ? 0.05 : 0.15)) return; if (nearTown(x, y) && !r.chance(0.3)) return;
-    const k = f ? r.pick(['oak', 'elm', 'pine', 'spruce', 'pine', 'oak', 'bush']) : r.pick(['oak', 'elm', 'poplar', 'bush', 'bush', 'oak']); put({ x, y, tree: k, h: TREE_H[k] * r.range(0.78, 1.25) });
+    const k = f ? r.pick(['oak', 'elm', 'pine', 'spruce', 'pine', 'oak', 'bush']) : r.pick(['oak', 'elm', 'poplar', 'bush', 'bush', 'oak']), it = { x, y, face: 0, tree: k, h: TREE_H[k] * r.range(0.78, 1.25) }, q = plot(it, [0, 0, 0, 0], 0.7); if (gap(x, y, 'road') > it.h * 0.3 && free(q)) { put(it); stake(q); }
   };
   for (const road of set.roads) {
     const L = road.line;
@@ -370,12 +392,13 @@ export function dress(w) {
       for (const [a, b] of [[17, 30], [30, 52], [52, 85]]) { const o = r.range(a, b); plant(x + nx * s * o + r.range(-4, 4), y + ny * s * o + r.range(-4, 4), true); }
       if (i % 3 === 0 && !wood(x, y)) {
         const o = r.range(20, 55), px = x + nx * s * o, py = y + ny * s * o; if (taken.has(cell(px, py)) || wet(px, py) || nearTown(px, py)) continue;
-        const what = r(); if (what < 0.1) { const n = r.int(2, 5); for (let k = 0; k < n; k++) put({ x: px + r.range(-7, 7), y: py + r.range(-7, 7), face: r.range(0, 360), m: mesh('heifer', r.int(0, 5)) }); }
-        else if (what < 0.22) { const n = r.int(1, 4); for (let k = 0; k < n; k++) put({ x: px + k * 6 + r.range(-2, 2), y: py + r.range(-6, 6), face: r.range(0, 360), m: mesh('bale') }); }
-        else if (what < 0.27 && o > 26) { put({ x: px, y: py, face: bearing(-nx * s, -ny * s), m: mesh('house', r.int(0, 11)) }); keep(px, py, 7); put({ x: x + nx * s * 6.4, y: y + ny * s * 6.4, face: bearing(-nx * s, -ny * s), m: mesh('mailbox') }); }
+        const what = r(); if (what < 0.1) { const n = r.int(2, 5); for (let k = 0; k < n; k++) place({ x: px + r.range(-7, 7), y: py + r.range(-7, 7), face: r.range(0, 360), m: mesh('heifer', r.int(0, 5)) }); }
+        else if (what < 0.22) { const n = r.int(1, 4); for (let k = 0; k < n; k++) place({ x: px + k * 6 + r.range(-2, 2), y: py + r.range(-6, 6), face: r.range(0, 360), m: mesh('bale') }); }
+        else if (what < 0.27 && o > 26) { if (!place({ x: px, y: py, face: bearing(-nx * s, -ny * s), m: mesh('house', r.int(0, 11)) })) continue; keep(px, py, 7); place({ x: x + nx * s * 6.4, y: y + ny * s * 6.4, face: bearing(-nx * s, -ny * s), m: mesh('mailbox') }); }
       }
     }
-    if (road.cls === 'hwy') { let last = null; const s = road.e.id % 2 ? 1 : -1; for (let i = 3; i < L.length - 2; i += 6) { const [x, y, nx, ny] = L[i], it = { x: x + nx * s * 8.6, y: y + ny * s * 8.6, nx, ny, wire: true }; if (last) { last.to = it; last.r = Math.hypot(it.x - last.x, it.y - last.y); } put(it); last = it; } }
+    if (road.cls === 'hwy') { let last = null; const s = road.e.id % 2 ? 1 : -1; for (let i = 3; i < L.length - 2; i += 6) { // each pole as near its place as there's room for it
+      const at = [0, 1, -1, 2, -2].map(k => L[i + k]).filter(Boolean).map(([x, y, nx, ny]) => ({ x: x + nx * s * 8.6, y: y + ny * s * 8.6, face: 0, nx, ny, wire: true })), it = at.find(it => free(plot(it, [0, 0, 0, 0], 0.5))); if (!it) continue; stake(plot(it, [0, 0, 0, 0], 0.5)); if (last) { last.to = it; last.r = Math.hypot(it.x - last.x, it.y - last.y); } put(it); last = it; } }
   }
   return set;
 }
