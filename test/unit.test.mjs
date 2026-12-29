@@ -14,6 +14,8 @@ import { Scene, LOOKS, dress } from '../js/scene.js';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 }))].map(makeWorld);
+const sets = MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level));
+const made = new Map(), trip = spec => made.get(spec.id) ?? made.set(spec.id, buildTrip(spec)).get(spec.id); // each made once, for the tests that only look
 
 test('the sums that lay out a county are right', () => {
   for (let i = 0; i < 4000; i++) { const x = (i - 2000) / 71, y = Math.sin(i) * 5; assert.ok(Math.abs(sin(x) - Math.sin(x)) < 1e-13); assert.ok(Math.abs(cos(x) - Math.cos(x)) < 1e-13); assert.ok(Math.abs(atan2(y, x) - Math.atan2(y, x)) < 1e-13); }
@@ -65,9 +67,9 @@ test('and on any road', () => {
 });
 
 test('the note says where you are, or it’s circled', () => {
-  const year = days('2026-12-29', 365).map(daySpec), all = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...year, ...[0, 1, 2].flatMap(level => Array.from({ length: 100 }, (_, i) => randomSpec('where' + i, level)))]; let circled = 0;
-  for (const spec of all) {
-    const b = buildTrip(spec), { w, setup } = b; if (b.nod) { assert.deepEqual([b.leaving, b.copy.start], [null, null], b.id); continue; }
+  let circled = 0;
+  for (const spec of [...sets, ...days('2026-12-29', 365).map(daySpec), ...any(0, 100), ...any(1, 100), ...any(2, 100)]) {
+    const b = trip(spec), { w, setup } = b; if (b.nod) { assert.deepEqual([b.leaving, b.copy.start], [null, null], b.id); continue; }
     assert.ok(w.nodes[setup.from].town || !w.marks.some(k => k.node === setup.from && (k.gone || k.fresh)), b.id + ': what the note goes by is there, and on the map');
     // Everywhere on the paper that somebody could think it means: what's been taken down is still on there, and what's gone up isn't.
     const paper = { ...w, marks: w.marks.filter(k => !k.fresh).map(k => ({ ...k, gone: false })) }, fit = w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(paper, { from: n.id, first: a.edge }) === b.leaving));
@@ -86,7 +88,7 @@ const ahead = ({ w, setup }) => {
   }
 };
 test('when you’ve nodded off you wake with something to go by still to come', () => {
-  for (const b of MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i)))).filter(b => b.nod)) {
+  for (const b of sets.filter(s => s.nod).map(trip)) {
     const t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; assert.ok(ahead(b).length > 0, `${b.id}: nothing before the first junction`); assert.ok(Math.abs(t.s / first.len - 0.3) < 1e-9 && t.nodes.length === 0, b.id);
     t.go(); until(t, t => t.asked); assert.ok(t.t > 5, `${b.id}: asked after ${t.t.toFixed(1)} s`);
   }
@@ -94,7 +96,7 @@ test('when you’ve nodded off you wake with something to go by still to come', 
 });
 
 // ---- Old maps ----
-const old = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2027-01-01', 366).map(daySpec), ...Array.from({ length: 200 }, (_, i) => randomSpec('old' + i, 2))].filter(s => s.old).map(buildTrip);
+const old = [...sets, ...days('2026-12-29', 365).map(daySpec), ...any(2, 200)].filter(s => s.old).map(trip);
 test('a road that’s shut can’t be driven into, whichever way you come at it', () => {
   let none = 0, bends = 0;
   for (const { id, w, setup } of old) {
@@ -108,7 +110,7 @@ test('a road that’s shut can’t be driven into, whichever way you come at it'
     const barriers = [...dress(w).grid.values()].flat().filter(it => it.m === mesh('closed')); assert.equal(barriers.length, junctions.length, id);
     for (const b of barriers) assert.ok(junctions.some(n => Math.hypot(w.nodes[n].x * 135 - b.x, w.nodes[n].y * 135 - b.y) < 20), id);
   }
-  assert.ok(old.length > 130 && bends > 10, `${old.length} old maps, ${bends} with a bend in the road that’s shut`); assert.ok(none < old.length * 0.12, `${none} of ${old.length} have nothing shut`);
+  assert.ok(old.length > 130 && bends > 10, `${old.length} old maps, ${bends} with a bend in the road that’s shut`); assert.equal(none, 0, 'they all have something shut');
 });
 test('a map in the glovebox is the same map on all four of its trips, and so is the county it’s of', () => {
   for (const m of MAPS) {
@@ -190,7 +192,7 @@ test('after a wrong call at the line, the honk and the driver’s pick come roun
   const r = start({ relaxed: true }).t; until(r, t => t.waited > 1); for (let i = 0; i < 30 * 40; i++) r.tick(1 / 30); r.relaxed = false; until(r, t => t.call, 14); // No hurry switched off at the line
 });
 test('any buttons in any order, and the trip can still be finished', () => {
-  const all = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2026-12-29', 14).map(daySpec), ...Array.from({ length: 10 }, (_, i) => randomSpec('buttons' + i, i % 3))];
+  const all = [...sets, ...days('2026-12-29', 14).map(daySpec), ...Array.from({ length: 10 }, (_, i) => randomSpec('buttons' + i, i % 3))];
   for (const spec of all) {
     const b = buildTrip(spec), r = rng('buttons' + spec.id), t = new Trip(b.w, b.setup), often = r.pick([0.2, 1, 4]), ok = () => assert.ok(t.e && t.s >= 0 && t.s <= t.e.len && [t.v, t.clock, t.nap, t.miles].every(Number.isFinite), spec.id); t.go();
     for (let k = 0; k < 30 * 240 && t.state !== 'arrived'; k++) {
@@ -208,7 +210,7 @@ test('turning round comes back the way it came, and costs a stamp', () => {
 });
 test('what’s behind the car when it sets off isn’t driven over', () => {
   const said = spec => { const b = buildTrip(spec), t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; t.go(); t.tick(1 / 30); assert.deepEqual([t.take().map(e => e.type), t.nap, t.rough], [[], 100, first.cls === 'gravel'], spec.id); return first.crossings.length > 0 && spec.nod; };
-  const met = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2027-01-03', 366).filter((_, i) => i % 7 === 0).map(daySpec), ...days('2026-12-29', 21).map(daySpec)].filter(said).length; assert.ok(met > 8, `there are some to get wrong (${met})`);
+  const met = [...sets, ...days('2027-01-03', 366).filter((_, i) => i % 7 === 0).map(daySpec), ...days('2026-12-29', 21).map(daySpec)].filter(said).length; assert.ok(met > 8, `there are some to get wrong (${met})`);
 });
 test('it can’t turn round again until it’s round', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const nap = t.nap; assert.ok(t.uturn()); assert.equal(t.canTurn(), false); assert.equal(t.uturn(), false); assert.deepEqual([t.uturns, t.nap], [1, nap - 8]); until(t, t => !t.spin && t.canTurn(), 5);
@@ -221,10 +223,15 @@ test('crossing the tracks slowly hardly matters, and fast does', () => { assert.
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
-const oneWord = (b, way) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, 'straight', 'right', 'left'].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };
+const oneWord = (b, way, others = ['straight', 'right', 'left']) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, ...others].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };
 test('somebody who only ever says one thing doesn’t do well', () => {
-  const b = MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i)))), did = ['left', 'straight', 'right'].map(way => b.filter(x => oneWord(x, way)).length);
+  const b = sets.map(trip), did = ['left', 'straight', 'right'].map(way => b.filter(x => oneWord(x, way)).length);
   assert.ok(Math.max(...did) <= 4 && did.reduce((a, n) => a + n) <= 8, `left, straight and right every time did ${did.join(', ')} of 24`);
+});
+test('and never at all on today’s trip, or on any road', () => { // whichever of the others they'd rather
+  const all = [...days('2026-12-29', 84).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20)].map(trip);
+  const did = all.filter(b => ['left', 'straight', 'right'].some(way => oneWord(b, way) || oneWord(b, way, ['left', 'right', 'straight']))).map(b => b.id); assert.deepEqual(did, []);
+  assert.ok(all.every(b => b.par.turns > 0 && b.par.calls > 1));
 });
 
 test('the driver has something to say', () => {

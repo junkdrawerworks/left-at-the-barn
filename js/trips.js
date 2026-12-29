@@ -1,6 +1,6 @@
 // The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
-import { makeWorld, KINDS, other, norm, distances } from './world.js';
-import { par, route, surprised } from './trip.js';
+import { makeWorld, KINDS, other, ways, norm, distances } from './world.js';
+import { par, route, driven, surprised } from './trip.js';
 import { rng } from './rng.js';
 
 export const DAY_ONE = '2026-12-29';
@@ -100,15 +100,22 @@ export function buildTrip(spec) {
 }
 function build(spec) {
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
-  const r = rng('trip' + spec.id + w.seed), setup = { from: spec.from, first: spec.first, to: spec.to };
-  if (setup.from === undefined) Object.assign(setup, pickTrip(w, r, spec.want ?? {}));
-  Object.assign(setup, spec.nod ? { behind: w.edges[setup.first].len * 0.3, slept: true } : { behind: 0.12 }); // woken with most of the road still ahead, and what's on it
-  if (spec.old) change(w, spec.since ?? age(w, r, setup));
-  const p = par(w, setup);
-  if (!p) throw new Error('no way there: ' + spec.id);
-  const met = spec.old ? surprised(w, setup) : p; if (!met) throw new Error('no way round: ' + spec.id);
-  const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2), due = spec.due ?? 15 * 60, start = due - Math.ceil(slack); // time to be surprised by a barrier, and a couple of minutes to think
-  Object.assign(setup, { start, due });
+  const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null;
+  for (const s of spec.from === undefined ? candidates(w, r, spec.want) : [spec]) {
+    const setup = { from: s.from, first: s.first, to: s.to, ...(spec.nod ? { behind: w.edges[s.first].len * 0.3, slept: true } : { behind: 0.12 }) }; // woken with most of the road still ahead, and what's on it
+    if (!par(w, setup)) continue;
+    const since = spec.old ? spec.since ?? age(w, r, setup) : null, back = since && change(w, since), p = par(w, setup), met = since ? surprised(w, setup) : p;
+    if (p && met) {
+      const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2); // time to be surprised by a barrier, and a couple of minutes to think
+      Object.assign(setup, { start: due - Math.ceil(slack), due }); trip = { setup, p, since };
+      if (spec.from !== undefined || (!oneWord(w, setup) && since?.shut.length !== 0)) break; // and an old map has something shut
+      spare ??= trip; trip = null;
+    }
+    back?.();
+  }
+  if (!trip && spare) { trip = spare; if (trip.since) change(w, trip.since); }
+  if (!trip) throw new Error('nowhere to go: ' + spec.id);
+  const { setup, p } = trip;
   const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places
   const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
   const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: ring ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
@@ -137,9 +144,10 @@ function stretch(w, id) {
 // Thirteen years of changes the map knows nothing about: a road shut, a road built, and things put up and taken down. A map in the
 // glovebox has its own, the same on every trip (`since`). These are worked out for one trip.
 function change(w, { shut, built, gone, fresh }) {
-  for (const e of shut) w.edges[e].closed = true;
-  if (built !== undefined) { const e = w.edges[built]; e.unmapped = true; if (e.cls === 'gravel') e.cls = 'road'; }
+  const road = w.edges[built], cls = road?.cls;
+  for (const e of shut) w.edges[e].closed = true; if (road) { road.unmapped = true; if (cls === 'gravel') road.cls = 'road'; }
   for (const m of gone) w.marks[m].gone = true; for (const m of fresh) w.marks[m].fresh = true;
+  return () => { for (const e of w.edges) { delete e.closed; delete e.unmapped; } if (road) road.cls = cls; for (const m of w.marks) { delete m.gone; delete m.fresh; } }; // and back, for when it's somebody else's trip
 }
 function age(w, r, s) {
   // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round, or so that somebody who comes to the barrier has to go back past where they've been.
@@ -156,8 +164,8 @@ function age(w, r, s) {
 }
 
 // A good trip on a map nobody's looked at: a handful of calls, some of them turns, and if there's a short way that would
-// wake somebody, all the better.
-export function pickTrip(w, r, { calls = 5, turns = 2 } = {}) {
+// wake somebody, all the better. They come best first.
+function candidates(w, r, { calls = 5, turns = 2 } = {}) {
   const ends = w.nodes.filter(n => n.town || w.marks.some(m => m.node === n.id)), seen = [];
   for (let k = 0; k < 90; k++) {
     const from = r.pick(ends), to = r.pick(ends); if (from === to) continue;
@@ -169,8 +177,18 @@ export function pickTrip(w, r, { calls = 5, turns = 2 } = {}) {
     const q = route(w, from.id, first, to.id, 0), short = q.join() !== path.join();
     seen.push({ from: from.id, first, to: to.id, score: -Math.abs(c - calls) * 1.4 + Math.min(t, turns + 1) * 1.1 + (short ? 1.4 : 0) + (from.town ? 0.6 : 0) + (to.town ? 0 : 0.5) + r() * 0.8 });
   }
-  for (const s of seen.sort((a, b) => b.score - a.score)) { const setup = { from: s.from, first: s.first, to: s.to }; if (par(w, setup)) return setup; }
-  throw new Error('nowhere to go');
+  return seen.sort((a, b) => b.score - a.score);
+}
+// Would the same word at every junction do it, all three stamps, with one of the others where there's no road that way? Then you'd never need the map.
+function oneWord(w, setup) {
+  return ['left', 'straight', 'right'].some(word => [['straight', 'right', 'left'], ['left', 'right', 'straight']].some(others => {
+    const path = [setup.first], been = new Set(setup.slept ? [] : [setup.from]);
+    for (let e = setup.first, n = other(w.edges[e], setup.from); n !== setup.to; n = other(w.edges[e], n)) {
+      if (been.has(n)) return false; been.add(n);
+      const o = ways(w, n, e), way = [word, ...others].find(k => o[k] !== undefined && !w.edges[o[k]].closed); if (!way) return false; path.push(e = o[way]);
+    }
+    const t = driven(w, setup, path); return !!t && Object.values(t.stamps).every(Boolean);
+  }));
 }
 
 // ---- One a day, the same for everybody: easy on Monday, harder every day until Sunday ----
