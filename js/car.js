@@ -45,7 +45,7 @@ function setup() {
   $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
   $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
-  $('note').querySelector('.by span').textContent = `${built.place}, by ${due}.${built.compass ? '' : ' The compass is stuck.'}`;
+  $('note').querySelector('.by span').textContent = `${built.place}, by ${due}.${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`;
   $('due').textContent = 'there by ' + due; $('ball').classList.toggle('none', !built.compass);
   $('mirror').setAttribute('aria-label', '');
   dials(true); calls(); paces();

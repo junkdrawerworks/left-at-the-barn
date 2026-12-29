@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
-import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName } from '../js/trips.js';
+import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
@@ -62,6 +62,19 @@ test('all three stamps can be earned every day', () => {
 
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
+});
+
+test('the note says where you are, or it’s circled', () => {
+  const year = days('2026-12-29', 365).map(daySpec), all = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...year, ...[0, 1, 2].flatMap(level => Array.from({ length: 100 }, (_, i) => randomSpec('where' + i, level)))]; let circled = 0;
+  for (const spec of all) {
+    const b = buildTrip(spec), { w, setup } = b; if (b.nod) { assert.deepEqual([b.leaving, b.copy.start], [null, null], b.id); continue; }
+    assert.ok(w.nodes[setup.from].town || !w.marks.some(k => k.node === setup.from && (k.gone || k.fresh)), b.id + ': what the note goes by is there, and on the map');
+    // Everywhere on the paper that somebody could think it means: what's been taken down is still on there, and what's gone up isn't.
+    const paper = { ...w, marks: w.marks.filter(k => !k.fresh).map(k => ({ ...k, gone: false })) }, fit = w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(paper, { from: n.id, first: a.edge }) === b.leaving));
+    assert.ok(fit.length > 0 && !/crossroads/.test(b.leaving), `${b.id}: ${b.leaving}`); assert.equal(!!b.copy.start, !!b.mark || fit.length > 1, `${b.id}: ${b.leaving} fits ${fit.length} places`); if (b.copy.start && !b.mark) circled++;
+    if (b.copy.start) assert.deepEqual([b.copy.start.x, b.copy.start.y], [w.nodes[setup.from].x, w.nodes[setup.from].y]);
+  }
+  assert.ok(circled > 5 && circled < 40, `${circled} circled because the note could mean two places`);
 });
 
 // ---- Old maps ----

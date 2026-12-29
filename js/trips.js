@@ -43,7 +43,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, and they’ve built one.',
+    id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, they’ve built one, and not everything beside them is still standing.',
     world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
     all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
@@ -79,15 +79,17 @@ export const MAPS = [
 
 const compass = b => ['north', 'east', 'south', 'west'][((Math.round(b / 90) % 4) + 4) % 4];
 const roadName = e => (e.routes.length ? `Route ${e.routes[0]}` : e.cls === 'gravel' ? 'the gravel road' : 'the county road');
-// What there is at a junction, for saying where it is.
-export function placeName(w, id) {
+// What there is at a junction, for saying where it is: what's there and on the map, or (`printed`) what the map says, there or not.
+export function placeName(w, id, printed = false) {
   const n = w.nodes[id]; if (n.town) return n.town.name;
-  const m = w.marks.find(m => m.node === id && !m.gone && !m.fresh); return m ? `the corner by ${KINDS[m.kind].the}` : null;
+  const m = w.marks.find(m => m.node === id && !m.fresh && (printed || !m.gone)); return m ? `the corner by ${KINDS[m.kind].the}` : null;
 }
-export function leaving(w, s) {
+export function leaving(w, s, printed = false) {
   const e = w.edges[s.first], arm = w.nodes[s.from].arms.find(a => a.edge === s.first);
-  return `${placeName(w, s.from) ?? 'the crossroads'}, heading ${compass(arm.bearing)} on ${roadName(e)}`;
+  return `${placeName(w, s.from, printed) ?? 'the crossroads'}, heading ${compass(arm.bearing)} on ${roadName(e)}`;
 }
+// How many places on the map a note like that could mean.
+export const fits = (w, line) => w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(w, { from: n.id, first: a.edge }, true) === line)).length;
 
 // Builds a whole trip from a short description of it.
 // spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
@@ -107,10 +109,11 @@ function build(spec) {
   const met = spec.old ? surprised(w, setup) : p; if (!met) throw new Error('no way round: ' + spec.id);
   const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2), due = spec.due ?? 15 * 60, start = due - Math.ceil(slack); // time to be surprised by a barrier, and a couple of minutes to think
   Object.assign(setup, { start, due });
+  const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places
   const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
-  const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: spec.mark && !spec.nod ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
+  const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: ring ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
   return { ...spec, w, setup, par: p, copy, nod: !!spec.nod, look: spec.look ?? 'clear', sleeper: spec.sleeper ?? 'baby', compass: spec.compass !== false,
-    place: placeName(w, setup.to) ?? 'the crossroads', leaving: spec.nod ? null : leaving(w, setup) };
+    place: placeName(w, setup.to) ?? 'the crossroads', leaving: line };
 }
 function wearFor(w, r, path, s, kind) {
   if (!kind) return null;
@@ -148,7 +151,7 @@ function age(w, r, s) {
   }
   const on = new Set(now?.path), nodes = new Set([...on].flatMap(ends)), theirs = [...(plan?.path ?? []), ...(met?.path ?? [])];
   const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !shut.includes(e.id) && !theirs.includes(e.id) && e.cls !== 'hwy' && e.id !== s.first && ends(e.id).some(n => nodes.has(n))));
-  const free = r.shuffle(w.marks.filter(m => m.node !== s.to)).map(m => m.id);
+  const free = r.shuffle(w.marks.filter(m => m.node !== s.from && m.node !== s.to)).map(m => m.id); // what the note goes by stays where it is
   return { shut, built: add.find(e => real(e.id))?.id, gone: free.slice(0, 2), fresh: free.slice(2, 4) };
 }
 
