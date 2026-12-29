@@ -306,18 +306,17 @@ export function dress(w) {
   const keep = (x, y, rad) => { for (let a = -rad; a <= rad; a += 6) for (let b = -rad; b <= rad; b += 6) taken.add(cell(x + a, y + b)); };
   // What's on the ground already, looked up a square at a time. The next thing goes where there's room for it: not on a road or the track, not in the water, and not in anything that got there first.
   const S = 24, runs = new Map(), stood = new Map();
-  const file = (map, pts, pad, v) => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]); for (let i = Math.floor((Math.min(...x) - pad) / S); i <= (Math.max(...x) + pad) / S; i++) for (let j = Math.floor((Math.min(...y) - pad) / S); j <= (Math.max(...y) + pad) / S; j++) { const k = i * 4096 + j; if (!map.has(k)) map.set(k, []); map.get(k).push(v); } };
-  const lay = (line, half, what) => { for (let i = 1; i < line.length; i++) file(runs, [line[i - 1], line[i]], half + 8, { a: line[i - 1], b: line[i], half, what }); };
+  const squares = (pts, pad = 0) => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]), keys = []; for (let i = Math.floor((Math.min(...x) - pad) / S); i <= (Math.max(...x) + pad) / S; i++) for (let j = Math.floor((Math.min(...y) - pad) / S); j <= (Math.max(...y) + pad) / S; j++) keys.push(i * 4096 + j); return keys; };
+  const file = (map, keys, v) => { for (const k of keys) { if (!map.has(k)) map.set(k, []); map.get(k).push(v); } };
+  const lay = (line, half, what) => { for (let i = 1; i < line.length; i++) file(runs, squares([line[i - 1], line[i]], half + 8), { a: line[i - 1], b: line[i], half, what }); };
   const gap = (x, y, only) => { // how far it is to the edge of the nearest of them, up to 8 metres
     let best = 8; for (const { a, b, half, what } of runs.get(Math.floor(x / S) * 4096 + Math.floor(y / S)) ?? []) { if (only && what !== only) continue; const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); best = Math.min(best, Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t) - half); }
     return best;
   };
   const plot = (it, [x0, x1, y0, y1] = it.m.foot, pad = 0.4) => { const fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD); return [[x0 - pad, y0 - pad], [x1 + pad, y0 - pad], [x1 + pad, y1 + pad], [x0 - pad, y1 + pad]].map(([a, b]) => [it.x + a * fc + b * fs, it.y + a * fs - b * fc]); };
-  const stake = q => { file(stood, q, 0, q); return true; }, free = q => {
-    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if ([...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => gap(x, y) < 0.3 || wet(x, y))) return false;
-    const seen = new Set(); file({ has: () => true, get: k => ({ push: () => { for (const o of stood.get(k) ?? []) seen.add(o); } }) }, q, 0); return ![...seen].some(o => overlap(o, q));
-  };
-  const place = it => { const q = plot(it); if (!free(q)) return false; put(it); return stake(q); }; // puts it there, if there's room
+  const stake = q => file(stood, squares(q), q), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const free = q => ![...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => gap(x, y) < 0.3 || wet(x, y)) && !squares(q).some(k => stood.get(k)?.some(o => overlap(o, q)));
+  const place = it => { const q = plot(it); if (!free(q)) return false; put(it); stake(q); return true; }; // puts it there, if there's room
   const resample = (pts, step) => {
     const out = []; let run = 0; const L = pts.map(p => [p[0] * M, p[1] * M]);
     for (let i = 0; i < L.length - 1; i++) { const [ax, ay] = L[i], [bx, by] = L[i + 1], l = Math.hypot(bx - ax, by - ay); if (!l) continue; const nx = -(by - ay) / l, ny = (bx - ax) / l; for (; run < l; run += step) { const t = run / l; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny]); } run -= l; }
