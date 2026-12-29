@@ -9,13 +9,15 @@ class Mesh {
     for (const q of p) { this.r = Math.max(this.r, Math.hypot(q[0], q[1])); this.tall = Math.max(this.tall, q[2]); }
     return this;
   }
+  // Everything in it, in an order to paint it in. Worked out the first time it's wanted.
+  get order() { return this.sorted ??= order([...this.faces, ...this.struts, ...['wheel', 'board'].filter(k => this[k]).map(k => ({ [k]: this[k], at: this[k].at })), ...(this.trees ?? []).map(([x, y]) => ({ tree: true, at: [x, y, 0] }))]); }
   strut(a, b, w, c, o = {}) { this.struts.push({ a, b, w, c: hex(c), ...o }); this.tall = Math.max(this.tall, a[2], b[2]); return this; }
-  // A box standing on z: its middle at x, y. Faces wind so their normals point out.
+  // A box standing on z: its middle at x, y. Faces wind so their normals point out. Anything above your eyes is seen from underneath, too.
   box(x, y, z, w, d, h, c, top = c) {
     const [l, r, b, f, t] = [x - w / 2, x + w / 2, y - d / 2, y + d / 2, z + h];
     this.face([[r, f, z], [l, f, z], [l, f, t], [r, f, t]], c); this.face([[l, b, z], [r, b, z], [r, b, t], [l, b, t]], c);
     this.face([[l, f, z], [l, b, z], [l, b, t], [l, f, t]], c); this.face([[r, b, z], [r, f, z], [r, f, t], [r, b, t]], c);
-    if (top) this.face([[l, b, t], [r, b, t], [r, f, t], [l, f, t]], top);
+    if (top) this.face([[l, b, t], [r, b, t], [r, f, t], [l, f, t]], top); if (z > EYE) this.face([[l, f, z], [r, f, z], [r, b, z], [l, b, z]], c);
     return this;
   }
   // A pitched roof on that box. along 'y': the gable end faces the road. profile: [distance out from the ridge 0..1, height 0..1] pairs from ridge to eave.
@@ -24,26 +26,25 @@ class Mesh {
     for (const sd of [-1, 1]) for (let i = 0; i < profile.length - 1; i++) {
       const [a0, h0] = profile[i], [a1, h1] = profile[i + 1], k = i === profile.length - 2 ? 1 + over / W : 1;
       const q = [at(sd * a0 * W, -D, h0 * h), at(sd * a1 * W * k, -D, h1 * h - (k - 1) * h * 0.6), at(sd * a1 * W * k, D, h1 * h - (k - 1) * h * 0.6), at(sd * a0 * W, D, h0 * h)];
-      this.face(sd > 0 ? q : q.reverse(), c);
+      this.face(sd > 0 ? q : q.reverse(), c, { two: 'close' }); // close to, you can see up under the eaves
     }
     if (wall) for (const e of [-1, 1]) {
       const pts = [...profile.slice().reverse().map(([a, u]) => at(-a * W, e * (D - over), u * h)), ...profile.slice(1).map(([a, u]) => at(a * W, e * (D - over), u * h))];
-      this.face(e > 0 ? pts.reverse() : pts, wall);
+      this.face(e > 0 ? pts : pts.reverse(), wall);
     }
     return this;
   }
   tube(x, y, z, r0, r1, h, c, n = 10, cap = null) {
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2, P = (t, r, u) => [x + Math.cos(t) * r, y + Math.sin(t) * r, u];
-      this.face(r1 ? [P(a, r0, z), P(b, r0, z), P(b, r1, z + h), P(a, r1, z + h)] : [P(a, r0, z), P(b, r0, z), [x, y, z + h]], c);
-    }
-    if (cap && r1) this.face(Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r1, y + Math.sin(a) * r1, z + h]; }), cap);
+    const P = (i, r, u) => { const a = (n === 4 ? i + 0.5 : i) / n * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, u]; }, ring = (r, u) => Array.from({ length: n }, (_, i) => P(i, r, u)); // a square one sits square on the box below it
+    for (let i = 0; i < n; i++) this.face(r1 ? [P(i, r0, z), P(i + 1, r0, z), P(i + 1, r1, z + h), P(i, r1, z + h)] : [P(i, r0, z), P(i + 1, r0, z), [x, y, z + h]], c);
+    if (cap && r1) this.face(ring(r1, z + h), cap); if (z > EYE) this.face(ring(r0, z).reverse(), c);
     return this;
   }
   // A flat panel on the wall that faces the road (y = f), or on a side wall.
-  panel(x, z, w, h, f, c, o = {}) { return this.face([[x + w / 2, f, z], [x - w / 2, f, z], [x - w / 2, f, z + h], [x + w / 2, f, z + h]], c, { b: 0.7, ...o }); }
-  side(s, y, z, d, h, x, c, o = {}) { const p = [[x, y - d / 2, z], [x, y + d / 2, z], [x, y + d / 2, z + h], [x, y - d / 2, z + h]]; return this.face(s > 0 ? p : p.reverse(), c, { b: 0.7, ...o }); }
+  panel(x, z, w, h, f, c, o = {}) { return this.face([[x + w / 2, f, z], [x - w / 2, f, z], [x - w / 2, f, z + h], [x + w / 2, f, z + h]], c, o); }
+  side(s, y, z, d, h, x, c, o = {}) { const p = [[x, y - d / 2, z], [x, y + d / 2, z], [x, y + d / 2, z + h], [x, y - d / 2, z + h]]; return this.face(s > 0 ? p : p.reverse(), c, o); }
 }
+const EYE = 2.5; // how high up you're sitting
 const LIT = { glow: '#ffd98a' }, R = '#c2402d', WHITE = '#f6efdc', SLATE = '#6a6772';
 const tower = (m, x, y, half, top, h, c, w = 0.28) => { // four legs and their braces
   const P = (sx, sy, t) => [x + sx * (half + (top - half) * t), y + sy * (half + (top - half) * t), h * t];
@@ -55,9 +56,9 @@ export const MESH = {
   barn() {
     const m = new Mesh(), P = [[0, 1], [0.62, 0.62], [1, 0]];
     m.box(0, 0, 0, 13, 17, 5.4, R, null).roof(0, 0, 5.4, 13, 17, 5.8, '#7b7078', R, 'y', 0.7, P);
-    m.panel(0, 0, 5, 4.6, 8.53, WHITE); m.panel(-1.2, 0.25, 2.1, 4.1, 8.56, '#a93424', { b: 1 }); m.panel(1.2, 0.25, 2.1, 4.1, 8.56, '#a93424', { b: 1 });
-    for (const s of [-1, 1]) { m.strut([s * 1.2 - 1, 8.7, 0.3], [s * 1.2 + 1, 8.7, 4.3], 0.22, WHITE, { up: 1.3 }); m.strut([s * 1.2 + 1, 8.7, 0.3], [s * 1.2 - 1, 8.7, 4.3], 0.22, WHITE, { up: 1.3 }); }
-    m.panel(0, 6.6, 1.9, 1.9, 8.53, WHITE); m.panel(0, 6.85, 1.4, 1.4, 8.56, '#5a2018', { b: 1 });
+    m.panel(0, 0, 5, 4.6, 8.53, WHITE); m.panel(-1.2, 0.25, 2.1, 4.1, 8.56, '#a93424'); m.panel(1.2, 0.25, 2.1, 4.1, 8.56, '#a93424');
+    for (const s of [-1, 1]) { m.strut([s * 1.2 - 1, 8.7, 0.3], [s * 1.2 + 1, 8.7, 4.3], 0.22, WHITE); m.strut([s * 1.2 + 1, 8.7, 0.3], [s * 1.2 - 1, 8.7, 4.3], 0.22, WHITE); }
+    m.panel(0, 6.6, 1.9, 1.9, 8.53, WHITE); m.panel(0, 6.85, 1.4, 1.4, 8.56, '#5a2018');
     for (const y of [-5, 0, 5]) for (const s of [-1, 1]) m.side(s, y, 2, 1.6, 1.5, s * 6.53, WHITE);
     m.tube(9.6, -5, 0, 2.2, 2.2, 11, '#d6d2c4', 9).tube(9.6, -5, 11, 2.3, 0.4, 1.7, '#9a969a', 9, '#9a969a');
     return m;
@@ -90,7 +91,7 @@ export const MESH = {
   },
   diner() {
     const m = new Mesh();
-    m.box(0, 0, 0, 15, 6, 4, '#dfe5e2', '#a9b0b0'); m.panel(0, 1.5, 13.6, 1.7, 3.04, '#3c7886', LIT); m.panel(0, 0.5, 15, 0.5, 3.05, R); m.panel(0, 3.45, 15, 0.45, 3.05, R); m.panel(0, 0, 1.7, 3, 3.1, '#c8cfcc', { b: 1 });
+    m.box(0, 0, 0, 15, 6, 4, '#dfe5e2', '#a9b0b0'); m.panel(0, 1.5, 13.6, 1.7, 3.04, '#3c7886', LIT); m.panel(0, 0.5, 15, 0.5, 3.05, R); m.panel(0, 3.45, 15, 0.45, 3.05, R); m.panel(0, 0, 1.7, 3, 3.1, '#c8cfcc');
     m.side(1, 0, 1.5, 4.6, 1.7, 7.53, '#3c7886', LIT); m.side(-1, 0, 1.5, 4.6, 1.7, -7.53, '#3c7886', LIT);
     m.box(9.6, 2, 0, 0.5, 0.5, 8, '#8d8891'); m.board = { at: [9.6, 2.4, 9], w: 6, h: 3, text: 'EAT', bg: R, fg: '#fff6df', glow: true }; m.tall = 11; m.r = 12; return m;
   },
@@ -103,8 +104,8 @@ export const MESH = {
   },
   drivein() {
     const m = new Mesh();
-    m.face([[11, 0, 4], [-11, 0, 4], [-11, 0, 14], [11, 0, 14]], '#fbf8ec', { glow: '#cfe0f5' }); m.face([[-11, -0.4, 4], [11, -0.4, 4], [11, -0.4, 14], [-11, -0.4, 14]], '#8a7f74');
-    for (const x of [-9.6, -3.2, 3.2, 9.6]) { m.strut([x, -0.3, 0], [x, -0.3, 14], 0.4, '#6b5c50'); m.strut([x, -5.6, 0], [x, -0.3, 11], 0.3, '#6b5c50'); }
+    m.box(0, -0.2, 4, 22, 0.4, 10, '#8a7f74').panel(0, 4, 22, 10, 0.03, '#fbf8ec', { glow: '#cfe0f5' });
+    for (const x of [-9.6, -3.2, 3.2, 9.6]) { m.strut([x, -0.6, 0], [x, -0.6, 14], 0.4, '#6b5c50'); m.strut([x, -5.6, 0], [x, -0.6, 11], 0.3, '#6b5c50'); }
     m.board = { at: [-14.5, 7, 3.6], w: 6.6, h: 2.8, text: 'DRIVE-IN', bg: '#37717d', fg: '#fff6df', glow: true }; m.strut([-14.5, 6.8, 0], [-14.5, 6.8, 3], 0.35, '#6b5c50'); m.r = 18; m.tall = 14; return m;
   },
   school() {
@@ -114,7 +115,7 @@ export const MESH = {
     m.strut([10, 5, 0], [10, 5, 9], 0.16, '#d8d0bc'); m.face([[10, 5, 8.9], [12.6, 5, 8.7], [12.6, 5, 7.2], [10, 5, 7.4]], '#c2402d', { two: true }); m.r = 11; m.tall = 12; return m;
   },
   camp() {
-    const m = new Mesh(), tent = (x, y, c) => { m.face([[x + 2.6, y + 2.6, 0], [x, y + 2.6, 3.5], [x, y - 2.6, 3.5], [x + 2.6, y - 2.6, 0]], c); m.face([[x, y + 2.6, 3.5], [x - 2.6, y + 2.6, 0], [x - 2.6, y - 2.6, 0], [x, y - 2.6, 3.5]], c); m.face([[x + 2.6, y + 2.6, 0], [x - 2.6, y + 2.6, 0], [x, y + 2.6, 3.5]], c, { glow: '#ffcf86' }); m.face([[x + 0.9, y + 2.64, 0], [x - 0.9, y + 2.64, 0], [x, y + 2.64, 2.8]], '#3a4a32', { b: 0.8 }); };
+    const m = new Mesh(), tent = (x, y, c) => { m.face([[x + 2.6, y + 2.6, 0], [x, y + 2.6, 3.5], [x, y - 2.6, 3.5], [x + 2.6, y - 2.6, 0]], c); m.face([[x, y + 2.6, 3.5], [x - 2.6, y + 2.6, 0], [x - 2.6, y - 2.6, 0], [x, y - 2.6, 3.5]], c); m.face([[x + 2.6, y + 2.6, 0], [x - 2.6, y + 2.6, 0], [x, y + 2.6, 3.5]], c, { glow: '#ffcf86' }); m.face([[x + 0.9, y + 2.64, 0], [x - 0.9, y + 2.64, 0], [x, y + 2.64, 2.8]], '#3a4a32'); };
     tent(-6, 0, '#4f8a55'); tent(1.2, -3, '#d9a441'); tent(8, 0.6, '#4f8a55');
     m.box(0, 6.6, 0, 0.3, 0.3, 2.6, '#6b4a30').box(5.6, 6.6, 0, 0.3, 0.3, 2.6, '#6b4a30'); m.board = { at: [2.8, 6.7, 2.7], w: 6.4, h: 1.7, text: 'CAMP', bg: '#6b4a30', fg: '#fff1cf' };
     m.lamps = [[-2, 3.4, 0.6, '#ff9a3c', 2]]; m.r = 13; return m;
@@ -136,7 +137,7 @@ export const MESH = {
     for (const [x, y] of [[-3.6, -1], [-3.6, 1], [2.8, -1], [2.8, 1]]) m.box(x, y, 1.2, 1, 1, 3, WHITE);
     m.box(-0.4, 0, 4, 9, 3.4, 4, WHITE); m.box(5.6, 0, 6.6, 3, 2.3, 2.6, WHITE); m.box(7.5, 0, 6.6, 1.2, 1.9, 1.6, '#e7a7a0');
     for (const s of [-1, 1]) { m.box(5, s * 1.7, 8.3, 0.7, 1.1, 0.7, B); m.strut([5.2, s * 0.8, 9.2], [5.4, s * 1.5, 10.1], 0.3, '#d9cfae'); m.box(6, s * 1.16, 8.1, 0.4, 0.1, 0.5, B); }
-    m.panel(-2.6, 5.4, 2.6, 2.2, 1.73, B); m.panel(1.4, 4.4, 2.2, 1.9, 1.73, B); m.panel(3.4, 6.7, 1, 1, 1.73, B); m.side(-1, 0, 5, 1.7, 1.9, -4.93, B); m.face([[-3.4, -1, 8.05], [-1, -1, 8.05], [-1, 0.9, 8.05], [-3.4, 0.9, 8.05]], B, { b: 0.7 });
+    m.panel(-2.6, 5.4, 2.6, 2.2, 1.73, B); m.panel(1.4, 4.4, 2.2, 1.9, 1.73, B); m.panel(3.4, 6.7, 1, 1, 1.73, B); m.side(-1, 0, 5, 1.7, 1.9, -4.93, B); m.face([[-3.4, -1, 8.05], [-1, -1, 8.05], [-1, 0.9, 8.05], [-3.4, 0.9, 8.05]], B);
     m.strut([-4.9, 0, 7.4], [-5.5, 0, 3.6], 0.24, WHITE).tall = 11; m.board = { at: [0, 2.6, 0.62], w: 9, h: 1, text: 'BIG BESS', bg: '#37717d', fg: '#fff6df' }; return m;
   },
   graves() {
@@ -166,14 +167,14 @@ export const MESH = {
   shop(v) {
     const m = new Mesh(), c = ['#b8654a', '#d8c7a0', '#8a9d93', '#c98f4e'][v % 4], h = 5 + (v % 3);
     m.box(0, 0, 0, 7.4, 8, h, c, '#8d857c'); m.panel(0, h - 1, 7.4, 1, 4.08, '#efe4cb'); m.panel(-1.4, 0.7, 3.4, 2, 4.05, '#4f6a74', LIT); m.panel(2, 0, 1.3, 2.5, 4.05, '#5b3a2c');
-    m.face([[3.6, 4, 3.3], [-3.6, 4, 3.3], [-3.6, 5.7, 2.6], [3.6, 5.7, 2.6]], ['#c2402d', '#37717d', '#d9a441'][v % 3], { two: true, b: 1 }); if (h > 5) for (const x of [-2.2, 0, 2.2]) m.panel(x, 3.8, 1, 1.4, 4.05, '#7f9aa5', LIT); return m;
+    m.face([[3.6, 4, 3.3], [-3.6, 4, 3.3], [-3.6, 5.7, 2.6], [3.6, 5.7, 2.6]], ['#c2402d', '#37717d', '#d9a441'][v % 3], { two: true }); if (h > 5) for (const x of [-2.2, 0, 2.2]) m.panel(x, 3.8, 1, 1.4, 4.05, '#7f9aa5', LIT); return m;
   },
   watertower() {
     const m = new Mesh(); tower(m, 0, 0, 3.6, 2.6, 15, '#8f979a', 0.34);
     m.tube(0, 0, 14, 1.2, 4.6, 2.4, '#c7d3d3', 12).tube(0, 0, 16.4, 4.6, 4.6, 4, '#dbe4e2', 12).tube(0, 0, 20.4, 4.6, 0.3, 2.6, '#c2402d', 12, '#c2402d'); m.strut([0, 0, 0], [0, 0, 14], 0.8, '#aab4b5'); m.r = 6; m.tall = 23; return m;
   },
   crossbuck() {
-    const m = new Mesh(); m.strut([0, 0, 0], [0, 0, 4.4], 0.24, '#e9e2d2').strut([-1.2, 0.1, 2.9], [1.2, 0.1, 4.5], 0.5, '#fbf8ec', { up: 0.4 }).strut([1.2, 0.12, 2.9], [-1.2, 0.12, 4.5], 0.5, '#fbf8ec', { up: 0.5 });
+    const m = new Mesh(); m.strut([0, 0, 0], [0, 0, 4.4], 0.24, '#e9e2d2').strut([-1.2, 0.1, 2.9], [1.2, 0.1, 4.5], 0.5, '#fbf8ec').strut([1.2, 0.12, 2.9], [-1.2, 0.12, 4.5], 0.5, '#fbf8ec');
     m.strut([-0.9, 0.1, 2.2], [0.9, 0.1, 2.2], 0.2, '#3b3836'); m.lamps = [[-0.9, 0.2, 2.2, '#ff4130', 0.34, 'day'], [0.9, 0.2, 2.2, '#ff4130', 0.34, 'day']]; m.r = 2; m.tall = 5; return m;
   },
   mailbox() { const m = new Mesh(); m.strut([0, 0, 0], [0, 0, 1.2], 0.14, '#8b6844'); m.box(0, 0, 1.2, 0.5, 0.95, 0.5, '#b9c0c2').box(0.3, 0, 1.6, 0.06, 0.3, 0.5, R); m.r = 1; m.tall = 2; return m; },
@@ -184,12 +185,30 @@ export const MESH = {
   covered() { // a covered bridge, end on: the road runs along y, through the middle
     const m = new Mesh(), W = 4.5, L = 12, H = 5, w = '#8e3b2c', roof = '#6a5a4e', o = { two: true };
     for (const s of [-1, 1]) m.face([[s * W, -L, 0], [s * W, L, 0], [s * W, L, H], [s * W, -L, H]], w, o), m.face([[0, -L - 1, H + 3], [s * (W + 0.7), -L - 1, H - 0.4], [s * (W + 0.7), L + 1, H - 0.4], [0, L + 1, H + 3]], roof, o);
-    for (const e of [-1, 1]) { const y = e * L; m.face([[-W, y, H], [W, y, H], [0, y, H + 2.7]], w, o); m.face([[-W, y, H - 0.7], [W, y, H - 0.7], [W, y, H], [-W, y, H]], WHITE, { ...o, b: 0.3 }); for (const s of [-1, 1]) m.face([[s * W, y, 0], [s * (W - 0.7), y, 0], [s * (W - 0.7), y, H], [s * W, y, H]], WHITE, { ...o, b: 0.3 }); }
+    for (const e of [-1, 1]) { const y = e * L; m.face([[-W, y, H], [W, y, H], [0, y, H + 2.7]], w, o); m.face([[-W, y, H - 0.7], [W, y, H - 0.7], [W, y, H], [-W, y, H]], WHITE, o); for (const s of [-1, 1]) m.face([[s * W, y, 0], [s * (W - 0.7), y, 0], [s * (W - 0.7), y, H], [s * W, y, H]], WHITE, o); }
     m.r = 13; m.tall = 8; m.tunnel = true; return m;
   },
 };
 const made = new Map();
 export function mesh(kind, v = 0) { const k = kind + v; if (!made.has(k)) made.set(k, MESH[kind](v)); return made.get(k); }
+
+// What to paint before what, so nothing shows through anything, from wherever you look. Take one face: everything else is behind it
+// or in front of it, and what's both is cut in two. Then it's always the far side, the face and the near side, and so on down.
+const beyond = (f, p) => { const d = (p[0] - f.p[0][0]) * f.n[0] + (p[1] - f.p[0][1]) * f.n[1] + (p[2] - f.p[0][2]) * f.n[2]; return Math.abs(d) < 0.004 ? 0 : d; }; // how far out in front of a face p is
+const points = x => x.p ?? (x.a ? [x.a, x.b] : [x.at]);
+const sides = (f, x) => { let out = 0; for (const p of points(x)) { const d = beyond(f, p); if (d > 0) out |= 1; else if (d < 0) out |= 2; } return out; }; // 1 in front of it, 2 behind it, 3 both, 0 flat against it
+function halves(f, x) { // [the part in front, the part behind]
+  const P = points(x), d = P.map(p => beyond(f, p)), cut = (i, j) => P[i].map((v, k) => v + (P[j][k] - v) * d[i] / (d[i] - d[j]));
+  if (x.a) { const m = cut(0, 1), two = [{ ...x, b: m }, { ...x, a: m }]; return d[0] > 0 ? two : two.reverse(); }
+  return [1, -1].map(s => ({ ...x, p: P.flatMap((p, i) => { const j = (i + 1) % P.length; return [...(d[i] * s >= 0 ? [p] : []), ...(d[i] * d[j] < 0 ? [cut(i, j)] : [])]; }) }));
+}
+function order(list) {
+  let least = Infinity, face = null; for (const f of list) if (f.n) { let n = 0; for (const x of list) if (sides(f, x) === 3 && ++n >= least) break; if (n < least) { least = n; face = f; if (!n) break; } } // whichever cuts the fewest
+  if (!face) return list;
+  const on = [], front = [], back = [];
+  for (const x of list) { const k = sides(face, x); if (k === 3) { const [a, b] = halves(face, x); front.push(a); back.push(b); } else (k === 1 ? front : k ? back : on).push(x); }
+  return { face, on, front: order(front), back: order(back) };
+}
 
 // Trees and bushes are painted once each, then stood up like cut-outs.
 export const TREES = ['oak', 'elm', 'poplar', 'pine', 'spruce', 'bush', 'apple'];
@@ -208,4 +227,4 @@ export function paintTree(kind, tone, haze, mixIn) { // -> a canvas, foot at the
   if (haze > 0) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(${mixIn.join()}, ${haze})`; c.fillRect(0, 0, 128, 160); }
   return cv;
 }
-export { hex };
+export { hex, beyond };

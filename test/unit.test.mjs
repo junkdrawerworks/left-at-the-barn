@@ -321,3 +321,34 @@ test('everything by the road has all its parts', () => {
   const point = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
   for (const kind of Object.keys(MESH)) for (const v of [0, 1, 2]) { const m = mesh(kind, v); for (const s of m.struts) assert.ok(point(s.a) && point(s.b), `${kind}: a bar with an end missing`); for (const f of m.faces) assert.ok(f.p.length > 2 && f.p.every(point) && f.n.every(Number.isFinite), kind + ': a broken side'); }
 });
+
+// ---- Out the window, with nothing on the end of the brush ----
+const flat = (q, u = q[0]) => { let n = [0, 0, 0]; for (let i = 1; i < q.length - 1; i++) { const [a, b] = [q[i], q[i + 1]].map(p => p.map((v, k) => v - u[k])); n = n.map((v, k) => v + a[(k + 1) % 3] * b[(k + 2) % 3] - a[(k + 2) % 3] * b[(k + 1) % 3]); } return n; }; // which way a side faces, whatever shape it is
+const eye = (w = null, look = 'clear') => { // a windshield that isn't there
+  const c = new Proxy({}, { get: (t, k) => t[k] ?? (() => ({ addColorStop() {} })), set: (t, k, v) => (t[k] = v, true) }), s = new Scene({ getContext: () => c });
+  s.resize(390, 330, 1); s.tree = () => null; if (w) s.show(w, look); else Object.assign(s, { L: LOOKS[look], t: 0, sunB: 180, hor: 155, f: 284, up: 2.5 }); return s;
+};
+test('a roof’s gable ends face out', () => {
+  for (const [kind, vs] of [['barn', [0]], ['church', [0]], ['school', [0]], ['silo', [0]], ['light', [0]], ['house', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]]]) for (const v of vs) {
+    const ends = mesh(kind, v).faces.filter(f => f.p.length !== 4 && Math.abs(f.n[2]) < 0.01), mid = p => [0, 1].map(i => p.reduce((t, q) => t + q[i], 0) / p.length); assert.equal(ends.length, 2, kind + v);
+    const [a, b] = ends.map(f => mid(f.p)); for (const [f, at, from] of [[ends[0], a, b], [ends[1], b, a]]) assert.ok((at[0] - from[0]) * f.n[0] + (at[1] - from[1]) * f.n[1] > 0, `${kind + v}: the gable at ${at} faces in`);
+  }
+});
+test('what’s nearest is what you see: no holes in a building, and nothing shows through it', () => {
+  const s = eye(), kinds = [['barn', 0], ['church', 0], ['school', 0], ['house', 0], ['house', 1], ['lookout', 0], ['gas', 0], ['drivein', 0], ['cow', 0]];
+  for (const [kind, v] of kinds) for (const az of [-60, -30, 0, 30, 60, 150]) for (const off of [0, 35]) { // `off` is how far round the car's pointing from it
+    const a = az * Math.PI / 180, h = (az + 180 + off) * Math.PI / 180, C = [Math.sin(a) * 32, -Math.cos(a) * 32, 2.5], m = mesh(kind, v), all = []; Object.assign(s, { cx: C[0], cy: C[1], sn: Math.sin(h), cs: Math.cos(h) });
+    s.shape = q => { all.push(q); return false; }; s.mesh({ x: 0, y: 0, face: 0, m }, 0, 32); // face 0 is north, which is less y on the map
+    const sides = list => list.map(q => ({ q, n: flat(q) })), real = sides(m.faces.map(f => f.p.map(p => [p[0], -p[1], p[2]]))), painted = sides(all); let hit = 0, bad = 0;
+    const far = ({ q, n }, d) => { // how far along d the ray from the car goes through this side, if it does
+      const t = q[0].reduce((x, v, k) => x + (v - C[k]) * n[k], 0) / d.reduce((x, v, k) => x + v * n[k], 0); if (!(t > 0)) return Infinity;
+      const big = n.map(Math.abs), [i, j] = big[2] >= Math.max(big[0], big[1]) ? [0, 1] : big[0] >= big[1] ? [1, 2] : [0, 2], x = C[i] + d[i] * t, y = C[j] + d[j] * t; let c = false;
+      q.forEach((p, k) => { const o = q[(k + 1) % q.length]; if ((p[j] > y) !== (o[j] > y) && x < (o[i] - p[i]) * (y - p[j]) / (o[j] - p[j]) + p[i]) c = !c; }); return c ? t : Infinity;
+    };
+    for (let u = -1; u <= 1; u += 0.08) for (let z = 0.1; z < m.tall; z += 0.7) {
+      const d = [Math.cos(a) * u * m.r - C[0], Math.sin(a) * u * m.r - C[1], z - C[2]], near = Math.min(...real.map(f => far(f, d))); if (near === Infinity) continue;
+      hit++; const top = painted.map(f => far(f, d)).findLast(t => t < Infinity) ?? Infinity; if (Math.abs(top - near) > 1e-4) bad++;
+    }
+    assert.ok(hit > 60 && bad <= hit * 0.01, `${kind + v} from ${az} degrees: ${bad} of ${hit} are wrong`);
+  }
+});

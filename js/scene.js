@@ -1,7 +1,7 @@
 // The view through the windshield: a flat county in perspective, painted back to front on a plain canvas.
 import { inWoods, inside, along, norm, bearing } from './world.js';
 import { M } from './trip.js';
-import { mesh, paintTree, TREES, TREE_H, hex } from './things.js';
+import { mesh, beyond, paintTree, TREES, TREE_H, hex } from './things.js';
 import { rng, hash } from './rng.js';
 
 const RAD = Math.PI / 180, NEAR = 1.1;
@@ -202,33 +202,28 @@ export class Scene {
     for (const [x, y] of a) { const lo = this.at(x, y, 0), hi = this.at(x, y, 1.15); if (lo) { c.lineWidth = Math.max(0.7, 0.24 * this.f / lo[2]); c.beginPath(); c.moveTo(lo[0], lo[1]); c.lineTo(hi[0], hi[1]); c.stroke(); if (prev) for (const z of [1.1, 0.6]) { const p = this.at(prev[0], prev[1], z), q = this.at(x, y, z); if (p) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); } } } prev = lo ? [x, y] : null; }
   }
   mesh(it, haze, f) {
-    const { c, L } = this, m = it.m, small = Math.max(m.tall, m.r * 2) * this.f < 24 * f, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD), out = []; // there are dozens of these, too far off for the seam between two sides to show
+    const { c, L } = this, m = it.m, small = Math.max(m.tall, m.r * 2) * this.f < 24 * f, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD); // there are dozens of these, too far off for the seam between two sides to show
     const world = p => [it.x + p[0] * fc + p[1] * fs, it.y + p[0] * fs - p[1] * fc, p[2]];
     const sun = this.sunB * RAD, sx = Math.sin(sun), sy = -Math.cos(sun), low = L.sun > 0 && L.sun < 20;
     const dark = Math.min(0.985, haze), air = L.haze;
-    const depth = q => (q[0] - this.cx) * this.sn - (q[1] - this.cy) * this.cs;
-    for (const f of m.faces) {
-      const q = f.p.map(world), nx = f.n[0] * fc + f.n[1] * fs, ny = f.n[0] * fs - f.n[1] * fc, nz = f.n[2];
-      const see = (this.cx - q[0][0]) * nx + (this.cy - q[0][1]) * ny + (this.up - q[0][2]) * nz;
-      if (see <= 0 && !f.two) continue;
-      let k = 0; for (const p of q) k += depth(p); k /= q.length;
+    const dx = this.cx - it.x, dy = this.cy - it.y, eye = [dx * fc + dy * fs, dx * fs - dy * fc, this.up]; // where you are, the way the thing itself is measured
+    const face = f => {
+      if (beyond(f, eye) <= 0 && (small ? f.two !== true : !f.two)) return;
+      const q = f.p.map(world); if (!this.shape(q)) return;
+      const nx = f.n[0] * fc + f.n[1] * fs, ny = f.n[0] * fs - f.n[1] * fc, nz = f.n[2], lit = f.glow && L.glow;
       const shade = L.sun > 0 ? 0.92 + 0.13 * Math.max(-0.8, nx * sx + ny * sy) * (low ? 1.3 : 1) + 0.08 * nz : 0.88 + 0.12 * nz;
-      let col = f.glow && L.glow ? hex(f.glow) : [f.c[0] * shade, f.c[1] * shade * (low ? 0.97 : 1), f.c[2] * shade * (low ? 0.9 : 1)];
-      col = mix(col, air, f.glow && L.glow ? dark * 0.35 : dark);
-      out.push([k - (f.b ?? 0), 0, q, col, !small || (f.glow && L.glow)]);
-    }
-    for (const s of m.struts) { const a = world(s.a), b = world(s.b); out.push([(depth(a) + depth(b)) / 2 - (s.up ?? 0.1), 1, a, b, s]); }
-    if (m.wheel) out.push([depth(world(m.wheel.at)) - 0.4, 2]);
-    if (m.board) out.push([depth(world(m.board.at)) - 0.6, 3]);
-    if (m.trees) for (const [x, y] of m.trees) { const p = world([x, y, 0]); out.push([depth(p), 4, p]); }
-    out.sort((a, b) => b[0] - a[0]);
-    for (const e of out) {
-      if (e[1] === 0) { if (this.shape(e[2])) { const col = css(e[3]); c.fillStyle = col; c.fill(); if (e[4]) { c.strokeStyle = col; c.lineWidth = 0.6; c.stroke(); } } }
-      else if (e[1] === 1) { const a = this.at(...e[2]), b = this.at(...e[3]); if (a && b) { const s = e[4]; c.strokeStyle = css(mix(s.c, air, dark)); c.lineWidth = Math.max(0.6, s.w * this.f * 2 / (a[2] + b[2])); c.lineCap = 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
-      else if (e[1] === 2) this.wheel(m.wheel, world, dark, air);
-      else if (e[1] === 3) this.board(m.board, world, dark, air, it);
-      else { const p = this.at(...e[2]); if (p) { const h = 4.6 * this.f / p[2]; c.drawImage(this.tree('apple', Math.min(9, Math.round(haze * 9))), p[0] - h * 0.4, p[1] - h, h * 0.8, h); } }
-    }
+      const col = css(mix(lit ? hex(f.glow) : [f.c[0] * shade, f.c[1] * shade * (low ? 0.97 : 1), f.c[2] * shade * (low ? 0.9 : 1)], air, lit ? dark * 0.35 : dark));
+      c.fillStyle = col; c.fill(); if (!small || lit) { c.strokeStyle = col; c.lineWidth = 0.6; c.stroke(); }
+    };
+    const strut = s => { const a = this.at(...world(s.a)), b = this.at(...world(s.b)); if (a && b) { c.strokeStyle = css(mix(s.c, air, dark)); c.lineWidth = Math.max(0.6, s.w * this.f * 2 / (a[2] + b[2])); c.lineCap = 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } };
+    const apple = ([x, y]) => { const p = this.at(...world([x, y, 0])); if (p) { const h = 4.6 * this.f / p[2]; c.drawImage(this.tree('apple', Math.min(9, Math.round(haze * 9))), p[0] - h * 0.4, p[1] - h, h * 0.8, h); } };
+    const paint = x => (x.p ? face(x) : x.a ? strut(x) : x.tree ? apple(x.at) : x.wheel ? this.wheel(x.wheel, world, dark, air) : this.board(x.board, world, dark, air, it));
+    const away = x => { const [a, b] = x.at ? [x.at, x.at] : [x.a, x.b]; return Math.hypot((a[0] + b[0]) / 2 - eye[0], (a[1] + b[1]) / 2 - eye[1], (a[2] + b[2]) / 2 - eye[2]) - (x.wheel ? 0.4 : x.board ? 0.6 : 0); };
+    const walk = o => {
+      if (!o.face) { if (o.length > 1) o.sort((a, b) => away(b) - away(a)); o.forEach(paint); return; } // no more faces, so only bars and suchlike, farthest first
+      const near = beyond(o.face, eye) > 0; walk(near ? o.back : o.front); o.on.forEach(paint); walk(near ? o.front : o.back);
+    };
+    if (m.order) walk(m.order);
     if (it.sign) this.signpost(it, dark, air);
     if (it.town) this.name(it, dark, air);
     if (m.lamps) for (const [x, y, z, color, r, when] of m.lamps) {
