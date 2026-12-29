@@ -91,6 +91,19 @@ for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
   for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { const b = document.getElementById('bubble'); b.hidden = false; b.className = back ? 'back' : ''; b.textContent = 'Left, straight or right? Take your time, there’s nobody behind us.'; const p = b.getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
   await page.goBack(); await page.waitForTimeout(80);
 }
+// A way that isn't there, called as the car goes into the turn: the driver says so and carries on, and the drive doesn't stop.
+await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go');
+const lateOne = await page.evaluate(() => {
+  const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path; I.stop();
+  for (let k = 0; k < 9000; k++) {
+    if (t.ready && t.node !== t.to) {
+      const o = t.ways(), good = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]), bad = ['left', 'straight', 'right'].find(x => o[x] === undefined);
+      if (!t.call) car.call(good); if (bad && t.asked && t.left < 3) { car.call(bad); car.tick(1 / 30); const said = document.getElementById('bubble').textContent, pressed = document.querySelector('#calls [aria-pressed=true]')?.dataset.way; for (let i = 0; i < 60; i++) car.tick(1 / 30); return { good, said, pressed, on: path.indexOf(t.e.id) > 0, v: t.v }; }
+    }
+    car.tick(1 / 30);
+  }
+});
+assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)); assert.equal(lateOne.pressed, lateOne.good); assert.ok(lateOne.on && lateOne.v > 5, 'still driving'); await page.goBack(); await page.waitForTimeout(80);
 // Getting out halfway leaves it as the next one.
 await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await page.goBack(); await page.waitForTimeout(100);
 assert.match(await page.locator('.map .next').innerText(), /A pie in Eastwick/);

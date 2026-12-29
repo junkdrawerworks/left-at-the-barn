@@ -69,8 +69,9 @@ function heard(e) {
       if (coach === 1) { coach = 2; say('Junction. Which way? Left, straight or right, down there.', { hold: true }); } else say(line(LINES.junction), { hold: true });
       break;
     case 'confirm': say(line(LINES.confirm[e.way], 'c' + e.way), { secs: 2.4 }); break;
-    case 'noway': say(line(LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
-    case 'closed': say(line(LINES.closed), { hold: true }); calls(); $('calls').classList.add('asking'); break;
+    case 'noway': case 'closed':
+      if (e.keep) { say(`${LINES.tooLate[e.type === 'closed' ? 'closed' : e.way]} ${LINES.going[e.keep]}`); calls(); break; }
+      say(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
     case 'wait': if (kept.relaxed) say('No hurry. Which way?', { hold: true }); else say(line(LINES.wait), { hold: true }); break;
     case 'honk': sound.honk(); say(line(LINES.honk), { hold: true }); break;
     case 'picked': say(LINES.picked[e.way]); calls(); break;

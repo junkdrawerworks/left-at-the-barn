@@ -45,16 +45,19 @@ export class Trip {
   // The navigator says which way. It holds for the next junction, however far off that is.
   say(way) {
     if (this.state === 'arrived') return;
+    // What the driver was already doing, if it's too late to stop: they carry on with it when the new way's no good.
+    const keep = this.asked && this.next() !== null && this.v > 0 && this.left < LINE + this.v * this.v / 28 ? this.call : null;
     this.call = way; this.calls++;
     if (this.state === 'over') this.go();
-    if (this.asked) this.check();
+    if (this.asked) this.check(keep);
   }
-  check() { // close enough to see the junction: is there a road that way?
+  check(keep = null) { // close enough to see the junction: is there a road that way, and is it open?
     if (!this.call || this.node === this.to) return true;
-    const e = this.ways()[this.call];
-    if (e === undefined) { this.tell('noway', { way: this.call }); this.call = null; return false; }
-    if (this.w.edges[e].closed) { this.tell('closed', { way: this.call }); this.call = null; return false; }
-    return true;
+    const e = this.ways()[this.call], no = e === undefined ? 'noway' : this.w.edges[e].closed ? 'closed' : null;
+    if (!no) return true;
+    this.tell(no, { way: this.call, keep }); this.call = keep;
+    this.waited = Math.min(this.waited, 6); // the honk, and the driver's own pick, can come round again
+    return false;
   }
   canTurn() { return (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
   uturn() {
@@ -115,7 +118,7 @@ export class Trip {
     // Stopped at the line with nothing said.
     if (!arrive && next === null && this.v === 0 && this.state === 'drive') {
       if (!this.waited) this.tell('wait');
-      const was = this.waited; this.waited += dt;
+      const was = this.relaxed ? Math.min(this.waited, 1) : this.waited; this.waited = was + dt; // with no hurry nothing's counted up, so switching it off starts the wait from here
       if (!this.relaxed) {
         if (was < 7 && this.waited >= 7) { this.jolt(12); this.tell('honk'); }
         if (was < 13 && this.waited >= 13) { const o = this.open(), way = ['straight', 'right', 'left'].find(k => o[k] !== undefined); if (way) { this.call = way; this.tell('picked', { way }); } }
@@ -146,7 +149,7 @@ export class Trip {
     }
     if (this.nap > 55) this.stirred = false;
 
-    if (this.s >= this.e.len) this.turn(next);
+    if (this.s >= this.e.len) { if (next !== null) this.turn(next); else { this.s = this.e.len; this.v = 0; } } // no way to go: they stop where the road does, and wait
   }
   turn(next) {
     const n = this.node, o = this.ways(), way = Object.keys(o).find(k => o[k] === next), big = this.ready;

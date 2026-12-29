@@ -6,6 +6,9 @@ export const LINES = {
   picked: { left: 'Fine. I’m going left.', straight: 'Fine. Straight on, then.', right: 'Fine. I’m going right.' },
   noway: { left: ['There’s no left here. What else have you got?', 'Left? Into the field?'], straight: ['There’s no straight on. Left or right?', 'Can’t go straight. The road doesn’t.'], right: ['There’s no right here. What else have you got?', 'Right? That’s a ditch.'] },
   closed: ['That way’s shut. Is that on your map?', 'Road closed. Got another idea?', 'Barrier across it. Pick another.'],
+  // Called too late to stop for: what's wrong with it, and what the driver's doing about it.
+  tooLate: { left: 'No left here.', straight: 'No straight on here.', right: 'No right here.', closed: 'That way’s shut.' },
+  going: { left: 'Too late, I’m going left.', straight: 'Too late, I’m going straight on.', right: 'Too late, I’m going right.' },
   confirm: { left: ['Left here. Got it.', 'Left it is.', 'Here’s your left.'], straight: ['Straight on. Got it.', 'Straight through, then.', 'Keeping on.'], right: ['Right here. Got it.', 'Right it is.', 'Here’s your right.'] },
   gravel: ['Gravel. Is this really the way?', 'Oh good. Gravel.', 'Hear that? That’s the paint.', 'This had better be a shortcut.'],
   smooth: ['Ah. Pavement.', 'That’s better.', 'My teeth thank you.'],

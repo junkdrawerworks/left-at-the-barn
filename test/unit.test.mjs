@@ -7,6 +7,7 @@ import { makeWorld, ways, other, norm, distances } from '../js/world.js';
 import { Trip, par, driven, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName } from '../js/trips.js';
 import { LINES, BACK } from '../js/lines.js';
+import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
 import { Scene, LOOKS } from '../js/scene.js';
@@ -84,6 +85,55 @@ test('a way that isn’t there is turned down', () => {
 });
 test('and so is a road that’s shut', () => {
   const { t } = start(), [way, e] = Object.entries(t.ways())[0]; t.w.edges[e].closed = true; t.say(way); until(t, (t, s) => s.some(x => x.type === 'closed')); assert.equal(t.call, null); assert.equal(t.open()[way], undefined);
+});
+// Every set trip, driven the good way. At each junction, `lead` seconds short of it, one more thing is called: a way with no
+// road, or one that's just been shut. `then(t, way, good)` looks at what the driver does about it.
+const lateCall = (lead, shut, then) => {
+  let n = 0;
+  for (const m of MAPS) m.trips.forEach((_, i) => {
+    const b = buildTrip(tripSpec(m.id, i)), t = new Trip(b.w, b.setup); let tried = null, opened = null; t.go();
+    for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
+      const good = t.node !== t.to && t.ready ? follow(b, t) : null, o = t.ways(); if (good && !t.call) t.say(good);
+      if (good && t.asked && tried !== t.node && t.v > 0 && t.left / t.v < lead) {
+        tried = t.node; const way = ['left', 'straight', 'right'].find(k => (shut ? k !== good && o[k] !== undefined && !b.w.edges[o[k]].closed : o[k] === undefined));
+        if (way) { n++; if (shut) (opened = b.w.edges[o[way]]).closed = true; t.take(); t.say(way); then(t, way, good, b.id); }
+      }
+      const was = t.e; t.tick(1 / 30); if (opened && t.e !== was) { delete opened.closed; opened = null; }
+    }
+    assert.equal(t.state, 'arrived', b.id); assert.equal(t.stamps.way, true, b.id + ' still went the good way');
+  });
+  return n;
+};
+test('a wrong call too late to stop for changes nothing', () => {
+  for (const shut of [false, true]) for (const lead of [0.1, 0.3, 0.5, 0.75]) {
+    const n = lateCall(lead, shut, (t, way, good, id) => { assert.deepEqual(t.take(), [{ type: shut ? 'closed' : 'noway', way, keep: good }], id); assert.equal(t.call, good, id); });
+    assert.ok(n > 60, `${n} junctions tried`);
+  }
+});
+test('and one there’s room to stop for is asked about again', () => {
+  lateCall(4, false, (t, way, good, id) => { assert.equal(t.take()[0].keep, null, id); assert.equal(t.call, null, id); });
+});
+test('no way on: the driver stops where the road does, and waits to be told', () => {
+  const { b, t } = start(), good = follow(b, t); t.say(good); until(t, t => t.left < 0.8 && t.v > 5); t.call = null; until(t, t => t.waited > 0.5);
+  assert.equal(t.v, 0); assert.ok(t.left >= 0 && t.left < 12); assert.equal(t.e.id, b.par.path[0]); t.say(good); until(t, t => t.e.id === b.par.path[1], 5);
+});
+test('after a wrong call at the line, the honk and the driver’s pick come round again', () => {
+  const b = buildTrip(tripSpec('barlow', 1)), t = new Trip(b.w, b.setup); t.go(); until(t, t => t.waited > 12.9); const way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined);
+  t.say(way); t.take(); const seen = until(t, t => t.call, 9); assert.deepEqual(seen.map(e => e.type).filter(k => k === 'honk' || k === 'picked'), ['honk', 'picked']);
+  const r = start({ relaxed: true }).t; until(r, t => t.waited > 1); for (let i = 0; i < 30 * 40; i++) r.tick(1 / 30); r.relaxed = false; until(r, t => t.call, 14); // No hurry switched off at the line
+});
+test('any buttons in any order, and the trip can still be finished', () => {
+  const all = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2026-12-29', 14).map(daySpec), ...Array.from({ length: 10 }, (_, i) => randomSpec('buttons' + i, i % 3))];
+  for (const spec of all) {
+    const b = buildTrip(spec), r = rng('buttons' + spec.id), t = new Trip(b.w, b.setup), often = r.pick([0.2, 1, 4]), ok = () => assert.ok(t.e && t.s >= 0 && t.s <= t.e.len && [t.v, t.clock, t.nap, t.miles].every(Number.isFinite), spec.id); t.go();
+    for (let k = 0; k < 30 * 240 && t.state !== 'arrived'; k++) {
+      if (r.chance(often / 30)) { const what = r.pick(['say', 'say', 'say', 'say', 'pace', 'over', 'go', 'round', 'ask', 'hurry']); if (what === 'say') t.say(r.pick(['left', 'straight', 'right'])); else if (what === 'pace') t.setPace(r.pick(['easy', 'cruise', 'step'])); else if (what === 'over') t.pullOver(); else if (what === 'go') t.go(); else if (what === 'round') t.uturn(); else if (what === 'ask') t.ask(); else t.relaxed = !t.relaxed; }
+      t.tick(1 / 30); t.take(); ok();
+    }
+    const { d } = distances(b.w, t.to, e => (e.closed ? 1e6 : e.len)); t.relaxed = false; t.go(); // then somebody takes the map off them
+    for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) { if (t.asked && !t.call && t.node !== t.to) { const o = t.open(), far = k => d[other(b.w.edges[o[k]], t.node)] + b.w.edges[o[k]].len; t.say(Object.keys(o).sort((a, b) => far(a) - far(b))[0]); } t.tick(1 / 30); t.take(); ok(); }
+    assert.equal(t.state, 'arrived', spec.id + ' never got there');
+  }
 });
 test('turning round comes back the way it came, and costs a stamp', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const at = t.spot(0), left = t.left; assert.ok(t.uturn()); until(t, t => !t.spin, 5); const now = t.spot(0);
