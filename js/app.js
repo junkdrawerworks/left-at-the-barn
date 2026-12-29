@@ -59,7 +59,7 @@ function home() {
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
-  LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions, fewer signs.', 'Fog, old maps, hardly a sign.'][i])); L.append(b); });
+  LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions. Some signs only give a route number.', 'Might be fog, might be an old map. Don’t count on signs.'][i])); L.append(b); });
 }
 $('today').addEventListener('click', e => pick(e, 'day-' + today()));
 function redraw() { // with whatever was picked out in it still picked out
