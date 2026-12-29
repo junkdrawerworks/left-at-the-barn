@@ -77,6 +77,22 @@ test('the note says where you are, or it’s circled', () => {
   assert.ok(circled > 5 && circled < 40, `${circled} circled because the note could mean two places`);
 });
 
+// What goes past between setting off and the first junction: the landmarks that are on the map and still there, the bridges, the tracks and the towns.
+const ahead = ({ w, setup }) => {
+  const out = [], t = new Trip(w, setup), there = k => !k.gone && !k.fresh;
+  for (let e = t.e, dir = t.dir, at = t.s, n = t.node; ;) {
+    const on = s => (dir > 0 ? s : e.len - s) > at; out.push(...w.marks.filter(k => k.edge === e.id && there(k) && on(k.s)).map(k => k.kind), ...e.crossings.filter(c => on(c.s)).map(c => c.kind), ...w.marks.filter(k => k.node === n && there(k)).map(k => k.kind)); if (w.nodes[n].town) out.push(w.nodes[n].town.name);
+    if (w.nodes[n].arms.length > 2) return out; e = w.edges[w.nodes[n].arms.find(a => a.edge !== e.id).edge]; dir = e.a === n ? 1 : -1; at = 0; n = other(e, n);
+  }
+};
+test('when you’ve nodded off you wake with something to go by still to come', () => {
+  for (const b of MAPS.flatMap(m => m.trips.map((_, i) => buildTrip(tripSpec(m.id, i)))).filter(b => b.nod)) {
+    const t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; assert.ok(ahead(b).length > 0, `${b.id}: nothing before the first junction`); assert.ok(Math.abs(t.s / first.len - 0.3) < 1e-9 && t.nodes.length === 0, b.id);
+    t.go(); until(t, t => t.asked); assert.ok(t.t > 5, `${b.id}: asked after ${t.t.toFixed(1)} s`);
+  }
+  assert.equal(new Trip(worlds[0], { from: 14, first: 13, to: 1, behind: 0.6 }).nodes.length, 1, 'it’s sleeping through a corner that lets you off it, and not how far on you are');
+});
+
 // ---- Old maps ----
 const old = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2027-01-01', 366).map(daySpec), ...Array.from({ length: 200 }, (_, i) => randomSpec('old' + i, 2))].filter(s => s.old).map(buildTrip);
 test('a road that’s shut can’t be driven into, whichever way you come at it', () => {

@@ -28,7 +28,7 @@ export const MAPS = [
       { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'cookout', from: 4, first: 1, to: 7 },
       { title: 'Late for school', note: 'You’re the guest speaker. The subject is maps.', circle: 'school', from: 7, first: 5, to: 11, due: 9 * 60 },
       { title: 'A piano in Old Dutch', note: 'It’s free if you can move it.', circle: 'piano', from: 12, first: 16, to: 4, signs: 1, due: 13 * 60 },
-      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 9, first: 9, to: 14, signs: 1, nod: true, due: 16 * 60 },
+      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60 },
     ],
   },
   {
@@ -102,7 +102,7 @@ function build(spec) {
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
   const r = rng('trip' + spec.id + w.seed), setup = { from: spec.from, first: spec.first, to: spec.to };
   if (setup.from === undefined) Object.assign(setup, pickTrip(w, r, spec.want ?? {}));
-  setup.behind = spec.nod ? w.edges[setup.first].len * 0.55 : 0.12;
+  Object.assign(setup, spec.nod ? { behind: w.edges[setup.first].len * 0.3, slept: true } : { behind: 0.12 }); // woken with most of the road still ahead, and what's on it
   if (spec.old) change(w, spec.since ?? age(w, r, setup));
   const p = par(w, setup);
   if (!p) throw new Error('no way there: ' + spec.id);

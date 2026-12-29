@@ -12,15 +12,15 @@ const RATTLE = { easy: 0.6, cruise: 2.5, step: 4.2 }, SOOTHE = { easy: 0.8, crui
 export const bump = v => (v <= 8 ? 3 : 3 + (v - 8) * 2); // a rail crossing at v metres a second
 
 export class Trip {
-  // from: the junction the car starts at. first: the road it's on. to: the junction it's going to.
-  constructor(world, { from, first, to, start = 14 * 60, due = Infinity, behind = 0.1, relaxed = false }) {
+  // from: the junction the car starts at. first: the road it's on, `behind` miles along it. to: the junction it's going to.
+  constructor(world, { from, first, to, start = 14 * 60, due = Infinity, behind = 0.1, slept = false, relaxed = false }) {
     this.w = world; this.to = to; this.start = this.clock = start; this.due = due; this.relaxed = relaxed;
     this.e = world.edges[first]; this.dir = this.e.a === from ? 1 : -1;
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
     this.miles = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
-    this.nodes = behind > 0.3 ? [] : [from]; // somebody who slept through the last junction can't be blamed for it
+    this.nodes = slept ? [] : [from]; // somebody who slept through the last junction can't be blamed for it
     this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.calls = 0;
     this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
   }
