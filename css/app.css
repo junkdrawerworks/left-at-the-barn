@@ -88,6 +88,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #calls button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 60px; padding: 3px 4px 0; border: 0; border-radius: 11px; background: var(--sign); color: var(--cream); font-size: 17px; font-weight: 800; box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 3px 0 #133d2f; } #calls svg { width: 27px; height: 27px; margin-top: -3px; }
 #calls button:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 1px 0 #133d2f; }
 #calls [aria-pressed=true] { background: var(--yellow); color: var(--ink); box-shadow: inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
+#car[data-blink=left]:not(.lit) [data-way=left] svg, #car[data-blink=right]:not(.lit) [data-way=right] svg { opacity: .22; }
 #calls.asking button[aria-pressed=false] { animation: ask 1s ease-in-out infinite; } @keyframes ask { 50% { background: var(--sign-hi); } }
 #gears { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; } #gears button { min-height: 44px; padding: 3px 9px 0; border: 0; background: var(--vinyl-2); color: #efe5d0; font-size: 14px; font-weight: 700; line-height: 1.05; border-radius: 9px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
 #gears button:disabled { opacity: .4; } #gears > button.sure, #gears > button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
@@ -145,4 +146,4 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 @media (max-width: 359px) { .dial small { letter-spacing: -.02em; } .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 5px; } #calls button { font-size: 15px; } #gears button { padding: 3px 6px 0; font-size: 13px; } #over, #round { max-width: 50px; } #gears > #ask { width: 59px; padding-inline: 1px; } #pace button { padding: 3px 2px 0; font-size: 12.5px; } }
 @media (min-width: 900px) { .hero { height: 400px; } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } #calls [data-way] svg { opacity: 1 !important; } }

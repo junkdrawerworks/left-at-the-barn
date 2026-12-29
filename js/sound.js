@@ -32,7 +32,7 @@ function puff(f, vol, len, { type = 'bandpass', q = 1, at = 0, to = 0 } = {}) {
 const say = fn => (...a) => { if (ac && on && ac.state === 'running') fn(...a); };
 export const tick = say(hi => puff(hi ? 2600 : 1900, 0.16, 0.035, { q: 3 }));
 export const thump = say(k => { for (const at of [0, 0.16]) { tone(92, 0.32 * k, 0.16, { to: 44, at }); puff(320, 0.3 * k, 0.1, { at }); } });
-export const planks = say(() => { for (let i = 0; i < 9; i++) { tone(120 + (i % 2) * 18, 0.1, 0.08, { to: 80, at: i * 0.1 }); puff(500, 0.08, 0.06, { at: i * 0.1 }); } });
+export const planks = say((secs = 0.9) => { for (let i = 0; i < Math.min(48, secs * 10); i++) { tone(120 + (i % 2) * 18, 0.1, 0.08, { to: 80, at: i * 0.1 }); puff(500, 0.08, 0.06, { at: i * 0.1 }); } });
 export const honk = say(() => { for (const at of [0, 0.34]) for (const f of [349, 440]) tone(f, 0.075, at ? 0.5 : 0.22, { type: 'sawtooth', at }); });
 export const paper = say(() => { puff(3200, 0.13, 0.2, { q: 0.6, to: 1500 }); puff(4300, 0.08, 0.13, { q: 0.8, at: 0.09 }); });
 export const pencil = say(() => puff(3800, 0.035, 0.06, { q: 1.4 }));

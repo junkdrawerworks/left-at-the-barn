@@ -281,6 +281,14 @@ test('going Easy over the tracks is never told off, on any road, and not slowing
 test('stopping short doesn’t wear the nap, and sitting there does', () => { // which is what How it works and the README say
   const { t } = start(); until(t, t => t.v > 15); const nap = t.nap; t.pullOver(); until(t, t => t.v === 0, 9); assert.ok(t.nap >= nap, 'a hard stop'); until(t, t => t.still > 6); assert.ok(t.nap < nap - 2, 'sitting still'); const was = t.nap; t.ask(); assert.ok(t.nap <= was - 10, 'asking');
 });
+test('a covered bridge is known about before the middle of it, whichever way it’s driven', () => {
+  let n = 0;
+  for (const w of worlds) for (const e of w.edges) for (const c of e.crossings.filter(c => c.covered)) for (const from of [e.a, e.b]) {
+    const t = new Trip(w, { from, first: e.id, to: -1 }), at = []; t.go(); const start = t.bridge; assert.ok(Math.abs(start - (Math.abs((from === e.a ? 0 : e.len) - c.s) - 0.1) * 135) < 0.01, `${start} m off`);
+    until(t, t => { at.push(t.bridge); return t.bridge < 0; }); assert.ok(at.every((d, i) => !i || d <= at[i - 1])); n++; assert.ok(at.filter(d => d > 12 && d < 45).length > 20, 'time to say so');
+  }
+  assert.ok(n >= 10, String(n)); assert.equal(new Trip(worlds[0], { from: worlds[0].nodes[0].id, first: worlds[0].nodes[0].arms.find(a => !worlds[0].edges[a.edge].crossings.some(c => c.covered)).edge, to: -1 }).bridge, Infinity);
+});
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?

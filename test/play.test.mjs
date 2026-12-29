@@ -175,6 +175,19 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   }
   await afresh(); const quick = (await lines('barlow-1', 'path', 'easy')).find(s => known[4].test(s.text)); assert.ok(quick.secs < 3.9, 'done as it says, it goes');
 }
+// What you hear, you can see: the arrow goes on and off with the indicator, and there's a car in the mirror before anybody honks, with its lights going when they do.
+{
+  const wait = async () => { await page.evaluate(() => barn.go('barlow-1')); return page.evaluate(() => {
+    const { car } = barn, I = car.inside, t = I.trip, el = document.getElementById('car'), arrow = document.querySelector('[data-way=left] svg'), out = { behind: {}, arrow: [], seen: new Set() }; car.setOff(); I.stop();
+    const lamp = () => { I.draw(); const cv = document.getElementById('mirror'), k = cv.width / 132; return cv.getContext('2d').getImageData(Math.round(29 * k), Math.round(24 * k), 1, 1).data.slice(0, 3).join(); };
+    while (!t.waited) car.tick(1 / 30); const at = s => { while (t.waited < s) car.tick(1 / 30); return lamp(); }; out.behind = { 1: at(1), 3: at(3), 6: at(6), 7.05: at(7.05), 8.5: at(8.5) };
+    car.call('left'); for (let i = 0; i < 60; i++) { car.tick(1 / 30); if (!el.dataset.blink) break; out.arrow.push(el.classList.contains('lit') ? 1 : 0); out.seen.add(getComputedStyle(arrow).opacity); }
+    while (el.dataset.blink) car.tick(1 / 30); return { ...out, seen: [...out.seen], after: [el.classList.contains('lit'), getComputedStyle(arrow).opacity] };
+  }); };
+  const { behind, arrow, seen, after } = await wait(); await out(); assert.equal(behind[1], behind[3], 'nobody yet'); assert.notEqual(behind[6], behind[3], 'somebody’s behind'); assert.notEqual(behind[7.05], behind[6], 'and flashing'); assert.equal(behind[8.5], behind[6], 'and done flashing');
+  assert.match(arrow.join(''), /^1{10,12}0{10,12}1{10,12}0{10,12}/); assert.deepEqual(seen, ['1', '0.22']); assert.deepEqual(after, [false, '1']);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); assert.deepEqual((await wait()).seen, ['1'], 'steady for anybody who’d rather'); await out(); await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
 // Whatever was going on when a trip was left, the next one starts clean: every control, every label, every noise, and the car as far as the first junction.
 {
   await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn);

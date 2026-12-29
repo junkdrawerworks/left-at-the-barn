@@ -81,6 +81,7 @@ export class Trip {
     if (!this.nap) { this.awake = true; this.woke++; this.calm = 0; this.tell('woke'); }
   }
   far(kind) { const at = this.dir > 0 ? this.s : this.e.len - this.s; return Math.min(...this.e.crossings.filter(c => c.kind === kind && (this.dir > 0 ? c.s > at : c.s < at)).map(c => Math.abs(c.s - at) * M), Infinity); } // metres to the next river or railroad on this road
+  get bridge() { const d = this.e.crossings.filter(c => c.covered).map(c => ((this.dir > 0 ? c.s : this.e.len - c.s) - this.s) * M); return d.length ? d.reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a)) : Infinity; } // metres to the middle of the nearest covered bridge on this road, less than nothing once it's behind
   crossed() { const at = this.dir > 0 ? this.s : this.e.len - this.s; return this.e.crossings.filter(c => (this.dir > 0 ? c.s < at : c.s > at)).length; }
 
   step(dt) {
