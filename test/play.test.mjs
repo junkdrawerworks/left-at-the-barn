@@ -175,7 +175,7 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   };
   const known = [/^Watch for things that are on the map\. Barns, churches, bridges\.$/, /Left, straight or right, down there\.$/, /^You can call the next one now/, /^Gravel\. That’s the dashed line on the map\. Easy keeps it quiet\.$/, /^Tracks ahead\. Tap Easy\.$/], which = said => said.filter(s => s.text).map(s => known.findIndex(k => k.test(s.text))).filter(i => i >= 0);
   const afresh = async () => { await page.goto('about:blank'); await page.goto(base); await page.evaluate(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn); };
-  for (const [id, how, want] of [['barlow-1', 'path', [0, 1, 2, 4]], ['barlow-1', 'quick', null], ['lakes-1', 'path', [0, 4, 1, 3, 2]], ['ridge-1', 'path', [0, 4, 3, 1, 2]], ['pickett-1', 'path', null]]) {
+  for (const [id, how, want] of [['barlow-1', 'path', [0, 1, 2, 4]], ['barlow-1', 'quick', null], ['lakes-1', 'path', [0, 1, 2, 3]], ['ridge-1', 'path', [0, 4, 3, 1, 2]], ['pickett-1', 'path', null]]) {
     await afresh(); const said = await lines(id, how), all = JSON.stringify(said.map(s => [s.text, +s.at.toFixed(1), +(s.secs ?? 0).toFixed(1)])); if (want) assert.deepEqual(which(said), want, `${id}: ${all}`);
     assert.equal(said[0].at, 0, all); assert.match(said[0].text, known[0]); assert.ok(said[0].secs > 4.9, all); assert.equal(new Set(which(said)).size, which(said).length, 'each once: ' + all);
     for (const s of said) { const i = known.findIndex(k => k.test(s.text)); if (i === 3) assert.ok(s.secs > 4.9, all); if (i === 2) assert.ok(s.secs > 4.9, all); if (i === 4) assert.ok(s.secs > 3.9 && s.rail > 30 && s.rail < 95, all); }

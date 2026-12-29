@@ -72,12 +72,13 @@ for (const [what, act, size] of [
         c.font = (l.font ?? '').replace('SIZE', l.size); const wide = l.shield ? 0.24 : (c.measureText(l.text).width + (l.space ?? 0) * l.text.length) * U / 2, high = l.shield ? 0.24 : l.size * 0.36 * U, r = -(l.rot || 0);
         for (const x of at) { const dx = x.x - l.x, dy = x.y - l.y; if (Math.abs(dx * Math.cos(r) - dy * Math.sin(r)) < wide + 0.08 && Math.abs(dx * Math.sin(r) + dy * Math.cos(r)) < high + 0.08) over.push(`${id}: ${l.shield ? 'Route ' + l.shield : l.text} on the ${x.kind === 'river' ? 'bridge' : 'tracks'}`); }
       }
-      const hwy = n => n.arms.filter(a => w.edges[a.edge].cls === 'hwy' && !w.edges[a.edge].unmapped), near = (e, l) => Math.min(...e.pts.map(p => Math.hypot(p[0] - l.x, p[1] - l.y))) < 0.12;
+      const hwy = n => n.arms.filter(a => w.edges[a.edge].cls === 'hwy' && !w.edges[a.edge].unmapped), near = (e, l) => Math.min(...e.pts.map(p => Math.hypot(p[0] - l.x, p[1] - l.y))) < 0.27; // on it, or leaning off it to get by something
       for (const num of w.routes) { const left = new Set(roads.filter(e => e.routes.includes(num))); for (const e of left) { left.delete(e); const run = [e]; for (const r of run) for (const n of [w.nodes[r.a], w.nodes[r.b]]) if (hwy(n).length === 2) for (const a of n.arms) if (left.delete(w.edges[a.edge])) run.push(w.edges[a.edge]); const long = run.reduce((t, r) => t + r.len, 0); if (!labels.some(l => l.shield === num && run.some(r => near(r, l)))) bare.push([id, num, +long.toFixed(1)]); } }
     }
-    return { over, bare, crossings };
+    barn.go('barlow-1'); const { w, labels } = barn.car.inside.map, up = w.edges.find(e => e.routes.length === 2), both = up.routes.filter(num => labels.some(l => l.shield === num && up.pts.some(p => Math.hypot(p[0] - l.x, p[1] - l.y) < 0.27))); // the road north from Satchel is two at once
+    return { over, bare, crossings, both };
   });
-  assert.deepEqual(printed.over, []); assert.ok(printed.crossings > 200); assert.deepEqual(printed.bare.filter(b => b[2] > 2.5), [], 'long stretches with no number'); await page.context().close();
+  assert.deepEqual(printed.over, []); assert.ok(printed.crossings > 200); assert.deepEqual(printed.bare.filter(b => b[2] > 2.5), [], 'long stretches with no number'); assert.deepEqual(printed.both, [24, 7]); await page.context().close();
 }
 
 // ---- The key ----

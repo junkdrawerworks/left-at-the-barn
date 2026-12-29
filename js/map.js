@@ -409,9 +409,9 @@ function place(w, c, notes = []) {
   }
   // One or two shields to a highway, on the longest clear stretches.
   const highways = (w.routes ?? []).map(num => ({ num, put: [], on: w.edges.filter(e => e.routes.includes(num) && !e.unmapped) }));
-  const room = e => { let best = null; for (const t of [0.5, 0.38, 0.62, 0.3, 0.7, 0.2, 0.8]) { const p = along(e, e.len * t), b = [p.x - 0.27, p.y - 0.27, p.x + 0.27, p.y + 0.27], k = cost(b, 0.1); if (!best || k < best.k) best = { k, ...p, b, e }; } return best; };
+  const room = (e, spots = [0.5, 0.38, 0.62, 0.3, 0.7, 0.2, 0.8], sides = [0], half = 0.27) => { let best = null; for (const t of spots) for (const off of sides) { const p = along(e, e.len * t), x = p.x - p.dy * off, y = p.y + p.dx * off, b = [x - half, y - half, x + half, y + half], k = cost(b, 0.1) + Math.abs(off) * 9; if (!best || k < best.k) best = { k, x, y, b, e }; } return best; };
   const add = (h, s) => { h.put.push(s); busy.push(s.b); out.push({ shield: h.num, x: s.x, y: s.y }); }, apart = (h, s) => Math.min(Infinity, ...h.put.map(o => Math.hypot(o.x - s.x, o.y - s.y)));
-  for (const h of highways) for (const s of h.on.map(room).sort((a, b) => a.k - b.k)) { if (h.put.length === 2 || (h.put.length && s.k > 8)) break; if (apart(h, s) >= (h.put.length ? 2.2 : 0)) add(h, s); }
+  for (const h of highways) for (const s of h.on.map(e => room(e)).sort((a, b) => a.k - b.k)) { if (h.put.length === 2 || (h.put.length && s.k > 8)) break; if (apart(h, s) >= (h.put.length ? 2.2 : 0)) add(h, s); }
   const label = (line, text, size, style) => { // along a line, where it's clear
     if (!line) return;
     const len = text.length * size * 0.5 * U; let best = null;
@@ -430,14 +430,15 @@ function place(w, c, notes = []) {
   label(w.river, w.river?.name ?? '', 10.5, { font: 'italic 500 SIZEpx Gelasio, serif', color: '#1f6170' });
   label(w.rail, w.rail?.name ?? '', 7.5, { font: '700 SIZEpx Overpass, sans-serif', color: C.ink, space: 0.8 });
   // Then one for any stretch from one highway junction to the next that hasn't got one, where there's room, so you needn't trace it back to find out what it is.
-  const joins = n => n.arms.filter(a => w.edges[a.edge].cls === 'hwy' && !w.edges[a.edge].unmapped).length !== 2;
+  const any = [Array.from({ length: 27 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.03), [0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24], 0.25]; // anywhere along it, from the middle outward, or leaning off it a little to get by what's beside it
+  const joins = n => { const on = n.arms.map(a => w.edges[a.edge]).filter(e => e.cls === 'hwy' && !e.unmapped); return on.length !== 2 || on[0].routes.join() !== on[1].routes.join(); }; // or where one number leaves another
   for (const h of highways) {
     const left = new Set(h.on);
     for (const e of h.on) {
       if (!left.delete(e)) continue; const run = [e]; // and whatever it runs into without meeting another
       for (const r of run) for (const n of [w.nodes[r.a], w.nodes[r.b]]) if (!joins(n)) for (const a of n.arms) if (left.delete(w.edges[a.edge])) run.push(w.edges[a.edge]);
       if (run.some(r => h.put.some(s => s.e === r))) continue;
-      const s = run.map(room).filter(s => s.k < 8 && apart(h, s) > 1.2).sort((a, b) => a.k - b.k)[0]; if (s) add(h, s);
+      const s = run.map(e => room(e, ...any)).filter(s => s.k < 8 && apart(h, s) > 1.2).sort((a, b) => a.k - b.k)[0]; if (s) add(h, s);
     }
   }
   // What's written by the circles goes on whichever side covers the least.

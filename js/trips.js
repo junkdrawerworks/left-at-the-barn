@@ -25,9 +25,9 @@ export const MAPS = [
     world: { seed: 'lakes', cols: 4, rows: 5, lake: 2, routes: 2, towns: 6, gravel: 0.2, ridge: 3, put: { 11: 'school' } },
     all: { signs: 2, look: 'rain', sleeper: 'dog', due: 11 * 60 },
     trips: [
-      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'cookout', from: 4, first: 1, to: 7 },
-      { title: 'Late for school', note: 'You’re the guest speaker. The subject is maps.', circle: 'school', from: 7, first: 5, to: 11, due: 9 * 60 },
-      { title: 'A piano in Old Dutch', note: 'It’s free if you can move it.', circle: 'piano', from: 12, first: 16, to: 4, signs: 1, due: 13 * 60 },
+      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'fish fry', from: 9, first: 9, to: 7 },
+      { title: 'Late for your own talk', note: 'You’re the guest speaker. The subject is maps.', circle: 'your talk', from: 14, first: 14, to: 2, due: 10 * 60 },
+      { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60 },
       { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60 },
     ],
   },
@@ -37,9 +37,9 @@ export const MAPS = [
     all: { signs: 1, look: 'fog', sleeper: 'cat', due: 10 * 60 },
     trips: [
       { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60 },
-      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 19, first: 20, to: 11 },
-      { title: 'The honey man', note: 'He sells it at the orchard until he feels like stopping. Four, usually.', circle: 'honey', from: 6, first: 11, to: 3, due: 16 * 60 },
-      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 8, first: 13, to: 2, nod: true, due: 17 * 60 },
+      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 5, first: 9, to: 1 },
+      { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60 },
+      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60 },
     ],
   },
   {
@@ -48,9 +48,9 @@ export const MAPS = [
     all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
       { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7 },
-      { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 23, first: 30, to: 3, due: 17 * 60 },
-      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 5, first: 8, to: 9, due: 18 * 60 + 30 },
-      { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 9, first: 14, to: 12, nod: true, due: 19 * 60 },
+      { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 6, first: 3, to: 13, due: 17 * 60 },
+      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30 },
+      { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 11, first: 15, to: 23, nod: true, due: 19 * 60 },
     ],
   },
   {
@@ -58,10 +58,10 @@ export const MAPS = [
     world: { seed: 'percolator', cols: 5, rows: 5, ridge: 0, towns: 6, gravel: 0.26, put: { 7: 'barn', 11: 'church', 14: 'pump', 16: 'gas' } },
     all: { signs: 1, look: 'morning', wear: 'coffee', sleeper: 'baby', due: 8 * 60 },
     trips: [
-      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bakery', from: 17, first: 25, to: 15, due: 7 * 60 },
-      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 7, first: 3, to: 11, due: 7 * 60 + 30 },
+      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bread', from: 11, first: 9, to: 15, due: 7 * 60 },
+      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 17, first: 25, to: 11, due: 7 * 60 + 30 },
       { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60 },
-      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 12, first: 15, to: 14, nod: true, due: 9 * 60 + 30 },
+      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30 },
     ],
   },
   {
@@ -69,9 +69,9 @@ export const MAPS = [
     world: { seed: 'vesper', cols: 5, rows: 5, ridge: 2, towns: 7, put: { 17: 'diner' } },
     all: { signs: 0, look: 'night', wear: 'worn', sleeper: 'dog', due: 21 * 60 },
     trips: [
-      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 21, first: 28, to: 23, due: 20 * 60 },
-      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'dance', from: 12, first: 16, to: 6 },
-      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 13, first: 18, to: 10, compass: false, due: 22 * 60 },
+      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60 },
+      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17 },
+      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60 },
       { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60 },
     ],
   },

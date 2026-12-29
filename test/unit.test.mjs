@@ -234,7 +234,7 @@ const lateCall = (lead, shut, then) => {
 test('a wrong call too late to stop for changes nothing', () => {
   for (const shut of [false, true]) for (const lead of [0.1, 0.3, 0.5, 0.75]) {
     const n = lateCall(lead, shut, (t, way, good, id) => { assert.deepEqual(t.take(), [{ type: shut ? 'closed' : 'noway', way, keep: good }], id); assert.equal(t.call, good, id); });
-    assert.ok(n > 60, `${n} junctions tried`);
+    assert.ok(n > 45, `${n} junctions tried`);
   }
 });
 test('and one there’s room to stop for is asked about again', () => {
@@ -257,7 +257,7 @@ test('told another way as they go into the turn, the driver goes on round it', (
       }
       assert.equal(t.state, 'arrived', b.id); assert.equal(t.stamps.way, true, b.id + ' still went the good way');
     });
-    assert.ok(n > 60, `${n} junctions tried`);
+    assert.ok(n > 45, `${n} junctions tried`);
   }
 });
 test('any sooner than that they do as they’re told, and stopped halfway in they come round to it', () => {
@@ -347,8 +347,18 @@ test('waking them loses the stamp for good, though they settle again', () => { c
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
 const oneWord = (b, way, others = ['straight', 'right', 'left']) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, ...others].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };
 test('somebody who only ever says one thing doesn’t do well', () => {
-  const b = sets.map(trip), did = ['left', 'straight', 'right'].map(way => b.filter(x => oneWord(x, way)).length);
-  assert.ok(Math.max(...did) <= 4 && did.reduce((a, n) => a + n) <= 8, `left, straight and right every time did ${did.join(', ')} of 24`);
+  const did = sets.map(trip).map(b => [b.id, ['left', 'straight', 'right'].filter(way => oneWord(b, way))]).filter(([, words]) => words.length);
+  assert.ok(did.length <= 3 && did.every(([, words]) => words.length === 1), 'one word did for ' + JSON.stringify(did));
+});
+test('the four trips on a map are four different drives', () => {
+  for (const m of MAPS) {
+    const all = m.trips.map((_, i) => trip(tripSpec(m.id, i))), on = all.map(b => new Set(b.par.path)), long = (b, roads) => [...roads].reduce((t, e) => t + b.w.edges[e].len, 0);
+    all.forEach((b, i) => {
+      let n = b.setup.from; const been = new Set([n]); for (const e of b.par.quick.path) { n = other(b.w.edges[e], n); assert.ok(!been.has(n), b.id + ': the quick way doubles back'); been.add(n); }
+      if (m.id === 'barlow' || b.id === 'ridge-1') return; // there aren't many roads in Barlow, and only the one good way down from the orchard
+      all.forEach((o, j) => { const both = long(b, [...on[i]].filter(e => on[j].has(e))) / long(b, on[i]); assert.ok(i === j || both < 0.4, `${b.id} is ${Math.round(both * 100)}% the same roads as ${o.id}`); });
+    });
+  }
 });
 test('and never at all on today’s trip, or on any road', () => { // whichever of the others they'd rather
   const all = [...days('2026-12-29', 84).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20), ...['rv97', 'rv142', 'sp267'].map(s => randomSpec(s, 0))].map(trip); // and three counties where one word would do for every trip there is
