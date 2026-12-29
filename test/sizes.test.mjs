@@ -87,6 +87,22 @@ for (const [w, h, which] of [[320, 568, /-[12]$/], [360, 640, /-1$/], [390, 844,
   await page.setViewportSize({ width: 320, height: 568 }); await page.waitForFunction(() => document.getElementById('glass').clientHeight < 210); await page.evaluate(() => { barn.car.resize(); }); const [low, right, top] = await page.evaluate(() => { const [b, d, m] = ['bubble', 'dash', 'mirror'].map(id => document.getElementById(id).getBoundingClientRect()); return [d.top - b.bottom, b.right, b.top - m.bottom]; }); assert.ok(low > 5 && low < 12 && right < 320 && top > 3, JSON.stringify([low, right, top])); await page.context().close();
 }
 
+// ---- Narrow roads: a small phone on its side, and a folding one shut ----
+// The buttons and the dials are as wide as the road is and no wider, and what's written on each is all on it, clear of the line round a sign.
+for (const [w, h] of [[568, 320], [280, 653], [540, 320], [600, 330], [320, 568], [640, 360], [360, 640]]) {
+  const page = await phone(w, h), fits = () => page.evaluate(() => {
+    const out = [], road = document.getElementById('glass').getBoundingClientRect(), want = innerWidth > innerHeight ? innerWidth * 1.16 / 2.16 : innerWidth; if (Math.abs(road.width - want) > 1) out.push(`the road's ${road.width} wide`);
+    for (const b of document.querySelectorAll('#controls button, .dial, #tools button, .knob')) if (b.offsetParent) {
+      const box = b.getBoundingClientRect(), r = document.createRange(), what = b.dataset.way ?? b.dataset.pace ?? b.dataset.tool ?? (b.id || b.textContent); r.selectNodeContents(b); const ink = r.getBoundingClientRect(), edge = b.closest('#lap') ? innerWidth : road.right, clear = b.dataset.way ? 4 : 0;
+      if (box.left < 0 || box.right > edge) out.push(`${what} goes from ${Math.round(box.left)} to ${Math.round(box.right)} of ${Math.round(edge)}`); if (b.id !== 'ball' && (ink.left < box.left + clear || ink.right > box.right - clear)) out.push(`${what}'s ${ink.width.toFixed(1)} on ${box.width.toFixed(1)}`);
+    }
+    return out;
+  });
+  await settled(page); assert.deepEqual(await fits(), [], `planning at ${w}x${h}`); await page.tap('#go'); await driveOn(page, 3, false); assert.deepEqual(await fits(), [], `driving at ${w}x${h}`);
+  for (const says of [/Sure/, /Asking/]) { await page.tap('#ask'); assert.match(await page.textContent('#ask'), says); assert.deepEqual(await fits(), [], `${says} at ${w}x${h}`); }
+  await driveOn(page, 9, false); await page.tap('#over'); await driveOn(page, 600); assert.deepEqual([await page.evaluate(() => barn.car.inside.phase), await fits()], ['end', []], `at ${w}x${h}`); await page.context().close();
+}
+
 // ---- Nothing in the way of the road, and nothing under the buttons ----
 for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [667, 375], [852, 393, { top: 0, bottom: 21, left: 59, right: 59 }], [1280, 800]]) {
   const page = await phone(w, h, insets, '#barlow-1'), at = `at ${w}x${h}`, ids = await set(page); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.addStyleTag({ content: '#chip { animation: none !important; }' }); await page.evaluate(() => barn.car.resize());
