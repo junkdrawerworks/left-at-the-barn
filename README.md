@@ -1,0 +1,68 @@
+# Left at the Barn
+
+**Play it: [left-at-the-barn.junkdrawer.works](https://left-at-the-barn.junkdrawer.works/)**
+
+**You're in the passenger seat with a paper road map, and there's no blue dot.** Watch what goes past the windshield, find it on the map, work out where you are, and tell the driver left, straight or right. Somebody's asleep in the back. Try not to wake them.
+
+<p align="center">
+  <img src="docs/phone-junction.png" alt="Coming up to a junction. A green signpost points to three towns, the driver asks which way, and the folded road map of Barlow County fills the middle of the screen with the start and the finish circled in pencil" width="250">
+  &nbsp;
+  <img src="docs/phone-night.png" alt="A night drive with headlights on the road and a dog asleep in the mirror. The map is worn through at the folds and some of the names are gone" width="250">
+  &nbsp;
+  <img src="docs/phone-glovebox.png" alt="The glovebox: a list of road maps, each with a painted cover and four trips, some of them stamped" width="250">
+</p>
+
+## How it plays
+
+- **Read the note, then the map.** It says where you're going and when you're due. Where you are and where you're headed are circled.
+- **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
+- **Barns, silos, water towers, rivers, tracks and bridges are all where the map says.** So are the curves, the compass on the dash and the miles since your last turn.
+- **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking). They don't have to come from the same drive.
+- **What wakes them:** gravel, railroad tracks taken fast, sudden stops, turning round and being honked at. Go easy over the tracks. They settle again on a smooth road.
+- **Six maps, four trips each.** One's in the rain, one's in the fog, one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to.
+- **Today's trip** is the same for everyone. **Any road** makes up a new county every time.
+- **The map is paper.** Drag it, pinch it, turn it round to face the way you're going, draw on it, or put a penny where you think you are.
+- **Lost?** Ask, and somebody puts an X on the map. It costs six minutes.
+- **No hurry**, in the menu, stops the clock while the driver waits for you.
+- On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over, U turns round and Esc is the menu.
+- No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
+
+## Running it
+
+It's a static site: plain HTML, CSS and JavaScript, with no build step.
+
+```sh
+npx serve .                   # or any static file server, then open the printed address
+npm test                      # drives every trip, then plays it in Chromium (needs Playwright)
+node tools/fingerprint.mjs    # after changing any file the offline copy keeps
+node tools/screenshots.mjs    # redraws docs/*.png and og.png
+node tools/covers.mjs         # redraws the pictures on the maps
+node tools/make-icons.mjs     # redraws the PNG icons from the SVGs
+node tools/build.mjs          # the whole game as one HTML file, in dist/
+node tools/scout.mjs SEED 4 4    # looks for good trips on a new map
+```
+
+To put it online with GitHub Pages: **Settings → Pages → Build and deployment → Deploy from a branch**, then pick `main` and `/ (root)`.
+
+### Where the counties come from
+
+`js/world.js` lays out a county from a seed: towns, roads, a river, a railroad, lakes, woods and landmarks. The map and the view through the windshield are both drawn from that one county, which is why the barn on the map is the barn you drive past.
+
+The same seed has to make the same county on every phone, or today's trip wouldn't be everyone's. Browsers don't agree on the last digit of a sine, so `js/steady.js` works out its own from sums they all round the same way. `test/worlds.txt` is a fingerprint of thirty counties. If it changes, so has every trip and every shared link.
+
+Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. The tests check it on every set trip, six weeks of daily ones and a few dozen random ones.
+
+### Files
+
+- `js/world.js`: a county, and the sums for getting around in it. `js/names.js` has the towns and rivers.
+- `js/trip.js`: the car, the clock, the sleeper and the stamps, with nothing to do with the screen.
+- `js/trips.js`: the six maps and their trips, today's trip and the random ones.
+- `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it.
+- `js/scene.js`: the view through the windshield. `js/things.js` has everything that stands beside the road.
+- `js/mirror.js`: who's in the back.
+- `js/car.js`: the screen you play on. `js/app.js`: the glovebox, the menu, links and the Back button.
+- `js/lines.js`: what everybody says. `js/sound.js`: every sound, made in code.
+- `js/store.js`: your stamps.
+- `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
+- `fonts/`: Overpass (drawn from the lettering on American road signs), Patrick Hand and Gelasio (SIL Open Font License), served from here so nothing loads from elsewhere.
+- `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps. `npm test` fails until it matches, so a release never leaves the copy half old.

@@ -8,6 +8,8 @@ import { Trip, par, driven, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName } from '../js/trips.js';
 import { LINES, BACK } from '../js/lines.js';
 import { sin, cos, atan2 } from '../js/steady.js';
+import { MESH, mesh } from '../js/things.js';
+import { Scene, LOOKS } from '../js/scene.js';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 }))].map(makeWorld);
@@ -102,4 +104,13 @@ test('somebody who only ever says one thing doesn’t do well', () => {
 test('the driver has something to say', () => {
   for (const [k, v] of Object.entries(LINES)) for (const list of Array.isArray(v) ? [v] : Object.values(v)) for (const s of [list].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s);
   for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'stir', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
+});
+
+test('the air is clear up close, and in what you’re halfway out of', () => {
+  for (const L of Object.values(LOOKS)) { const at = d => Scene.prototype.hazeAt.call({ L }, d); assert.equal(at(-6), 0); assert.equal(at(0), 0); assert.ok(at(50) > 0 && at(500) > at(50) && at(500) <= 1); }
+});
+
+test('everything by the road has all its parts', () => {
+  const point = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+  for (const kind of Object.keys(MESH)) for (const v of [0, 1, 2]) { const m = mesh(kind, v); for (const s of m.struts) assert.ok(point(s.a) && point(s.b), `${kind}: a bar with an end missing`); for (const f of m.faces) assert.ok(f.p.length > 2 && f.p.every(point) && f.n.every(Number.isFinite), kind + ': a broken side'); }
 });

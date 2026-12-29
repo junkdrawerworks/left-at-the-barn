@@ -39,7 +39,7 @@ export class Scene {
     const r = dx * this.cs + dy * this.sn;
     return [this.W / 2 + this.f * r / f, this.hor + this.f * (this.up - z) / f, f];
   }
-  hazeAt(d) { return 1 - Math.exp(-Math.pow(d / this.L.far, 1.35)); }
+  hazeAt(d) { return 1 - Math.exp(-Math.pow(Math.max(0, d) / this.L.far, 1.35)); } // nothing for what's behind you: you can be past the middle of a covered bridge and still in it
 
   // Any flat shape on the ground (or any planar shape at all, as [x, y, z]), cut off at the glass.
   shape(pts, z = 0) {
@@ -215,7 +215,7 @@ export class Scene {
       col = mix(col, air, f.glow && L.glow ? dark * 0.35 : dark);
       out.push([k - (f.b ?? 0), 0, q, col]);
     }
-    for (const s of m.struts) { const a = world(s.a), b = world(s.b); out.push([(depth(a) + depth(b)) / 2 - (s.b2 ?? 0.1) - (s.b && typeof s.b === 'number' ? s.b : 0), 1, a, b, s]); }
+    for (const s of m.struts) { const a = world(s.a), b = world(s.b); out.push([(depth(a) + depth(b)) / 2 - (s.up ?? 0.1), 1, a, b, s]); }
     if (m.wheel) out.push([depth(world(m.wheel.at)) - 0.4, 2]);
     if (m.board) out.push([depth(world(m.board.at)) - 0.6, 3]);
     if (m.trees) for (const [x, y] of m.trees) { const p = world([x, y, 0]); out.push([depth(p), 4, p]); }

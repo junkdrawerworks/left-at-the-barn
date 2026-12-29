@@ -34,7 +34,7 @@ export function closeTrip() { stop(); car.hidden = true; built = null; trip = nu
 function setup() {
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); zero = 0; cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); asking = 0; bestShown = false; nagAt = breathAt = 0; tool('hand');
-  hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = '';
+  hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; car.style.setProperty('--sign', '0px');
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true;
   const due = clockText(built.setup.due), nod = built.nod;
   $('note').innerHTML = `<h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
@@ -155,10 +155,10 @@ function signs() {
   const near = phase === 'drive' && !trip.spin && d < far && (n.town || trip.ready), key = near ? trip.node + ':' + trip.e.id : '';
   if (el.dataset.k === key) return; el.dataset.k = key;
   const list = near && trip.node !== trip.to && w.signs ? signFor(w, n, n.arms.find(a => a.edge === trip.e.id)) : [];
-  if (!near || (!list.length && !n.town)) { el.hidden = true; return; }
+  if (!near || (!list.length && !n.town)) { el.hidden = true; car.style.setProperty('--sign', '0px'); return; }
   el.innerHTML = (n.town ? '<b class="t"></b>' : '') + list.map(s => `<div><svg class="a" viewBox="0 0 24 24" aria-label="${s.way}"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
   if (n.town) el.querySelector('.t').textContent = n.town.name; [...el.querySelectorAll('.n')].forEach((x, i) => { x.textContent = list.filter(s => s.town)[i].town; });
-  el.hidden = false;
+  el.hidden = false; car.style.setProperty('--sign', el.offsetWidth + 6 + 'px'); // what's said keeps clear of it
 }
 const moving = matchMedia('(prefers-reduced-motion: reduce)');
 function draw() {
@@ -213,7 +213,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; hush(); unsure(); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; tool('hand');
+  phase = 'end'; hush(); unsure(); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; car.style.setProperty('--sign', '0px'); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = Math.floor(trip.due - trip.clock), lateBy = Math.ceil(trip.clock - trip.due), mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(lateBy, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];

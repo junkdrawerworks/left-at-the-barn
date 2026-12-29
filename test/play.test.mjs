@@ -83,6 +83,15 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390]
   assert.ok(await page.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return r.width > 200 && r.height > 180; }), `room for the map at ${w}x${h}`);
   await page.goBack(); await page.waitForTimeout(80);
 }
+// What's said never covers the signpost, whoever says it.
+for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
+  await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await drive(9, false); await page.waitForSelector('#sign:visible');
+  for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { const b = document.getElementById('bubble'); b.hidden = false; b.className = back ? 'back' : ''; b.textContent = 'Left, straight or right? Take your time, there’s nobody behind us.'; const p = b.getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
+  await page.goBack(); await page.waitForTimeout(80);
+}
+// Getting out halfway leaves it as the next one.
+await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await page.goBack(); await page.waitForTimeout(100);
+assert.match(await page.locator('.map .next').innerText(), /A pie in Eastwick/);
 await page.setViewportSize({ width: 390, height: 844 });
 assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX), 'none');
 assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('map')).touchAction), 'none');

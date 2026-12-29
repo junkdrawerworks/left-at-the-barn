@@ -41,7 +41,7 @@ function home() {
   const t = today(), spec = daySpec(t), T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
-  const next = nextTrip(kept.last), box = $('maps'); box.replaceChildren();
+  const last = kept.last, next = order.includes(last) && kept.done[last] === undefined ? last : nextTrip(last), box = $('maps'); box.replaceChildren(); // got out halfway: it's still that one
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
