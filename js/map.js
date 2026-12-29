@@ -23,13 +23,13 @@ export class PaperMap {
     this.labels = place(world, this.c, [this.copy.circle, this.copy.start && { ...this.copy.start, note: 'start' }].filter(Boolean));
     if (this.copy.start) this.copy.start.at = this.labels.sides.at(-1);
     if (this.copy.circle) this.copy.circle.at = this.labels.sides[0];
-    this.view.rot = 0;
-    this.fit();
+    this.letGo(); this.view.rot = 0; this.fit();
   }
   get paper() { const { W, H } = this.w; return { x: -PAPER.l, y: -PAPER.t, w: W + PAPER.l + PAPER.r, h: H + PAPER.t + PAPER.b }; }
   resize() {
     const b = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
     if (!b.width) return;
+    if (this.going) { Object.assign(this.view, this.going); this.stop(); } // halfway through moving: it's there
     const old = this.fitK;
     const { l, r, t, b: low } = this.pad;
     this.cw = b.width - l - r; this.ch = b.height - t - low; this.ox = l + this.cw / 2; this.oy = t + this.ch / 2; this.d = d;
@@ -41,7 +41,8 @@ export class PaperMap {
     this.fitK = Math.min(this.cw / w, this.ch / h) * 0.985;
     this.fillK = Math.max(this.fitK, Math.min(this.cw / w, this.fitK * 1.3) * 0.985);
   }
-  fit() { if (!this.cw) return; this.measure(); const p = this.paper; Object.assign(this.view, { x: p.x + p.w / 2, y: p.y + p.h / 2, k: this.fitK }); this.draw(); }
+  get middle() { const p = this.paper; return { x: p.x + p.w / 2, y: p.y + p.h / 2 }; }
+  fit() { if (!this.cw) return; this.stop(); this.measure(); Object.assign(this.view, this.middle, { k: this.fitK }); this.draw(); }
   settle() { // keep some paper under the glass
     const v = this.view, p = this.paper;
     v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
@@ -53,25 +54,31 @@ export class PaperMap {
   toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.ox + dx * Math.cos(a) - dy * Math.sin(a), this.oy + dx * Math.sin(a) + dy * Math.cos(a)]; }
 
   turn(by) { // a quarter turn, with the paper swinging round
-    const from = this.view.rot, to = Math.round((from + by) / 90) * 90, wasFit = Math.abs(this.view.k / this.fitK - 1) < 0.03, k0 = this.view.k;
-    this.view.rot = to; this.measure(); const k1 = wasFit ? this.fitK : k0; this.view.rot = from;
-    this.glide(t => { this.view.rot = from + (to - from) * t; this.view.k = k0 + (k1 - k0) * t; if (t === 1) { this.view.rot = ((to % 360) + 360) % 360; this.measure(); this.settle(); } });
-    this.turned = true;
+    const v = this.going ?? this.view, fitted = Math.abs(v.k / this.fitK - 1) < 0.03;
+    this.move({ ...v, rot: Math.round((v.rot + by) / 90) * 90 }, fitted);
   }
-  zoomTo(x, y, k) { const v = { ...this.view }; this.glide(t => { this.view.x = v.x + (x - v.x) * t; this.view.y = v.y + (y - v.y) * t; this.view.k = v.k + (k - v.k) * t; this.settle(); }); }
-  glide(fn) {
-    cancelAnimationFrame(this.gliding);
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(1); this.draw(); return; }
-    const t0 = performance.now(), go = now => { const t = Math.min(1, (now - t0) / 260), e = t * t * (3 - 2 * t); fn(t === 1 ? 1 : e); this.draw(); if (t < 1) this.gliding = requestAnimationFrame(go); };
-    this.gliding = requestAnimationFrame(go);
+  flat() { this.move({ rot: Math.round(this.view.rot / 360) * 360 }, true); } // the whole sheet, the right way up
+  zoomTo(x, y, k) { this.move({ x, y, k }); }
+  // From how it's lying to how it ought to be. That's worked out first, so there's one place it ends up, however it got there.
+  move(to, fitted) {
+    const v = this.view, from = { ...v }; this.stop();
+    Object.assign(v, to); this.measure(); if (fitted) Object.assign(v, this.middle, { k: this.fitK }); this.settle();
+    const end = this.going = { ...v }, t0 = performance.now(); Object.assign(v, from);
+    const go = now => {
+      const t = Math.max(0, Math.min(1, (now - t0) / 260)), e = t * t * (3 - 2 * t); for (const k in end) v[k] = from[k] + (end[k] - from[k]) * e;
+      if (t < 1) this.gliding = requestAnimationFrame(go); else { this.stop(); Object.assign(v, end, { rot: ((end.rot % 360) + 360) % 360 }); } this.draw();
+    };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) go(Infinity); else this.gliding = requestAnimationFrame(go);
   }
+  stop() { cancelAnimationFrame(this.gliding); this.going = null; }
+  letGo() { this.hands.clear(); this.down = this.grip = this.stroke = null; } // whoever had hold of it hasn't now
 
   listen() {
     const cv = this.cv, spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
     cv.addEventListener('pointerdown', e => {
       if (!this.w || !this.enabled || (e.button && e.button !== 1)) return;
       try { cv.setPointerCapture(e.pointerId); } catch { /* gone already */ }
-      cancelAnimationFrame(this.gliding);
+      this.stop();
       const p = spot(e);
       this.hands.set(e.pointerId, p);
       if (this.hands.size === 1) {
@@ -93,7 +100,7 @@ export class PaperMap {
         const g = this.pinch(), g0 = this.grip;
         this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, g0.k * g.d / g0.d));
         let turn = g.a - g0.a; turn = ((turn + 540) % 360) - 180;
-        if (g0.free || Math.abs(turn) > 14) { if (!g0.free) { g0.free = true; g0.a += Math.sign(turn) * 14; turn = g.a - g0.a; } this.view.rot = g0.rot + turn; this.turned = true; }
+        if (g0.free || Math.abs(turn) > 14) { if (!g0.free) { g0.free = true; g0.a += Math.sign(turn) * 14; turn = g.a - g0.a; } this.view.rot = g0.rot + turn; }
         const [mx, my] = this.toMap(...g.m); this.view.x += g0.at[0] - mx; this.view.y += g0.at[1] - my; this.settle(); this.draw();
       }
     });
@@ -112,7 +119,7 @@ export class PaperMap {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => {
       if (!this.w || !this.enabled) return;
-      e.preventDefault();
+      e.preventDefault(); this.stop();
       const p = spot(e), a = this.toMap(...p);
       this.view.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, this.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016))));
       const b = this.toMap(...p); this.view.x += a[0] - b[0]; this.view.y += a[1] - b[1]; this.settle(); this.draw();
@@ -122,7 +129,7 @@ export class PaperMap {
   square() { // let go nearly square: it settles square
     const near = Math.round(this.view.rot / 90) * 90;
     if (this.view.rot === near) { this.measure(); return; }
-    if (Math.abs(this.view.rot - near) < 9) { const from = this.view.rot; this.glide(t => { this.view.rot = from + (near - from) * t; if (t === 1) { this.view.rot = ((near % 360) + 360) % 360; this.measure(); this.settle(); } }); } else this.measure();
+    if (Math.abs(this.view.rot - near) < 9) this.move({ rot: near }); else this.measure();
   }
 
   draw() {

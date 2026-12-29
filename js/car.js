@@ -128,7 +128,7 @@ export function zeroMiles() { if (trip) { zero = trip.miles; sound.tick(false); 
 export function tool(mode) { map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); car.querySelector('[data-tool=pencil]').setAttribute('aria-pressed', mode === 'pencil'); car.querySelector('[data-tool=rub]').hidden = mode !== 'pencil' || !map.copy?.strokes.length; }
 export function useTool(t) { if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
-  if (kind === 'stroke') { sound.pencil(); tool('pencil'); return; }
+  if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
   const p = map.copy.penny, q = p && map.toScreen(...p);
   map.copy.penny = q && Math.hypot(q[0] - px[0], q[1] - px[1]) < 24 ? null : at; sound.coin(); map.draw();
 }
@@ -239,10 +239,10 @@ function arrived() {
   $('end').innerHTML = `<h2 id="end-title"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>You</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
-  map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null; map.turn(-map.view.rot); map.fit();
+  map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
   $('best').addEventListener('click', showBest); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
-  on.arrived?.(built, mask, { trip, quick, mine }); resize(); $('after').querySelector('button')?.focus({ preventScroll: true });
+  on.arrived?.(built, mask, { trip, quick, mine }); resize(); map.flat(); $('after').querySelector('button')?.focus({ preventScroll: true });
 }
 function showBest() {
   if (bestShown) return; bestShown = true;
