@@ -111,6 +111,20 @@ for (const [w, h, insets] of [[390, 844], [320, 568], [360, 640], [852, 393, { t
   await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = ''; }); await page.waitForTimeout(200); await page.tap('#how'); assert.deepEqual(await wide(), [true, 320], 'how it goes'); await page.context().close();
 }
 
+// ---- Slow phones ----
+{ // When it takes too long to draw, the windshield gets less sharp, and never goes blank on the way there. The next trip opens the way this one was left.
+  const page = await phone(360, 740), slow = await page.evaluate(() => new Promise(done => {
+    const { car } = barn, { scene } = car.inside, view = document.getElementById('view'), c = view.getContext('2d'), draws = scene.render, wide = [view.width], blank = []; let n = 0;
+    scene.render = function (...a) { draws.apply(this, a); const t = performance.now(); while (performance.now() - t < 14); }; car.setOff();
+    const seen = () => { if (wide.at(-1) !== view.width) wide.push(view.width); if (!c.getImageData(view.width >> 1, view.height >> 1, 1, 1).data[3]) blank.push([n, view.width]); if (n++ < 400 && wide.length < 4) requestAnimationFrame(seen); else { scene.render = draws; barn.go('barlow-2'); done({ wide, blank, next: view.width, css: view.clientWidth }); } }; requestAnimationFrame(seen);
+  }));
+  assert.deepEqual(slow, { wide: [720, 576, 432, 360], blank: [], next: 360, css: 360 }); await page.context().close();
+}
+{ // What the haze has hidden isn't drawn, but a landmark always is, and so is anything with a light on it
+  const page = await phone(390, 844), faded = await page.evaluate(() => { const { car } = barn, { scene } = car.inside, draws = scene.mesh, seen = { landmark: 0, light: 0, neither: 0 }; scene.mesh = function (it, haze, f) { if (haze >= 0.97) seen[it.mark !== undefined || it.town ? 'landmark' : it.m.lamps || it.m.beam ? 'light' : 'neither']++; draws.call(this, it, haze, f); }; for (const id of ['ridge-2', 'lakes-1']) { barn.go(id); car.setOff(); car.inside.stop(); for (let i = 0; i < 1800; i++) { if (car.inside.trip.asked && !car.inside.trip.call) car.call(Object.keys(car.inside.trip.open())[0]); car.tick(1 / 30); if (i % 30 === 0) car.inside.draw(); } } scene.mesh = draws; return [seen.landmark > 5, seen.neither]; });
+  assert.deepEqual(faded, [true, 0]); await page.context().close();
+}
+
 // ---- Two fingers ----
 { // In the car they're for the map, and the page stays the size it is. Anywhere there's something to read, they zoom it.
   const page = await phone(390, 844, null, ''), touch = (type, ...points) => page.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) }), scale = () => page.evaluate(() => visualViewport.scale);

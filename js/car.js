@@ -15,7 +15,7 @@ const times = n => ['', 'once', 'twice'][n] ?? n + ' times';
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, coach = 0;
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, coach = 0;
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -25,7 +25,7 @@ export const driving = () => inCar() && phase === 'drive';
 // ---- Getting in ----
 export function openTrip(b, opts = {}) {
   built = b; coach = opts.coach ? 1 : 0; car.hidden = false; car.classList.remove('done');
-  setup(); scene.show(b.w, b.look); sharp = Math.min(2, devicePixelRatio || 1);
+  setup(); scene.show(b.w, b.look); sharp = Math.min(most, devicePixelRatio || 1); cost = frames = 0;
   map.resize(); map.show(b.w, copy());
   car.dataset.look = b.look;
   resize(); start();
@@ -230,8 +230,10 @@ function frame(now) {
   if (live) tick(dt); else idle += dt;
   // Parked, the view hardly changes, so it's drawn a few times a second; on the road, every frame.
   beat += dt; if (!live && beat < 0.08) return; beat = 0;
+  // If it's taking too long to draw, it's drawn less sharp, before this frame and not after it: changing the size wipes the glass.
+  if (frames === 45) { const each = cost / frames; cost = frames = 0; if (each > 13 && sharp > 1) { sharp = most = Math.max(1, sharp - 0.4); const b = $('view').getBoundingClientRect(); scene.resize(b.width, b.height, sharp); } }
   const t0 = performance.now(); draw(); if (live) dials();
-  cost += performance.now() - t0; if (++frames === 45) { const each = cost / frames; cost = frames = 0; if (each > 13 && sharp > 1) { sharp = Math.max(1, sharp - 0.4); const b = $('view').getBoundingClientRect(); scene.resize(b.width, b.height, sharp); } }
+  cost += performance.now() - t0; frames++;
 }
 let hum = 0;
 export function tick(dt) { // one frame's worth of driving (the tests call this too)

@@ -184,7 +184,7 @@ export class Scene {
         c.drawImage(this.tree(it.tree, Math.min(9, Math.round(haze * 9))), p[0] - w / 2, p[1] - h, w, h);
       } else if (it.wire) this.wire(it, haze);
       else if (it.rail) this.guard(it, haze);
-      else this.mesh(it, haze, o);
+      else if (haze < 0.97 || L.glow || it.m.lamps || it.m.beam || it.town || it.mark !== undefined) this.mesh(it, haze, f); // past that the haze has it, but for a light, its shape against the sky at night, and anything that's on the map
     }
   }
   wire(it, haze) { // a pole, and the wires on to the next one
@@ -200,8 +200,8 @@ export class Scene {
     c.strokeStyle = col; const a = it.rail; let prev = null;
     for (const [x, y] of a) { const lo = this.at(x, y, 0), hi = this.at(x, y, 1.15); if (lo) { c.lineWidth = Math.max(0.7, 0.24 * this.f / lo[2]); c.beginPath(); c.moveTo(lo[0], lo[1]); c.lineTo(hi[0], hi[1]); c.stroke(); if (prev) for (const z of [1.1, 0.6]) { const p = this.at(prev[0], prev[1], z), q = this.at(x, y, z); if (p) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke(); } } } prev = lo ? [x, y] : null; }
   }
-  mesh(it, haze, o) {
-    const { c, L } = this, m = it.m, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD), out = [];
+  mesh(it, haze, f) {
+    const { c, L } = this, m = it.m, small = Math.max(m.tall, m.r * 2) * this.f < 24 * f, fs = Math.sin(it.face * RAD), fc = Math.cos(it.face * RAD), out = []; // there are dozens of these, too far off for the seam between two sides to show
     const world = p => [it.x + p[0] * fc + p[1] * fs, it.y + p[0] * fs - p[1] * fc, p[2]];
     const sun = this.sunB * RAD, sx = Math.sin(sun), sy = -Math.cos(sun), low = L.sun > 0 && L.sun < 20;
     const dark = Math.min(0.985, haze), air = L.haze;
@@ -214,7 +214,7 @@ export class Scene {
       const shade = L.sun > 0 ? 0.92 + 0.13 * Math.max(-0.8, nx * sx + ny * sy) * (low ? 1.3 : 1) + 0.08 * nz : 0.88 + 0.12 * nz;
       let col = f.glow && L.glow ? hex(f.glow) : [f.c[0] * shade, f.c[1] * shade * (low ? 0.97 : 1), f.c[2] * shade * (low ? 0.9 : 1)];
       col = mix(col, air, f.glow && L.glow ? dark * 0.35 : dark);
-      out.push([k - (f.b ?? 0), 0, q, col]);
+      out.push([k - (f.b ?? 0), 0, q, col, !small || (f.glow && L.glow)]);
     }
     for (const s of m.struts) { const a = world(s.a), b = world(s.b); out.push([(depth(a) + depth(b)) / 2 - (s.up ?? 0.1), 1, a, b, s]); }
     if (m.wheel) out.push([depth(world(m.wheel.at)) - 0.4, 2]);
@@ -222,7 +222,7 @@ export class Scene {
     if (m.trees) for (const [x, y] of m.trees) { const p = world([x, y, 0]); out.push([depth(p), 4, p]); }
     out.sort((a, b) => b[0] - a[0]);
     for (const e of out) {
-      if (e[1] === 0) { if (this.shape(e[2])) { c.fillStyle = css(e[3]); c.fill(); c.strokeStyle = css(e[3]); c.lineWidth = 0.6; c.stroke(); } }
+      if (e[1] === 0) { if (this.shape(e[2])) { const col = css(e[3]); c.fillStyle = col; c.fill(); if (e[4]) { c.strokeStyle = col; c.lineWidth = 0.6; c.stroke(); } } }
       else if (e[1] === 1) { const a = this.at(...e[2]), b = this.at(...e[3]); if (a && b) { const s = e[4]; c.strokeStyle = css(mix(s.c, air, dark)); c.lineWidth = Math.max(0.6, s.w * this.f * 2 / (a[2] + b[2])); c.lineCap = 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); } }
       else if (e[1] === 2) this.wheel(m.wheel, world, dark, air);
       else if (e[1] === 3) this.board(m.board, world, dark, air, it);
@@ -255,13 +255,15 @@ export class Scene {
   name(it, dark, air) { // a town's name: on its water tower, or on the board as you drive in
     const c = this.c;
     if (it.town.tower) { const p = this.at(it.x, it.y, 18.4); if (!p) return; const k = this.f / p[2]; if (k < 1.1) return; c.fillStyle = css(mix(hex('#2f2a26'), air, dark)); c.font = `800 ${Math.min(2.5 * k, 13 * k / it.town.name.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.town.name.toUpperCase(), p[0], p[1]); return; }
-    this.stand(it, 2.7, Math.max(4.6, it.town.name.length * 0.62 + 1.4), 2.3, '#8b6844', dark, air, k => {
+    this.stand(it, 2.7, Math.max(4.6, it.town.name.length * 0.62 + 1.4), 2.3, '#8b6844', dark, air, (k, w) => {
+      if (w < 14) { c.fillRect(w * -0.36, -0.62 * k, w * 0.72, 0.6 * k); return; }
       c.textAlign = 'center'; c.font = `800 ${1.05 * k}px Overpass, sans-serif`; c.fillText(it.town.name, 0, -0.3 * k); c.font = `600 ${0.55 * k}px Overpass, sans-serif`; c.fillText(`POP. ${it.town.pop}`, 0, 0.62 * k);
     });
   }
   signpost(it, dark, air) { // the board before a junction. The words are too small to read from here; the windshield shows them larger.
     const c = this.c, n = it.sign.length;
     this.stand(it, 2 + n * 0.75, 5.6, 1.5 * n, '#8f979a', dark, air, (k, w, h) => {
+      if (w < 24) { it.sign.forEach((s, i) => c.fillRect(w * -0.44, h / -2 + (i * 1.5 + 0.55) * k, Math.min(w * 0.88, (s.short.length + 2) * 0.48 * k), 0.5 * k)); return; } // too small for words, so it's a line where they'd be
       c.textAlign = 'left'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, w * -0.44, h / -2 + (i + 0.55) * 1.5 * k, w * 0.9));
     });
   }
