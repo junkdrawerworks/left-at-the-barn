@@ -356,6 +356,7 @@ function showBest() {
   if (bestShown) return; bestShown = true;
   const w = built.w, pts = []; let n = built.setup.from;
   for (const id of built.par.path) { const e = w.edges[id], p = e.a === n ? e.pts : [...e.pts].reverse(); pts.push(...p); n = e.a === n ? e.b : e.a; }
+  for (let left = built.setup.behind; left > 0;) { const [a, b] = pts, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > left) { pts[0] = trip.track[0]; break; } left -= d; pts.shift(); } // from where you were, and not the junction behind you
   map.copy.best = pts;
   const b = built.par, key = $('end').querySelector('.key'), said = verdict(b, trip, BACK[built.sleeper].who);
   key.innerHTML = `<span><i></i>${yours()}</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.floor(b.minutes)} min</span>`;
