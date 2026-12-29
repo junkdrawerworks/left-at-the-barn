@@ -135,7 +135,7 @@ export class Trip {
     if (over > this.passed) {
       this.passed = over;
       const at = this.dir > 0 ? this.s : this.e.len - this.s, c = this.e.crossings.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
-      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, v: this.v }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
+      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, pace: this.pace, slowed: this.v < SPEED[this.e.cls] * 0.75 }); this.jolt(hit); } else this.tell('bridge', { covered: !!c.covered });
     }
 
     // The nap.

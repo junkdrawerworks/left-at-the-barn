@@ -4,7 +4,7 @@ import { Scene, signFor, LOOKS } from './scene.js';
 import { PaperMap, FACES } from './map.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
-import { LINES, BACK, line, verdict } from './lines.js';
+import { LINES, BACK, line, overTracks, verdict } from './lines.js';
 import { STAMPS, stamp, bits, kept } from './store.js';
 import * as sound from './sound.js';
 
@@ -105,7 +105,7 @@ function heard(e) {
       const n = built.w.nodes[e.node];
       if (trip.repeat && once('same')) say(line(LINES.same)); else if (coach === 2) { coach = 3; say('You can call the next one now, if you know what’s coming.', { secs: 5 }); } else if (!spoke?.hold && n.town) hush();
       break; }
-    case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { if (e.hit > 9) say(line(LINES.railHard)); else if (!spoke?.hold) say(line(LINES.railSoft)); } break;
+    case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard || !spoke?.hold) say(line(lines)); } break;
     case 'bridge': sound.planks(); if (!spoke?.hold) say(line(e.covered ? LINES.covered : LINES.bridge)); break;
     case 'gravel': if (!spoke?.hold && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (!spoke?.hold && trip.nap < 80) say(line(LINES.smooth)); break;

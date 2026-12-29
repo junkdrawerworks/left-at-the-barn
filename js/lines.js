@@ -36,6 +36,8 @@ export function line(list, key = '') { // never the same one twice running
   if (typeof list === 'string') return list;
   let i = Math.floor(Math.random() * list.length); const k = key || list[0]; if (list.length > 1 && i === last[k]) i = (i + 1) % list.length; last[k] = i; return list[i];
 }
+// Going Easy over the tracks is the right thing to do, though on a highway it's still a fair bump. Pressed as the wheels get there, it's no use.
+export const overTracks = ({ hit, pace, slowed }) => (hit < 9 || (pace === 'easy' && slowed) ? LINES.railSoft : LINES.railHard);
 // On the card at the end, about the way you went and the ways you didn't. It only says what's so: `gently` is the quick way as it
 // goes for somebody who takes it at Easy where it's rough. Minutes are counted off the dash, where 17.9 is still 17.
 export function verdict({ path, minutes, shortcut, quick }, trip, who) {

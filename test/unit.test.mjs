@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK, verdict } from '../js/lines.js';
+import { LINES, BACK, overTracks, verdict } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -269,6 +269,15 @@ test('the dash is the clock that counts: 3:00 is on time for 3:00, right up to 3
 });
 test('pulled over, the car stops and the clock doesn’t', () => { const { t } = start(); until(t, t => t.v > 10); t.pullOver(); until(t, t => t.v === 0, 6); const c = t.clock; for (let i = 0; i < 30; i++) t.tick(1 / 30); assert.ok(t.clock > c); t.go(); until(t, t => t.v > 5, 6); });
 test('crossing the tracks slowly hardly matters, and fast does', () => { assert.ok(bump(SPEED.road * 0.55) < 9); assert.ok(bump(SPEED.hwy * 1.4) > 45); });
+test('going Easy over the tracks is never told off, on any road, and not slowing down always is', () => {
+  const met = new Set();
+  for (const { w } of sets.map(trip)) for (const e of w.edges) for (const c of e.crossings.filter(c => c.kind === 'rail' && c.s > 0.3 && c.s < e.len - 0.1)) for (const [pace, from] of [['easy', 99], ['easy', 12], ['cruise', 99], ['step', 99], ['easy', 0.6]]) {
+    const t = new Trip(w, { from: e.a, first: e.id, to: -1, behind: c.s - 0.28 }); t.go(); const rail = x => x.type === 'rail'; // `from` is how many metres short of the tracks it's pressed
+    const hit = until(t, (t, seen) => { if ((c.s - t.s) * 135 < from) t.setPace(pace); return seen.some(rail); }).find(rail);
+    assert.equal(overTracks(hit), pace === 'easy' && from > 1 ? LINES.railSoft : LINES.railHard, `${pace} from ${from} m on a ${e.cls}: ${hit.hit.toFixed(1)}`); met.add(e.cls + pace);
+  }
+  assert.equal(met.size, 9, 'all three kinds of road have tracks over them somewhere');
+});
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
