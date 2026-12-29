@@ -403,3 +403,15 @@ test('nothing stands on a road, on the track, in the water or in somebody’s ho
   }
   assert.deepEqual(wrong, []); for (const [k, least] of Object.entries({ house: 900, shop: 60, pole: 900, bale: 2000, heifer: 2000, crossbuck: 60, mailbox: 250, railing: 200, 'town board': 150, sign: 150, oak: 2000 })) assert.ok(count[k] > least, `${count[k]} of ${k}`); // and it's not because there's nothing there
 });
+test('a junction is one piece of road, from the mouth of each road to the next, and the car stays on it', () => {
+  const kinds = new Set(); let n = 0, least = 9;
+  for (const w of worlds.slice(0, 12)) { const set = dress(w); for (const node of w.nodes) {
+    const pad = set.pads[node.id], cls = node.arms.map(a => w.edges[a.edge].cls).sort(); kinds.add(cls.length > 2 ? 'junction' : cls[0] === cls[1] ? 'bend' : 'bend and change');
+    for (const a of node.arms) { const r = set.roads[a.edge], [x, y, nx, ny] = r.run.at(r.e.a === node.id ? 0 : -1); for (const s of [-1, 1]) for (const [ring, half] of [[pad.pts, r.half], [pad.verge, r.half + 1.5]]) assert.ok(inside(ring, x + nx * s * (half - 0.2), y + ny * s * (half - 0.2)), `${w.seed}: junction ${node.id} doesn’t meet the road at ${a.bearing}`); }
+  } }
+  const off = (x, y, line, shut) => Math.min(...line.map((a, i) => { const b = line[i + 1] ?? (shut ? line[0] : a), vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t); }));
+  for (const spec of sets.filter((_, i) => i % 2)) { const b = trip(spec), set = dress(b.w), t = new Trip(b.w, b.setup); t.go();
+    for (let i = 0; i < 9000 && t.state !== 'arrived'; i++) { if (t.ready && !t.call) t.say(follow(b, t)); t.tick(1 / 30); if (i % 3 || t.left > 20 && t.e.len * 135 - t.left > 20) continue;
+      const { x, y } = t.pose(), r = set.roads[t.e.id], room = Math.max(r.half - off(x, y, r.run), ...set.pads.filter(p => Math.hypot(p.x - x, p.y - y) < 14).map(p => (inside(p.pts, x, y) ? 1 : -1) * off(x, y, p.pts, true))); least = Math.min(least, room); n++; } }
+  assert.equal(kinds.size, 3); assert.ok(n > 500, String(n)); assert.ok(least > 0.8, `the car’s ${least} m from the grass`);
+});

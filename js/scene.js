@@ -142,15 +142,16 @@ export class Scene {
   roads() {
     const { c, L } = this, S = this.set, far = Math.min(520, L.far * 3);
     const seen = S.roads.filter(r => r.x0 - far < this.cx && r.x1 + far > this.cx && r.y0 - far < this.cy && r.y1 + far > this.cy);
-    for (const r of seen) this.strip(r.line, r.half + 2.6, css(L.verge));
+    const pads = S.pads.filter(n => Math.hypot(n.x - this.cx, n.y - this.cy) < far), ruts = r => { for (const o of [-1, 1]) this.strip(r.run, 0.5, css(mix(L.gravel, [70, 50, 30], 0.2)), 0, r.run.length - 1, o * 1.6); };
+    for (const r of seen) this.strip(r.run, r.half + 2.6, css(L.verge)); for (const n of pads) if (this.shape(n.verge)) { c.fillStyle = css(L.verge); c.fill(); }
     if (S.rail) this.near(S.rail, (a, b) => this.strip(S.rail, 3, css(mix(L.gravel, [90, 80, 76], 0.45)), a, b));
-    for (const r of seen) if (r.cls === 'gravel') this.strip(r.line, r.half, this.paving(r.cls));
-    for (const r of seen) if (r.cls === 'gravel') for (const o of [-1, 1]) this.strip(r.line, 0.5, css(mix(L.gravel, [70, 50, 30], 0.2)), 0, r.line.length - 1, o * 1.6);
-    for (const r of seen) if (r.cls !== 'gravel') this.strip(r.line, r.half, this.paving(r.cls));
-    for (const n of S.pads) { const d = Math.hypot(n.x - this.cx, n.y - this.cy); if (d < 260 && this.shape(n.pts)) { c.fillStyle = this.paving(n.cls); c.fill(); } }
-    for (const r of seen) {
-      if (r.cls === 'gravel') continue;
-      if (r.cls === 'hwy') for (const o of [-1, 1]) this.strip(r.line, 0.11, css(mix(L.line, [255, 255, 255], 0.7)), r.a, r.b, o * (r.half - 0.5));
+    for (const r of seen) if (r.cls === 'gravel') { this.strip(r.run, r.half, this.paving(r.cls)); ruts(r); }
+    for (const r of seen) if (r.cls !== 'gravel') this.strip(r.run, r.half, this.paving(r.cls));
+    for (const n of pads) if (this.shape(n.pts)) { c.fillStyle = this.paving(n.cls); c.fill(); }
+    const edge = (line, off = 0) => this.strip(line, 0.11, css(mix(L.line, [255, 255, 255], 0.7)), 0, line.length - 1, off);
+    for (const r of [...seen, ...pads.filter(n => n.run)]) {
+      if (r.cls === 'gravel') { if (r.edges) ruts(r); continue; }
+      if (r.cls === 'hwy') { if (r.edges) r.edges.forEach(l => edge(l)); else for (const s of [-1, 1]) edge(r.run, s * (r.half - 0.5)); }
       for (const d of r.dash) { const dx = d[0][0] - this.cx, dy = d[0][1] - this.cy; if (dx * dx + dy * dy < 24000 && this.shape(d)) { c.fillStyle = css(L.line); c.fill(); } }
     }
     if (S.rail) { // rails, and ties close to
@@ -293,6 +294,7 @@ export class Scene {
 // Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
 // Do two plots of ground touch? They don't if there's a side of one with all of the other beyond it.
 const overlap = (a, b) => ![[a, b], [b, a]].some(([p, q]) => p.some(([x, y], i) => { const [u, v] = p[(i + 1) % 4], [s, t] = p[(i + 2) % 4], side = (m, n) => (m - x) * (v - y) - (n - y) * (u - x), own = side(s, t); return q.every(([m, n]) => side(m, n) * own <= 0); }));
+const HALF = { hwy: 4.6, road: 3.8, gravel: 3.4 }, MOUTH = 11; // half the width of each kind of road, and how far out from the middle of a junction it starts, in metres
 const plate = name => Math.max(4.6, name.length * 0.62 + 1.4); // how wide a town's board is
 export function dress(w) {
   const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [] };
@@ -321,15 +323,38 @@ export function dress(w) {
     for (let i = 1; i < out.length - 1; i++) { const a = out[i - 1], b = out[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); out[i][2] = -(b[1] - a[1]) / l; out[i][3] = (b[0] - a[0]) / l; }
     return out;
   };
+  const mouth = (e, start) => { const p = along(e, start ? MOUTH / M : e.len - MOUTH / M); return [p.x * M, p.y * M, -p.dy, p.dx]; }; // where a road leaves off, and it's the junction
+  const dash = (a, b, h = 0.13) => [[a[0] - a[2] * h, a[1] - a[3] * h], [b[0] - b[2] * h, b[1] - b[3] * h], [b[0] + b[2] * h, b[1] + b[3] * h], [a[0] + a[2] * h, a[1] + a[3] * h]];
   for (const e of w.edges) {
-    const half = e.cls === 'hwy' ? 4.6 : e.cls === 'road' ? 3.8 : 3.4, line = resample(e.pts, 6);
-    const road = { e, cls: e.cls, half, line, dash: [], a: 2, b: line.length - 3, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
-    for (const p of line) { road.x0 = Math.min(road.x0, p[0]); road.x1 = Math.max(road.x1, p[0]); road.y0 = Math.min(road.y0, p[1]); road.y1 = Math.max(road.y1, p[1]); keep(p[0], p[1], 6); }
-    if (e.cls !== 'gravel') { const fine = resample(e.pts, 3); for (let i = 5; i < fine.length - 6; i += e.cls === 'hwy' ? 4 : 3) { const a = fine[i], b = fine[i + 1], h = 0.13; road.dash.push([[a[0] - a[2] * h, a[1] - a[3] * h], [b[0] - b[2] * h, b[1] - b[3] * h], [b[0] + b[2] * h, b[1] + b[3] * h], [a[0] + a[2] * h, a[1] + a[3] * h]]); } }
+    const half = HALF[e.cls], line = resample(e.pts, 6);
+    const x = line.map(p => p[0]), y = line.map(p => p[1]), road = { e, cls: e.cls, half, line, dash: [], x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) };
+    road.run = [mouth(e, true), ...line.filter((p, i) => i * 6 > MOUTH + 1.5 && e.len * M - i * 6 > MOUTH + 1.5), mouth(e, false)]; for (const p of line) keep(p[0], p[1], 6);
+    if (e.cls !== 'gravel') { const fine = resample(e.pts, 3); for (let i = 5; i < fine.length - 6; i += e.cls === 'hwy' ? 4 : 3) road.dash.push(dash(fine[i], fine[i + 1])); }
     set.roads.push(road); lay(line, half, 'road');
   }
-  // Where roads meet, the best of them carries on across.
-  for (const n of w.nodes) { const cls = ['hwy', 'road', 'gravel'].find(k => n.arms.some(a => w.edges[a.edge].cls === k)), R = 6.4; set.pads.push({ x: n.x * M, y: n.y * M, cls, pts: Array.from({ length: 12 }, (_, i) => [n.x * M + Math.cos(i / 12 * 6.283) * R, n.y * M + Math.sin(i / 12 * 6.283) * R]) }); }
+  // Where roads meet, it's the best of them that carries on across, in one piece from the mouth of each to the next, with the corners eased.
+  for (const n of w.nodes) {
+    const X = n.x * M, Y = n.y * M, cls = ['hwy', 'road', 'gravel'].find(k => n.arms.some(a => w.edges[a.edge].cls === k)), pad = { x: X, y: Y, cls };
+    const arms = n.arms.slice().sort((a, b) => a.bearing - b.bearing).map(a => { const e = w.edges[a.edge], out = e.a === n.id, [x, y, nx, ny] = mouth(e, out), k = out ? 1 : -1; return { e, out, x, y, nx: nx * k, ny: ny * k, half: HALF[e.cls] }; }); // looking out along each
+    if (arms.length === 2) { // it's only a bend, so it goes round the way the car does (see pose() in trip.js)
+      const [a, b] = arms, spot = u => { const { e, out } = u < 0 ? a : b, d = Math.abs(u) / M, p = along(e, out ? d : e.len - d); return [p.x * M, p.y * M]; }, line = [];
+      const eased = u => { let x = 0, y = 0, k = 0; for (let v = -9; v <= 9; v += 3) { const p = spot(u + v), g = 1 - Math.abs(v) / 12; x += p[0] * g; y += p[1] * g; k += g; } return [x / k, y / k]; };
+      const at = u => { const [x, y] = eased(u), p = eased(u - 1), q = eased(u + 1), l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [x, y, (p[1] - q[1]) / l, (q[0] - p[0]) / l]; };
+      for (let i = -12; i <= 12; i++) line.push(at(i / 12 * (MOUTH + 0.5)));
+      const side = (s, more) => line.map(([x, y, nx, ny], i) => { const o = a.half + (b.half - a.half) * i / 24 + more; return [x + nx * s * o, y + ny * s * o, nx, ny, o]; }).filter(([x, y, , , o]) => line.every(p => Math.hypot(p[0] - x, p[1] - y) > o - 0.1)); // on the inside of a sharp one, less the part that would double back
+      const shape = more => [...side(-1, more), ...side(1, more).reverse()].map(p => p.slice(0, 2)); pad.pts = shape(0); pad.verge = shape(2.6); lay(line, HALF[cls], 'pad');
+      if (a.e.cls === b.e.cls) Object.assign(pad, { run: line, half: a.half, edges: [side(-1, -0.5), side(1, -0.5)], dash: { hwy: [-6, 3], road: [-9, -1.5, 6], gravel: [] }[cls].map(u => dash(at(u), at(u + 3))) });
+    } else {
+      const ring = more => arms.flatMap((a, i) => {
+        const b = arms[(i + 1) % arms.length], p = [a.x + a.nx * (a.half + more), a.y + a.ny * (a.half + more)], q = [b.x - b.nx * (b.half + more), b.y - b.ny * (b.half + more)];
+        const dx = q[0] - p[0], dy = q[1] - p[1], [ux, uy, vx, vy] = [-a.ny, a.nx, b.ny, -b.nx], out = [[p[0] - ux * 0.5, p[1] - uy * 0.5], p]; // in along this one, and out along the next
+        if (dx * ux + dy * uy > 0 && dx * vx + dy * vy > 0) { const k = Math.hypot(dx, dy) / 3 / Math.cos(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) / 4) ** 2; for (let j = 1; j < 8; j++) { const t = j / 8, o = 1 - t, [A, B, C, E] = [o * o * o, 3 * o * o * t, 3 * o * t * t, t * t * t]; out.push([0, 1].map(m => p[m] * A + (p[m] + [ux, uy][m] * k) * B + (q[m] - [vx, vy][m] * k) * C + q[m] * E)); } }
+        out.push(q, [q[0] + vx * 0.5, q[1] + vy * 0.5]); return out;
+      });
+      pad.pts = ring(0); pad.verge = ring(2.6); lay([[X, Y], [X, Y]], 10, 'pad');
+    }
+    set.pads.push(pad);
+  }
   if (w.river) { set.river = resample(w.river.pts, 9); lay(set.river, 8, 'river'); for (const p of set.river) keep(p[0], p[1], 14); }
   if (w.rail) {
     set.rail = resample(w.rail.pts, 9); lay(set.rail, 3, 'rail'); for (const p of set.rail) keep(p[0], p[1], 7);
