@@ -60,12 +60,12 @@ export class PaperMap {
   lay(how) { if (!this.cw) return; this.stop(); this.lying = how; this.measure(); this.spread(how); this.draw(); }
   spread(how) {
     const p = this.paper, see = this.copy.see, mid = k => see.reduce((t, n) => t + n[k], 0) / see.length;
-    Object.assign(this.view, how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK }); this.settle(); this.dodge();
+    Object.assign(this.view, how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK }); this.settle(0); this.dodge();
   }
-  settle() { // keep the paper in your lap: edge to edge if it's big enough, and a little further left or up if you want what's under the buttons
+  settle(more = BUTTON) { // keep the paper in your lap: edge to edge if it's big enough, and a little further left or up if you want what's under the buttons
     const v = this.view, p = this.paper, a = v.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a); v.k = Math.max(this.fitK * 0.9, Math.min(this.fitK * 5, v.k));
     const dx = (p.x + p.w / 2 - v.x) * v.k, dy = (p.y + p.h / 2 - v.y) * v.k; // from the middle of your lap to the middle of the paper
-    const hold = (at, size, seen) => { const over = Math.max(0, (size * v.k - seen) / 2); return Math.max(-over - BUTTON, Math.min(over, at)); }, c = Math.abs(cos), s = Math.abs(sin);
+    const hold = (at, size, seen) => { const over = Math.max(0, (size * v.k - seen) / 2); return Math.max(-over - more, Math.min(over, at)); }, c = Math.abs(cos), s = Math.abs(sin);
     const x = hold(dx * cos - dy * sin, p.w * c + p.h * s, this.cw), y = hold(dx * sin + dy * cos, p.w * s + p.h * c, this.ch);
     v.x = p.x + p.w / 2 - (x * cos + y * sin) / v.k; v.y = p.y + p.h / 2 - (y * cos - x * sin) / v.k;
   }

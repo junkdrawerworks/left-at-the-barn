@@ -48,6 +48,10 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
   }
   assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();
 }
+for (const [w, h, ids] of [[1280, 800], [390, 844, /barlow|lakes|vesper/]]) { // Where the round buttons aren't over a town, the whole sheet shows, whichever side of it the trip's on
+  const page = await phone(w, h), off = await page.evaluate(ids => ids.filter(id => { barn.go(id); const { map } = barn.car.inside, p = map.paper, [l, t] = map.toScreen(p.x, p.y), [r, b] = map.toScreen(p.x + p.w, p.y + p.h); return map.view.k === map.fitK && (l < 0 || t < 0 || r > map.cw || b > map.ch); }), (await set(page)).filter(id => !ids || ids.test(id)));
+  assert.deepEqual(off, [], `off the edge at ${w}x${h}`); await page.context().close();
+}
 { // On a tablet all of the sheet can be read, so all of it shows
   const page = await phone(768, 1024); assert.equal(await page.evaluate(() => { const { map } = barn.car.inside; return map.view.k === map.fitK; }), true); await page.context().close();
 }
