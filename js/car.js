@@ -36,7 +36,7 @@ export function openTrip(b, opts = {}) {
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
 export function again() { const { strokes } = map.copy; if (phase === 'end') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
-function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
+function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = '';
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
@@ -69,9 +69,25 @@ async function screenOn(v) {
 }
 
 // ---- The driver, and the back seat ----
-function say(text, { back = false, hold = false, tip = '', secs = 0, then = null } = {}) { // and `then`, once it's been read
-  const b = $('bubble'); b.hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat(); $('chip').hidden = hold || !unanswered(); if (!back) last = text; aloud((back ? 'From the back: ' : '') + text);
-  spoke = { hold, tip, then, left: (secs || (hold ? 1.2 : 2.2) + text.length * 0.045) * (trip.relaxed ? 2 : 1) };
+function say(text, o = {}) { // and `then`, once it's been read
+  const { back = false, hold = false, tip = '', secs = 0, news = false } = o, b = $('bubble'), slow = trip.relaxed ? 2 : 1; if (news) recall();
+  b.hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat(); $('chip').hidden = hold || !unanswered(); if (!back) last = text; if (!o.again) aloud((back ? 'From the back: ' : '') + text);
+  o.said?.(); spoke = { text, o, hold, tip, then: o.then, read: news ? (0.9 + text.length * 0.035) * slow : 0, left: (secs || (hold ? 1.2 : 2.2) + text.length * 0.045) * slow };
+}
+// Somebody stirring, waking or going off again is news, and it's up for as long as it takes to read. Small talk's dropped
+// meanwhile, and what matters waits: a question, if nobody's answered it by then, or anything else that's still so (`ok`).
+let later = [];
+const unread = () => spoke?.read > 0, posed = () => spoke?.hold && unanswered() && !$('bubble').classList.contains('tucked'), queue = l => later.splice(later.filter(x => x.o.news).length, 0, l); // news first
+function tell(text, o = {}, ok = () => !o.hold || unanswered()) {
+  if (o.hold) later = later.filter(l => !l.o.hold); later.push({ text, o, ok }); if (unread()) $('chip').hidden = !unanswered(); else next();
+}
+function news(text, ok, now = false) { // it doesn't cut off other news, or something there is to know on a first trip, unless they're wide awake
+  queue({ text, o: { news: true }, ok }); if (!unread() && (now || !spoke?.tip)) next();
+}
+function next() { while (later.length) { const { text, o, ok } = later.shift(); if (ok()) { say(text, o); return; } } }
+function recall() { // what the news has cut off comes back after it: a question that's still to be answered, or an answer
+  if (!(posed() ? !later.some(l => l.o.hold) : spoke?.o.keep)) return;
+  const { text, o } = spoke; queue({ text, o: { ...o, again: true }, ok: () => !o.hold || unanswered() });
 }
 export const lastSaid = () => last;
 const unanswered = () => phase === 'drive' && trip.asked && !trip.call; // the driver's asked which way, and still doesn't know: whatever else is said, that's still up by the mirror
@@ -92,7 +108,7 @@ function seat() {
 }
 function hush() { spoke = null; $('bubble').hidden = true; $('chip').hidden = !unanswered(); }
 const once = k => !told.has(k) && told.add(k);
-const free = () => !unanswered() && !spoke?.tip; // nothing small talk oughtn't to cut across: a question, or something there is to know
+const free = () => !unanswered() && !spoke?.tip && !unread() && !later.length; // nothing small talk oughtn't to cut across: a question, something there is to know, or news
 // The first time out there are a few things to know, each said once, when there's one to look at, and one at a time.
 function teach() {
   const rail = trip.far('rail'), tell = (tip, text, secs) => { tips.delete(tip); say(text, { tip, secs }); }; if (!tips.size || !free() || trip.spin) return;
@@ -101,36 +117,35 @@ function teach() {
   else if (tips.has('next') && !trip.asked) tell('next', 'You can call the next one now, if you know what’s coming.', 5);
 }
 
-function heard(e) {
+const longer = () => { if (!kept.honked) tell(line(LINES.longer), { hold: true, said: () => keep({ honked: true }) }); }; // after the first honk there's ever been
+function heard(e, all) {
   const back = BACK[built.sleeper];
   switch (e.type) {
     case 'junction': $('calls').classList.add('asking');
-      if (tips.delete('which')) { say('Junction. Which way? Left, straight or right, down there.', { hold: true }); } else say(line(LINES.junction), { hold: true });
+      if (tips.has('which')) tell('Junction. Which way? Left, straight or right, down there.', { hold: true, said: () => tips.delete('which') }); else tell(line(LINES.junction), { hold: true });
       break;
-    case 'confirm': say(line(LINES.confirm[e.way]), { secs: 2.4 }); break;
+    case 'confirm': { const text = line(LINES.confirm[e.way]); if (unread() || later.length) aloud(text); else say(text, { secs: 2.4 }); break; } // the button and the indicator say it as well
     case 'noway': case 'closed':
-      if (e.keep) { say(`${LINES.tooLate[e.type === 'closed' ? 'closed' : e.way]} ${LINES.going[e.keep]}`); calls(); break; }
-      say(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
-    case 'going': say(LINES.going[e.way]); break;
-    case 'wait': if (kept.relaxed) say('No hurry. Which way?', { hold: true }); else say(line(LINES.wait), { hold: true }); break;
-    case 'honk': sound.honk(); flashAt = trip.t; say(line(LINES.honk), { hold: true, then: kept.honked ? null : () => { say(line(LINES.longer), { hold: true }); keep({ honked: true }); } }); break; // the first honk there's ever been
-    case 'picked': say(LINES.picked[e.way]); calls(); break;
+      if (e.keep) { tell(`${LINES.tooLate[e.type === 'closed' ? 'closed' : e.way]} ${LINES.going[e.keep]}`); calls(); break; }
+      tell(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
+    case 'going': tell(LINES.going[e.way]); break;
+    case 'wait': tell(kept.relaxed ? 'No hurry. Which way?' : line(LINES.wait), { hold: true }); break;
+    case 'honk': sound.honk(); flashAt = trip.t; if (!all.some(e => e.why === 'honk')) tell(line(LINES.honk), { hold: true, then: longer }); break; // if it's woken them, that's what's said
+    case 'picked': tell(LINES.picked[e.way]); calls(); break;
     case 'turned': {
       count('the junction'); calls();
       const n = built.w.nodes[e.node];
-      if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) say(line(LINES.same)); else if (free() && n.town) hush();
+      if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) tell(line(LINES.same)); else if (free() && n.town) hush();
       break; }
-    case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip : free()) say(line(lines)); } break;
-    case 'bridge': if (!e.covered) { sound.planks(); if (free()) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
+    case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
+    case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 1.5) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
     case 'gravel': if (free() && !tips.has('gravel') && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (free() && trip.nap < 80) say(line(LINES.smooth)); break;
-    case 'stir': if (!spoke?.tip) say(line(back.stir)); break;
-    case 'woke': { // what did it, and who's up. It's said over whatever's just been said about the same thing, so anything else there was to know comes after it
-      const { then } = spoke ?? {}, x = last, honk = e.why === 'honk', ask = e.why === 'ask'; sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); nagAt = trip.t + (ask ? 14 : 7);
-      say((e.why ? line(LINES.woke[e.why]) + ' ' : '') + line(back.woke), { hold: honk, then: honk ? then : ask ? () => say(x, { secs: 5 }) : null }); break; }
-    case 'asleep': if (!spoke?.tip) say(line(back.asleep)); break;
-    case 'uturn': say(line(LINES.uturn)); count('the U-turn'); calls(); break;
-    case 'asked': map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); say(line(LINES.asked), { secs: 5 }); break;
+    case 'stir': news(line(back.stir), () => !trip.awake && trip.nap <= 40); break;
+    case 'woke': sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); nagAt = trip.t + (e.why === 'ask' ? 14 : 7); news((e.why ? line(LINES.woke[e.why]) + ' ' : '') + line(back.woke), () => true, true); if (e.why === 'honk') longer(); break; // what did it, and who's up
+    case 'asleep': news(line(back.asleep), () => !trip.awake); break;
+    case 'uturn': if (!unread()) say(line(LINES.uturn)); count('the U-turn'); calls(); break;
+    case 'asked': map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); tell(line(LINES.asked), { secs: 5, keep: true }); break;
     case 'arrived': arrived(); break;
   }
 }
@@ -148,14 +163,14 @@ function calls() {
 }
 export function pace(p) { nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
-export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
-export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else say(line(LINES.cantturn)); // whoever was coming is behind you now
+export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); if (!unread()) hush(); } else { trip.pullOver(); if (!unread()) say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
+export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else tell(line(LINES.cantturn)); // whoever was coming is behind you now
   $('calls').classList.remove('asking'); calls(); turnable(); }
 const mark = (id, k, v) => { if ($(id).getAttribute(k) !== v) $(id).setAttribute(k, v); }; // only when it's changed
 function turnable() { mark('round', 'aria-disabled', `${!trip.canTurn()}`); } // greyed out when there's no room, and not disabled, which would drop a keyboard that's on it
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;
-  if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); say(line(LINES.ask)); clearTimeout(sureT); if (!trip.relaxed) sureT = setTimeout(unsure, 8000); return; }
+  if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); tell(line(LINES.ask), {}, () => asking === 1); clearTimeout(sureT); if (!trip.relaxed) sureT = setTimeout(unsure, 8000); return; }
   clearTimeout(sureT); asking = 2; $('ask').textContent = 'Asking…'; if (trip.state !== 'over') trip.pullOver(); calls();
 }
 const nevermind = () => { if (asking === 1) unsure(); }; // pressed anything else instead
@@ -274,17 +289,18 @@ function frame(now) {
   cost += performance.now() - t0; frames++;
 }
 let hum = 0;
-function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e); } // whoever's woken up comes after what woke them
+function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e, all); } // whoever's woken up comes after what woke them
 export function tick(dt) { // one frame's worth of driving (the tests call this too)
   trip.step(dt);
   hear();
   if (phase !== 'drive') return;
   jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs();
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); hear(); unsure(); }
-  if (spoke && (spoke.left -= dt) < 0) { if (spoke.then) spoke.then(); else if (!spoke.hold || !unanswered()) hush(); else if ($('chip').hidden) tuck(); }
+  if (spoke) spoke.read -= dt; if (later.length && !unread() && !spoke?.tip) next();
+  if (spoke && (spoke.left -= dt) < 0) { const { then } = spoke; spoke.then = null; if (then) then(); else if (!spoke.hold || !unanswered()) hush(); else if ($('chip').hidden) tuck(); }
   teach();
   if (trip.rough && trip.e.id === built.setup.first && trip.t > 4 && !spoke && !tips.has('gravel') && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
-  if (trip.spare < 0 && !spoke?.tip && once('late')) say(line(LINES.late));
+  if (trip.spare < 0 && !spoke?.tip && !unread() && !posed() && once('late')) say(line(LINES.late));
   if (trip.awake && trip.relaxed && !trip.v) nagAt = Math.max(nagAt, trip.t + 3); // stopped, with no hurry: they let you read
   else if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.nap > 40 && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper); } // when they're stirring it stops, and it's worth hearing that it has
@@ -300,7 +316,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 
 // ---- Getting there ----
 function arrived() {
-  phase = 'end'; changed = performance.now(); hush(); aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
+  phase = 'end'; changed = performance.now(); hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, mask = bits(s), day = built.id.startsWith('day-') && built.id.slice(4);
   const before = (day ? kept.days[day] : kept.done[built.id]) ?? 0, all = before !== 7 && (before | mask) === 7; // the ones it had already, and whether that's the set
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');

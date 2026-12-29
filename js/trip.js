@@ -30,6 +30,8 @@ export class Trip {
   get node() { return this.dir > 0 ? this.e.b : this.e.a; }
   get left() { return (this.e.len - this.s) * M; } // metres to the end of this road
   get ready() { return this.w.nodes[this.node].arms.length > 2; }
+  get asksAt() { return Math.max(75, this.v * 5.2); } // how many metres short of a junction the driver asks
+  get soon() { return this.node !== this.to && this.ready && !this.asked ? Math.max(0, this.left - this.asksAt) / this.v : Infinity; } // and how many seconds off that is
   get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
   get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
   get ahead() { // the junction the car's coming to: its ways out, and how far each turns. It's asked about thirty times a second, so it's worked out once
@@ -131,7 +133,7 @@ export class Trip {
     if (arrive && stop < 0.6 && !this.v) { this.state = 'arrived'; this.track.push(this.spot(0)); this.tell('arrived'); return; }
 
     // The driver asks once the junction's in sight.
-    if (!arrive && this.ready && !this.asked && d < Math.max(75, this.v * 5.2)) {
+    if (!arrive && this.ready && !this.asked && d < this.asksAt) {
       this.asked = true;
       if (this.check() && !this.call) this.tell('junction');
       else if (this.call) this.tell('confirm', { way: this.call });

@@ -175,13 +175,32 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   };
   const known = [/^Watch for things that are on the map\. Barns, churches, bridges\.$/, /Left, straight or right, down there\.$/, /^You can call the next one now/, /^Gravel\. That’s the dashed line on the map\. Easy keeps it quiet\.$/, /^Tracks ahead\. Tap Easy\.$/], which = said => said.filter(s => s.text).map(s => known.findIndex(k => k.test(s.text))).filter(i => i >= 0);
   const afresh = async () => { await page.goto('about:blank'); await page.goto(base); await page.evaluate(() => localStorage.clear()); await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn); };
-  for (const [id, how, want] of [['barlow-1', 'path', [0, 1, 2, 4]], ['barlow-1', 'quick', null], ['lakes-1', 'path', [0, 1, 2, 3]], ['ridge-1', 'path', [0, 4, 3, 1, 2]], ['pickett-1', 'path', null]]) {
+  for (const [id, how, want] of [['barlow-1', 'path', [0, 1, 2, 4]], ['barlow-1', 'quick', null], ['lakes-1', 'path', [0, 1, 2, 3]], ['ridge-1', 'path', [0, 4, 3, 2, 1]], ['pickett-1', 'path', null]]) {
     await afresh(); const said = await lines(id, how), all = JSON.stringify(said.map(s => [s.text, +s.at.toFixed(1), +(s.secs ?? 0).toFixed(1)])); if (want) assert.deepEqual(which(said), want, `${id}: ${all}`);
     assert.equal(said[0].at, 0, all); assert.match(said[0].text, known[0]); assert.ok(said[0].secs > 4.9, all); assert.equal(new Set(which(said)).size, which(said).length, 'each once: ' + all);
     for (const s of said) { const i = known.findIndex(k => k.test(s.text)); if (i === 3) assert.ok(s.secs > 4.9, all); if (i === 2) assert.ok(s.secs > 4.9, all); if (i === 4) assert.ok(s.secs > 3.9 && s.rail > 30 && s.rail < 95, all); }
     assert.deepEqual(which(await lines(id, how)), [], `${id}: the second time out it’s only small talk`);
   }
+  // (On the ridge the cat's stirring as they come to the first junction, and that's answered before there's been time to ask, so how to answer is said at the second.)
   await afresh(); const quick = (await lines('barlow-1', 'path', 'easy')).find(s => known[4].test(s.text)); assert.ok(quick.secs < 3.9, 'done as it says, it goes');
+}
+// Somebody stirring or waking is up for as long as it takes to read, whatever comes along meanwhile, and a question that's had to wait for it, or been cut off by it, is asked after it. A river isn't mentioned with a question about to be.
+{
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, extra: `localStorage.setItem('left-at-the-barn.v1', '{"drove":3}')` }), got = await page.evaluate(async () => {
+    const { MAPS } = await import('./js/trips.js'), { LINES, BACK } = await import('./js/lines.js'), back = Object.values(BACK), b = document.getElementById('bubble'), read = s => 0.9 + s.length * 0.035, out = { stir: 0, woke: 0, river: 0, asked: 0, cut: [], lost: [] };
+    const news = s => (back.some(x => x.stir.includes(s)) ? 'stir' : back.some(x => x.woke.some(w => s.endsWith(w))) ? 'woke' : LINES.bridge.includes(s) ? 'river' : null), asks = new Set([...LINES.junction, ...LINES.wait, ...LINES.honk, ...LINES.longer]);
+    for (const m of MAPS) for (let i = 1; i < 5; i++) for (const [waits, often] of [[false, 0], [true, 0], [true, 5.3]]) { // told early, or when they've stopped and wondered a while; and somebody in the back who's up and down the whole way
+      barn.go(`${m.id}-${i}`); const { car } = barn, I = car.inside, t = I.trip, { path } = I.built.par, id = `${I.built.id}${waits ? ', waiting' : ''}${often ? ', restless' : ''}`; car.setOff(); I.stop(); let was = null, since = 0, up = 0, most = 0, next = often;
+      const look = () => { const text = b.hidden || b.classList.contains('tucked') ? '' : b.textContent; if (text === was) return; const kind = was && news(was); if (kind && I.phase === 'drive' && !(often && kind === 'river')) { out[kind]++; if (t.t - since < read(was) - 0.05) out.cut.push(`${id}: ${was} (${(t.t - since).toFixed(1)} s, then ${text})`); } was = text; since = t.t; };
+      for (let k = 0; k < 30 * 900 && I.phase === 'drive'; k++) {
+        if (t.ready && !t.call && t.node !== t.to && (waits ? t.waited > 4 : t.left < 150)) { const o = t.ways(); if (waits) { out.asked++; if (most < 0.99) out.lost.push(`${id}, junction ${t.node}`); } car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); look(); up = most = 0; }
+        if (often && t.t > next) { next += often; if (!t.awake) { t.nap = 41; t.jolt(k % 4 ? 2 : 50, 'tracks'); } }
+        car.tick(1 / 30); look(); if (asks.has(was)) { up += 1 / 30; most = Math.max(most, up / read(was)); } else if (!was) up = 0;
+      }
+    }
+    return out;
+  });
+  assert.deepEqual([got.cut, got.lost], [[], []]); assert.ok(got.stir > 60 && got.woke > 50 && got.river > 25 && got.asked > 150, JSON.stringify(got)); await page.context().close();
 }
 // What you hear, you can see: the arrow goes on and off with the indicator, and there's a car in the mirror before anybody honks, with its lights going when they do.
 {
