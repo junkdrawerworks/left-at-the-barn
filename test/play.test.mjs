@@ -116,6 +116,11 @@ const lateOne = await page.evaluate(() => {
   }
 });
 assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)); assert.equal(lateOne.pressed, lateOne.good); assert.ok(lateOne.on && lateOne.v > 5, 'still driving'); await out();
+// Another way, tapped as the car goes into the turn: the driver says it's too late, the button that's lit stays lit, and nothing's called for the junction after.
+await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await page.evaluate(() => { const { car } = barn, t = car.inside.trip; car.inside.stop(); while (!t.asked) car.tick(1 / 30); car.call('left'); while (t.left > 6) car.tick(1 / 30); });
+const lit = () => page.evaluate(() => [[...document.querySelectorAll('#calls [aria-pressed=true]')].map(b => b.dataset.way), document.getElementById('bubble').textContent]), first = await page.evaluate(() => barn.car.inside.trip.e.id);
+await page.tap('[data-way=left]'); await drive(0.05, false); assert.ok(!/Too late/.test((await lit())[1]), 'the same again needs no answer'); await page.tap('[data-way=right]'); await drive(0.05, false); assert.deepEqual(await lit(), [['left'], 'Too late, I’m going left.']);
+await drive(2, false); assert.notEqual(await page.evaluate(() => barn.car.inside.trip.e.id), first); assert.deepEqual((await lit())[0], []); assert.equal((await state()).call, null); await out();
 // Getting there just before, just after and a minute after: the dash, the driver and the card all go by the same clock.
 {
   const at = []; let took = 0;

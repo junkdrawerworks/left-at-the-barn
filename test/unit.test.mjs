@@ -228,6 +228,32 @@ test('a wrong call too late to stop for changes nothing', () => {
 test('and one there’s room to stop for is asked about again', () => {
   lateCall(4, false, (t, way, good, id) => { assert.equal(t.take()[0].keep, null, id); assert.equal(t.call, null, id); });
 });
+test('told another way as they go into the turn, the driver goes on round it', () => { // and the way that's called late is neither taken nor kept for the next junction
+  const degrees = (a, b) => Math.abs(norm(a - b));
+  for (const at of [10, 6, 2]) {
+    let n = 0;
+    for (const m of MAPS) m.trips.forEach((_, i) => {
+      const b = buildTrip(tripSpec(m.id, i)), t = new Trip(b.w, b.setup); let tried = null, was = 0; t.go();
+      for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
+        const good = t.node !== t.to && t.ready ? follow(b, t) : null; if (good && !t.call && tried !== t.node) t.say(good);
+        if (good && t.asked && tried !== t.node && t.left <= at) {
+          const id = `${b.id}, ${t.left.toFixed(1)} m short`, from = t.pose().h, other = Object.keys(t.open()).find(x => x !== good); tried = t.node; if (!other) continue; n++; t.take();
+          t.say(good); assert.deepEqual(t.take(), [], id + ': the same again needs no answer'); t.say(other); assert.deepEqual(t.take(), [{ type: 'going', way: good }], id); assert.equal(t.call, good, id); assert.ok(degrees(t.pose().h, from) < 0.01, id);
+        }
+        const node = t.node; was = t.pose().h; t.tick(1 / 30); if (tried === node && t.left < 30) assert.ok(degrees(t.pose().h, was) < 5, `${b.id}: swung ${degrees(t.pose().h, was).toFixed(1)} degrees at once`);
+        if (t.node !== node && tried === node) { assert.equal(t.call, null, b.id + ': nothing’s left called'); }
+      }
+      assert.equal(t.state, 'arrived', b.id); assert.equal(t.stamps.way, true, b.id + ' still went the good way');
+    });
+    assert.ok(n > 60, `${n} junctions tried`);
+  }
+});
+test('any sooner than that they do as they’re told, and stopped halfway in they come round to it', () => {
+  for (const [at, stop] of [[30, false], [11, false], [7, true], [4, true]]) {
+    const b = buildTrip(tripSpec('barlow', 0)), t = new Trip(b.w, b.setup); t.go(); const good = follow(b, t), other = Object.keys(t.open()).find(x => x !== good), to = t.open()[other]; t.say(good); until(t, t => t.left < at); if (stop) { t.pullOver(); until(t, t => t.v === 0); assert.ok(t.left < 10); }
+    let was = t.pose().h; t.say(other); assert.equal(t.call, other); assert.equal(t.state, 'drive'); assert.ok(!t.take().some(e => e.type === 'going')); for (let i = 0; i < 90; i++) { t.tick(1 / 30); const h = t.pose().h; assert.ok(Math.abs(norm(h - was)) < 6, `${at} m short: swung ${norm(h - was).toFixed(1)} degrees at once`); was = h; } until(t, t => t.e.id === to);
+  }
+});
 test('no way on: the driver stops where the road does, and waits to be told', () => {
   const { b, t } = start(), good = follow(b, t); t.say(good); until(t, t => t.left < 0.8 && t.v > 5); t.call = null; until(t, t => t.waited > 0.5);
   assert.equal(t.v, 0); assert.ok(t.left >= 0 && t.left < 12); assert.equal(t.e.id, b.par.path[0]); t.say(good); until(t, t => t.e.id === b.par.path[1], 5);

@@ -7,6 +7,7 @@ export const MINUTES = MPH / M * 60; // minutes on the dashboard clock for each 
 export const SPEED = { hwy: 55 * MPH, road: 42 * MPH, gravel: 33 * MPH };
 export const PACE = { easy: 0.55, cruise: 1, step: 1.4 };
 const TOWN = 27 * MPH, BRAKE = 4.6, PULL = 5.2, LINE = 12; // the car stops 12 m short of a junction
+const TURN = 10; // and it's going into its turn from here
 // How fast sleep wears off on gravel, and comes back on a smooth road, in points a second out of 100.
 const RATTLE = { easy: 0.6, cruise: 2.5, step: 4.2 }, SOOTHE = { easy: 0.8, cruise: 0.7, step: 0.4 };
 export const bump = v => (v <= 8 ? 3 : 3 + (v - 8) * 2); // a rail crossing at v metres a second
@@ -21,7 +22,7 @@ export class Trip {
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
     this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
     this.roads = [first]; this.nodes = slept ? [] : [from]; // every road they've been on, and every corner they've passed. Somebody who slept through the last junction can't be blamed for it
-    this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.calls = 0;
+    this.track = [this.spot(0)]; this.events = []; this.spin = this.veer = 0; this.calls = 0;
     this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
   }
   get node() { return this.dir > 0 ? this.e.b : this.e.a; }
@@ -45,11 +46,15 @@ export class Trip {
   // The navigator says which way. It holds for the next junction, however far off that is.
   say(way) {
     if (this.state === 'arrived') return;
+    // Told in time and already going round: it's too late for another way, and nobody can say whether that's a change of mind or meant for the next one.
+    if (way !== this.call && this.state === 'drive' && this.asked && this.v > 0 && this.left <= TURN && this.next() !== null && this.open()[way] !== undefined) { this.tell('going', { way: this.call }); return; }
     // What the driver was already doing, if it's too late to stop: they carry on with it when the new way's no good.
     const keep = this.asked && this.next() !== null && this.v > 0 && this.left < LINE + this.v * this.v / 28 ? this.call : null;
+    const was = this.left < LINE ? this.pose(0).h : null;
     this.call = way; this.calls++;
     if (this.state === 'over') this.go();
     if (this.asked) this.check(keep);
+    if (was !== null) this.veer = norm(was - this.pose(0).h); // stopped halfway into the turn and told another: they come round to it
   }
   check(keep = null) { // close enough to see the junction: is there a road that way, and is it open?
     if (!this.call || this.node === this.to) return true;
@@ -91,6 +96,7 @@ export class Trip {
     if (this.state === 'parked' || this.state === 'arrived') return;
     this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) this.clock += dt * MINUTES; // nobody's in a hurry
     if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt / 2.4); return; }
+    this.veer = Math.sign(this.veer) * Math.max(0, Math.abs(this.veer) - 90 * dt);
     const n = this.w.nodes[this.node], arrive = this.node === this.to, next = this.next(), d = this.left;
 
     // How fast the driver would like to be going, and how fast they can and still make what's ahead.
@@ -185,7 +191,7 @@ export class Trip {
   pose(swing = this.swing) { // metres, and degrees from north. Corners are rounded by averaging a car's length or two of road.
     let x = 0, y = 0, fx = 0, fy = 0, k = 0;
     for (let u = -9; u <= 9; u += 3) { const p = this.spot(u), g = 1 - Math.abs(u) / 12; x += p[0] * g; y += p[1] * g; k += g; const a = this.spot(u + 3), b = this.spot(u - 3); fx += (a[0] - b[0]) * g; fy += (a[1] - b[1]) * g; }
-    const h = bearing(fx, fy) + swing, r = h * Math.PI / 180;
+    const h = bearing(fx, fy) + this.veer + swing, r = h * Math.PI / 180;
     return { x: x / k * M + Math.cos(r) * 1.7, y: y / k * M + Math.sin(r) * 1.7, h };
   }
 }

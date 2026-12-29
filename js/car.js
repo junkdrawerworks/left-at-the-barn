@@ -107,6 +107,7 @@ function heard(e) {
     case 'noway': case 'closed':
       if (e.keep) { say(`${LINES.tooLate[e.type === 'closed' ? 'closed' : e.way]} ${LINES.going[e.keep]}`); calls(); break; }
       say(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
+    case 'going': say(LINES.going[e.way]); break;
     case 'wait': if (kept.relaxed) say('No hurry. Which way?', { hold: true }); else say(line(LINES.wait), { hold: true }); break;
     case 'honk': sound.honk(); flashAt = trip.t; say(line(LINES.honk), { hold: true }); break;
     case 'picked': say(LINES.picked[e.way]); calls(); break;
