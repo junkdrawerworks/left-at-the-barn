@@ -55,8 +55,7 @@ export function setOff() {
   if (phase !== 'plan') return;
   phase = 'drive'; car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
   sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
-  const wake = built.nod ? 'Oh good, you’re up. Where are we?' : { baby: 'Everybody in? Shh. Off we go.', dog: 'Everybody in? Dog’s out cold. Off we go.', grandpa: 'He’s asleep already. Off we go.', cat: 'Not a sound from the carrier. Off we go.' }[built.sleeper];
-  if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(wake);
+  if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(line(built.nod ? LINES.up : BACK[built.sleeper].off));
   $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
 }
 
@@ -101,7 +100,7 @@ function heard(e) {
     case 'junction': $('calls').classList.add('asking');
       if (tips.delete('which')) { say('Junction. Which way? Left, straight or right, down there.', { hold: true }); } else say(line(LINES.junction), { hold: true });
       break;
-    case 'confirm': say(line(LINES.confirm[e.way], 'c' + e.way), { secs: 2.4 }); break;
+    case 'confirm': say(line(LINES.confirm[e.way]), { secs: 2.4 }); break;
     case 'noway': case 'closed':
       if (e.keep) { say(`${LINES.tooLate[e.type === 'closed' ? 'closed' : e.way]} ${LINES.going[e.keep]}`); calls(); break; }
       say(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
@@ -139,7 +138,7 @@ function calls() {
 }
 export function pace(p) { trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
-export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(LINES.over)); } calls(); }
+export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
 export function round() { if (phase !== 'drive' || trip.spin) return; if (!trip.uturn()) say(line(LINES.cantturn)); $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;

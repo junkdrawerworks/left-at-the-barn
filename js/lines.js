@@ -1,5 +1,6 @@
 // What the driver says. They have not looked at the map and they aren't going to.
 export const LINES = {
+  up: ['Oh good, you’re up. Where are we?', 'There you are. I’ve been hoping you’d wake up. Where are we?', 'You were snoring. Any idea where this is?'],
   junction: ['Junction. Which way?', 'Here’s a junction. What’ll it be?', 'Coming up on something. Which way?', 'You’re the one with the map. Which way?', 'Decision time.', 'Road splits up here. Your call.', 'Well? Which way?'],
   wait: ['I’m stopped. Which way?', 'Take your time. I mean, don’t.', 'We’re just sitting here, you know.', 'I’m at the line. Any minute now.', 'It’s a map, not a novel.'],
   honk: ['He’s honking at us.', 'There’s someone behind us. He’s not happy.', 'Now we’re holding people up.'],
@@ -19,6 +20,7 @@ export const LINES = {
   uturn: ['Not a word. We’re turning round.', 'Round we go. I’m not mad.', 'I knew it. I didn’t say anything, but I knew it.', 'Hang on to something.'],
   late: ['We’re late now. Just so you know.', 'Well, that’s the time gone.'],
   over: ['Take a minute. Not two.', 'I’ll stop. They might not like it back there.'],
+  overRelaxed: ['Take as long as you like. I’ve got the crossword.', 'No hurry. Have a good look.', 'I’ll be here. So will the road.'], // with No hurry on, when the clock's stopped as well
   ask: ['We don’t need to ask.', 'I’m not asking. You ask.'],
   asked: ['They put an X on your map. I heard laughing.', '“You’re right here,” they said. Then they drew an X.', 'They knew exactly where we are. It’s marked.'],
   cantturn: ['Not here. Give me some road.'],
@@ -26,15 +28,18 @@ export const LINES = {
 };
 // By who's in the back.
 export const BACK = {
-  baby: { who: 'the baby', stir: ['The baby’s stirring. Easy.', 'Little noises from the back.'], woke: ['And the baby’s up. Hear that? Everybody can.', 'That did it. The baby’s awake.'], asleep: ['Gone again. Nobody breathe.', 'Back to sleep. Good.'], nag: ['Waaaah.', 'Waah. Waah.', 'WAAAH.'], slept: 'The baby slept the whole way.', awake: 'The baby woke up' },
-  dog: { who: 'the dog', stir: ['The dog’s got one ear up.', 'I heard a tail.'], woke: ['Dog’s awake. He thinks we’re there.', 'And now there’s a dog in the front seat.'], asleep: ['He’s lying down again.', 'He’s out. Look at that.'], nag: ['Woof.', 'Woof woof.', '(licks your ear)'], slept: 'The dog never moved.', awake: 'The dog woke up' },
-  grandpa: { who: 'Grandpa', stir: ['Grandpa’s stopped snoring. Careful.', 'He’s muttering back there.'], woke: ['Grandpa’s awake, and he knows a better way.', 'He’s up. Here come the directions.'], asleep: ['He’s off again. Mid-sentence.', 'Snoring. Thank goodness.'], nag: ['“I’d have taken the old road.”', '“This was all orchards.”', '“You want to be a lot further west.”'], slept: 'Grandpa snored the whole way.', awake: 'Grandpa woke up' },
-  cat: { who: 'the cat', stir: ['The cat’s eyes are open. A bit.', 'Something moved in the carrier.'], woke: ['The cat’s awake. You’ll be hearing about it.', 'That’s the cat. That’s the noise.'], asleep: ['She’s curled up again.', 'Quiet from the carrier. Good.'], nag: ['Mrrrrow.', 'MROW.', 'Mrow. Mrow. Mrow.'], slept: 'The cat slept the whole way.', awake: 'The cat woke up' },
+  baby: { who: 'the baby', off: ['Everybody in? Shh. Off we go.', 'Forty minutes that took. Nobody sneeze.', 'The baby’s down. Close the door like it’s made of glass.', 'Seat’s buckled, eyes are shut. Off we go.'], stir: ['The baby’s stirring. Easy.', 'Little noises from the back.'], woke: ['And the baby’s up. Hear that? Everybody can.', 'That did it. The baby’s awake.'], asleep: ['Gone again. Nobody breathe.', 'Back to sleep. Good.'], nag: ['Waaaah.', 'Waah. Waah.', 'WAAAH.'], slept: 'The baby slept the whole way', awake: 'The baby woke up' },
+  dog: { who: 'the dog', off: ['Everybody in? Dog’s out cold. Off we go.', 'He was asleep before I’d found the keys. Off we go.', 'He’s got the whole back seat. Off we go.', 'Whatever you do, don’t say “walk”.'], stir: ['The dog’s got one ear up.', 'I heard a tail.'], woke: ['Dog’s awake. He thinks we’re there.', 'Dog’s up. He’d like the window down.'], asleep: ['He’s lying down again.', 'He’s out. Look at that.'], nag: ['Woof.', 'Woof woof.', '(licks your ear)'], slept: 'The dog never moved', awake: 'The dog woke up' },
+  grandpa: { who: 'Grandpa', off: ['He’s asleep already. Off we go.', 'He says he’s only resting his eyes. Off we go.', 'That’s Grandpa snoring. The car’s fine. Off we go.', 'Let him sleep. He’ll only want to help.'], stir: ['Grandpa’s stopped snoring. Careful.', 'He’s muttering back there.'], woke: ['Grandpa’s awake, and he knows a better way.', 'He’s up. Here come the directions.'], asleep: ['He’s off again. Mid-sentence.', 'Snoring. Thank goodness.'], nag: ['“I’d have taken the old road.”', '“This was all orchards.”', '“You want to be a lot further west.”'], slept: 'Grandpa snored the whole way', awake: 'Grandpa woke up' },
+  cat: { who: 'the cat', off: ['Not a sound from the carrier. Off we go.', 'She’s stopped singing. Off we go, while it lasts.', 'The cat’s asleep. I’ve got the scratches to prove it.', 'Carrier’s belted in, cat’s asleep. Off we go.'], stir: ['The cat’s eyes are open. A bit.', 'Something moved in the carrier.'], woke: ['The cat’s awake. You’ll be hearing about it.', 'That’s the cat. That’s the noise.'], asleep: ['She’s curled up again.', 'Quiet from the carrier. Good.'], nag: ['Mrrrrow.', 'MROW.', 'Mrow. Mrow. Mrow.'], slept: 'The cat slept the whole way', awake: 'The cat woke up' },
 };
-const last = {};
-export function line(list, key = '') { // never the same one twice running
-  if (typeof list === 'string') return list;
-  let i = Math.floor(Math.random() * list.length); const k = key || list[0]; if (list.length > 1 && i === last[k]) i = (i + 1) % list.length; last[k] = i; return list[i];
+// Dealt like a pack of cards: every line in a list comes up before any of them does again, and it's never the same one twice running.
+const packs = new Map();
+export function line(list) {
+  let left = packs.get(list); if (!left) packs.set(list, left = { cards: [], last: null });
+  if (!left.cards.length) left.cards = [...list];
+  const from = left.cards.length > 1 ? left.cards.filter(s => s !== left.last) : left.cards;
+  left.last = from[Math.floor(Math.random() * from.length)]; left.cards.splice(left.cards.indexOf(left.last), 1); return left.last;
 }
 // Going Easy over the tracks is the right thing to do, though on a highway it's still a fair bump. Pressed as the wheels get there, it's no use.
 export const overTracks = ({ hit, pace, slowed }) => (hit < 9 || (pace === 'easy' && slowed) ? LINES.railSoft : LINES.railHard);

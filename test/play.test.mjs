@@ -142,8 +142,8 @@ assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)
 // Starting out on gravel: the driver sees everybody in before there's anything to say about the road.
 await page.evaluate(() => barn.go('ridge-1')); await page.tap('#go');
 {
-  const said = await page.evaluate(async () => { const { LINES } = await import('./js/lines.js'), { car } = barn, out = []; car.inside.stop(); for (let i = 0; i < 240; i++) { const b = document.getElementById('bubble'), text = b.hidden ? '' : b.textContent; if (text && text !== out.at(-1)?.text) out.push({ text, at: +(i / 30).toFixed(1), gravel: LINES.gravel.includes(text) }); car.tick(1 / 30); } return out; });
-  assert.match(said[0].text, /Off we go/); const g = said.findIndex(s => s.gravel); assert.ok(g > 0 && said[g].at > 3.5, 'the gravel is left till they’ve set off: ' + JSON.stringify(said));
+  const said = await page.evaluate(async () => { const { LINES, BACK } = await import('./js/lines.js'), { car } = barn, out = []; car.inside.stop(); for (let i = 0; i < 240; i++) { const b = document.getElementById('bubble'), text = b.hidden ? '' : b.textContent; if (text && text !== out.at(-1)?.text) out.push({ text, at: +(i / 30).toFixed(1), gravel: LINES.gravel.includes(text), off: BACK.cat.off.includes(text) }); car.tick(1 / 30); } return out; });
+  assert.ok(said[0].off, 'setting off: ' + JSON.stringify(said)); const g = said.findIndex(s => s.gravel); assert.ok(g > 0 && said[g].at > 3.5, 'the gravel is left till they’ve set off: ' + JSON.stringify(said));
 }
 await out();
 // Asking, and then changing your mind: driving on, a call and turning round all let it go, and the car doesn't ask by itself at the next stop.

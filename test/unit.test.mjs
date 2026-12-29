@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK, overTracks, verdict } from '../js/lines.js';
+import { LINES, BACK, line, overTracks, verdict } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -297,7 +297,12 @@ test('and never at all on today’s trip, or on any road', () => { // whichever 
 
 test('the driver has something to say', () => {
   for (const [k, v] of Object.entries(LINES)) for (const list of Array.isArray(v) ? [v] : Object.values(v)) for (const s of [list].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s);
-  for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'stir', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
+  for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'off', 'stir', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
+  for (const [k, b] of Object.entries(BACK)) { assert.ok(b.off.length >= 3, k); for (const s of [b.off, b.stir, b.woke, b.asleep, b.nag].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s); for (const s of [b.slept, b.awake]) assert.ok(!s.endsWith('.'), 'the others on the card have no full stop: ' + s); }
+});
+test('nothing’s said again till everything else like it has been', () => {
+  const lists = [...Object.values(LINES).flatMap(v => (Array.isArray(v) ? [v] : Object.values(v).filter(Array.isArray))), ...Object.values(BACK).flatMap(b => [b.off, b.stir, b.woke, b.asleep, b.nag])];
+  for (const l of lists) { let was = null; assert.equal(new Set(l).size, l.length, l[0]); for (let round = 0; round < 40; round++) { const said = l.map(() => line(l)); assert.deepEqual([...said].sort(), [...l].sort(), 'every one of them, once'); if (l.length > 1) assert.notEqual(said[0], was, 'and not the last one straight away again'); was = said.at(-1); } }
 });
 
 test('the air is clear up close, and in what you’re halfway out of', () => {
