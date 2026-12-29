@@ -95,10 +95,10 @@ export const fits = (w, line) => w.nodes.flatMap(n => n.arms.filter(a => !w.edge
 // spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
 export function buildTrip(spec) {
   for (let k = 0; ; k++) { // a county laid out from a seed may have no good trip in it, so then it's the next county along
-    try { return build(k ? { ...spec, world: { ...spec.world, seed: spec.world.seed + '~' + k } } : spec); } catch (err) { if (k > 7 || spec.from !== undefined) throw err; }
+    try { return build(k ? { ...spec, world: { ...spec.world, seed: spec.world.seed + '~' + k } } : spec, k > 7); } catch (err) { if (k > 7 || spec.from !== undefined) throw err; }
   }
 }
-function build(spec) {
+function build(spec, last) { // `last`: there's no more looking, so one that isn't much of a trip will do
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
   const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null;
   for (const s of spec.from === undefined ? candidates(w, r, spec.want) : [spec]) {
@@ -113,7 +113,7 @@ function build(spec) {
     }
     back?.();
   }
-  if (!trip && spare) { trip = spare; if (trip.since) change(w, trip.since); }
+  if (!trip && spare && last) { trip = spare; if (trip.since) change(w, trip.since); }
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
   const { setup, p } = trip;
   const line = spec.nod ? null : leaving(w, setup), ring = line && (spec.mark || fits(w, line) > 1); // where you start is circled on the easy ones, and wherever the note could mean two places

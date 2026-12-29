@@ -298,7 +298,7 @@ test('somebody who only ever says one thing doesn’t do well', () => {
   assert.ok(Math.max(...did) <= 4 && did.reduce((a, n) => a + n) <= 8, `left, straight and right every time did ${did.join(', ')} of 24`);
 });
 test('and never at all on today’s trip, or on any road', () => { // whichever of the others they'd rather
-  const all = [...days('2026-12-29', 84).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20)].map(trip);
+  const all = [...days('2026-12-29', 84).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20), ...['rv97', 'rv142', 'sp267'].map(s => randomSpec(s, 0))].map(trip); // and three counties where one word would do for every trip there is
   const did = all.filter(b => ['left', 'straight', 'right'].some(way => oneWord(b, way) || oneWord(b, way, ['left', 'right', 'straight']))).map(b => b.id); assert.deepEqual(did, []);
   assert.ok(all.every(b => b.par.turns > 0 && b.par.calls > 1));
 });
