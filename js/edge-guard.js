@@ -75,9 +75,13 @@ export function guardEdges({ surfaces = [], history: own = true, onBack = null, 
     }, slipMs + 20);
   };
 
+  const lift = e => { if (held.delete(e.pointerId)) { lastUp = performance.now(); disarmSoon(); } };
+  // A mouse button let go outside the window, or over the browser's own menu, may never say so. The mouse moving with no
+  // button down does.
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) lift(e); }, true);
   const watch = el => {
-    el.addEventListener('pointerdown', e => { held.set(e.pointerId, el); arm(); });
-    const lift = e => { if (held.delete(e.pointerId)) { lastUp = performance.now(); disarmSoon(); } };
+    // A finger, a pen or the main mouse button drags. The other buttons don't, and a right click's release can go missing.
+    el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button !== 0) return; held.set(e.pointerId, el); arm(); });
     el.addEventListener('pointerup', lift);
     el.addEventListener('lostpointercapture', lift);
     el.addEventListener('pointercancel', e => { held.delete(e.pointerId); takenAt = performance.now(); disarmSoon(); });

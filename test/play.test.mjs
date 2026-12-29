@@ -1,16 +1,11 @@
 // Plays the game in Chromium through the real page:  node test/play.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { base, page, problems, cdp, done } from './site.mjs';
+import { base, page, problems, cdp, done, driveOn } from './site.mjs';
 
 // ---- Driving it, with a finger ----
 const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
 const state = () => page.evaluate(() => { const I = barn.car.inside, t = I.trip; return { id: I.built?.id, phase: I.phase, state: t?.state, call: t?.call, asked: t?.asked, clock: t?.clock, pace: t?.pace, uturns: t?.uturns, asks: t?.asks, v: t?.v, view: I.map.view && { ...I.map.view }, penny: I.map.copy?.penny, strokes: I.map.copy?.strokes.length, xs: I.map.copy?.xs.length, note: document.getElementById('note').innerText, bubble: document.getElementById('bubble').hidden ? '' : document.getElementById('bubble').textContent, kept: JSON.parse(localStorage.getItem('left-at-the-barn.v1') ?? '{}') }; });
-// Goes on down the road a while without waiting for it: `secs` of driving, with the right calls made if `well`.
-const drive = (secs, well = true) => page.evaluate(([secs, well]) => {
-  const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path;
-  for (let k = 0; k < secs * 30 && I.phase === 'drive'; k++) { if (well && t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); }
-  I.draw();
-}, [secs, well]);
+const drive = (secs, well) => driveOn(page, secs, well);
 async function swipe([x, y], [dx, dy]) {
   await touch('touchStart', [x, y]); for (let i = 1; i <= 6; i++) await touch('touchMove', [x + dx * i / 6, y + dy * i / 6]);
   await page.waitForTimeout(120); await touch('touchMove', [x + dx, y + dy + 1]); // let go at rest, as a hand does: Chromium reads a sudden stop as a flick, and eats the next tap

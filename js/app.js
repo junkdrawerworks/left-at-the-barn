@@ -74,9 +74,14 @@ new IntersectionObserver(e => { hero.seen = e[0].isIntersecting; }).observe($('h
 // ---- Getting about: home, then a trip, then a sheet on top, each one Back from the last ----
 let sheet = null, opener = null;
 const guard = guardEdges({ surfaces: [$('map')], history: false });
-const push = (state, url) => { try { history.pushState(state, '', url); } catch { /* no history in here */ } };
-function go(id, replace) {
-  const state = { trip: id }; try { if (replace) history.replaceState(state, '', '#' + id); else history.pushState(state, '', '#' + id); } catch { /* framed */ }
+// A framed copy may not be allowed to change its address. The entry still has to say which trip it is, so then it goes in without one.
+const write = (how, state, url) => { for (const u of [url, undefined]) try { history[how](state, '', u); return; } catch { /* no address, or no history, in here */ } };
+const push = (state, url) => write('pushState', state, url), swap = (state, url) => write('replaceState', state, url);
+// A Back of the game's own: `then` runs once it's landed, or in a moment if there was nothing behind to land on.
+let mine = null;
+function back(then, ms = 1000) { const m = mine = { then, wait: setTimeout(() => { if (mine === m) { mine = null; then?.(); } }, ms) }; history.back(); }
+function go(id, replace) { // `first` is a trip opened from a link: there's nothing of ours behind it, and nor is there behind the one that takes its place
+  if (replace) swap({ trip: id, first: history.state?.first }, '#' + id); else push({ trip: id }, '#' + id);
   enter(id);
 }
 function enter(id) {
@@ -88,23 +93,28 @@ function enter(id) {
   $('go').focus({ preventScroll: true });
 }
 function leave() { car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); }
-function toHome() { if (history.state?.trip && !history.state.first) history.back(); else { try { history.replaceState({}, '', location.pathname + location.search); } catch { /* */ } leave(); } }
+function toHome() {
+  const out = () => { if (car.inCar()) { swap({}, location.pathname + location.search); leave(); } }; // still in the car: the glovebox wasn't behind us
+  if (history.state?.trip && !history.state.first) back(out, 400); else out();
+}
 addEventListener('popstate', e => {
-  if (guard.slip()) { push(sheet ? { sheet } : { trip: car.inside.built?.id }, location.href); return; }
-  const s = e.state ?? {};
-  if (sheet && !s.sheet) { hide(); if (s.trip || !car.inCar()) return; }
-  if (s.trip) { if (car.inside.built?.id !== s.trip) enter(s.trip); } else if (s.sheet) { history.back(); } else { const id = idInHash(); if (id) { if (car.inside.built?.id !== id) enter(id); } else if (car.inCar()) leave(); }
+  const ours = mine, id = car.inside.built?.id, s = e.state ?? {}; mine = null; clearTimeout(ours?.wait);
+  if (!ours && id && guard.slip()) { push(sheet ? { sheet, trip: id } : { trip: id }, '#' + id); return; }
+  if (sheet && !s.sheet) hide();
+  if (s.sheet && !sheet) back(); // Forward, onto a sheet that's been closed: there's only what was under it
+  else { const to = s.trip ?? idInHash(); if (to) { if (id !== to) enter(to); } else if (id) leave(); }
+  if (ours?.then) setTimeout(ours.then);
 });
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
 
 // ---- Sheets ----
 function open(name, fill) {
   const p = $('page'); p.replaceChildren(); fill(p);
-  if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }, location.href); } else try { history.replaceState({ sheet: name, trip: car.inside.built?.id }, ''); } catch { /* */ }
+  if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }); } else swap({ sheet: name, trip: car.inside.built?.id });
   sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; p.querySelector('button, input')?.focus({ preventScroll: true });
 }
 function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('home').inert = false; car.pause(false); opener?.focus?.({ preventScroll: true }); }
-function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) { if (then) addEventListener('popstate', () => setTimeout(then), { once: true }); history.back(); } else then?.(); }
+function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; return h; };
@@ -171,13 +181,14 @@ async function share(btn, b, mask, day) {
   const said = [['🕰️', 'on time', 'late'], ['💤', 'nobody woke', 'somebody woke'], ['🧭', 'never lost', 'got lost']].map(([i, y, n], k) => `${mask >> k & 1 ? i : '✖️'} ${mask >> k & 1 ? y : n}`).join('\n');
   const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.title}\n${said}\n${SITE}#${b.id}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); } catch { open('share', p => { const t = el('textarea'); t.readOnly = true; t.rows = 5; t.value = text; const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); t.select(); }); }
+  try { await navigator.clipboard.writeText(text); const was = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = was; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
 }
 
 // ---- Off we go ----
 soundOn(); sound.quiet();
-const first = idInHash();
-if (first) { try { history.replaceState({ trip: first, first: true }, '', '#' + first); } catch { /* */ } enter(first); } else { home(); heroStart(); }
+const first = idInHash(), here = history.state; // a reload is still where it was
+if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else { home(); heroStart(); }
+if (here?.sheet) back(); // but the sheet it had open is gone
 document.fonts?.ready.then(() => { if (car.inCar()) car.resize(); });
 if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }
 globalThis.barn = { car, go, specFor, kept }; // for the tests, and the tools that take the pictures
