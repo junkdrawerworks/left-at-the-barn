@@ -108,20 +108,21 @@ export function buildTrip(spec) {
 }
 function build(spec, last) { // `last`: there's no more looking, so one that isn't much of a trip will do
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
-  const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null;
+  const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null, short = null;
   const leave = (p, met) => due - Math.ceil(Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2)); // time to be surprised by a barrier, and a couple of minutes to think
+  const enough = p => p.calls > spec.want.calls - 2 && p.turns > 1; // within a junction of what was asked for, and it isn't straight on all the way
   for (const s of spec.from === undefined ? candidates(w, r, spec.want) : [spec]) {
     const setup = { from: s.from, first: s.first, to: s.to, ...(spec.nod ? { behind: w.edges[s.first].len * 0.3, slept: true } : { behind: 0.12 }) }; // woken with most of the road still ahead, and what's on it
     if (!par(w, setup)) continue;
     const since = spec.old ? spec.since ?? age(w, r, setup) : null, back = since && change(w, since), p = par(w, setup), met = since ? surprised(w, setup) : p;
     if (p && met) {
-      Object.assign(setup, { start: leave(p, met), due }); trip = { setup, met, since };
-      if (spec.from !== undefined || (!oneWord(w, setup) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)))) break; // and an old map has something shut
-      spare ??= trip; trip = null;
+      Object.assign(setup, { start: leave(p, met), due }); trip = { setup, met, since }; if (spec.from !== undefined) break;
+      const good = !oneWord(w, setup) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)); if (good && enough(par(w, setup, null, true))) break; // and an old map has something shut
+      if (good) short ??= trip; spare ??= trip; trip = null;
     }
     back?.();
   }
-  if (!trip && spare && last) { trip = spare; if (trip.since) change(w, trip.since); }
+  if (!trip) { trip = (spec.world.mix ? null : short) ?? (last ? spare : null); if (trip?.since) change(w, trip.since); } // a road somebody may have shared stays in its county, though the only trips in it are short
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
   const { setup, met, since } = trip, p = par(w, setup, null, true); setup.start = leave(p, since ? met : p); // the one trip that's worth being sure about
   const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
@@ -173,7 +174,7 @@ function age(w, r, s) {
 
 // A good trip on a map nobody's looked at: a handful of calls, some of them turns, and if there's a short way that would
 // wake somebody, all the better. They come best first.
-function candidates(w, r, { calls = 5, turns = 2 } = {}) {
+function candidates(w, r, { calls, turns }) {
   const ends = w.nodes.filter(n => n.town || w.marks.some(m => m.node === n.id)), seen = [];
   for (let k = 0; k < 90; k++) {
     const from = r.pick(ends), to = r.pick(ends); if (from === to) continue;

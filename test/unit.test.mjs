@@ -91,6 +91,11 @@ test('you’re sent to all sorts of places, and there’s one of everything befo
   const again = all.filter((b, i) => i && b.place === all[i - 1].place).length; assert.ok(again < 22, `${again} days in a year sent you where the day before had`);
   for (const { id, w } of all) { const at = w.marks.filter(m => m.node !== undefined).map(m => m.kind); assert.equal(new Set(at).size, at.length, `${id}: ${at}`); }
 });
+test('no trip’s much shorter than its day asks for, or straight on all the way', () => {
+  for (const b of [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => Array.from({ length: 100 }, (_, i) => randomSpec('longroad' + i, level)))].map(trip)) assert.ok(b.par.calls >= b.want.calls - 1 && b.par.turns >= 2, `${b.id}: ${b.par.calls} junctions of ${b.want.calls}, ${b.par.turns} turns`);
+  // A road that's been shared doesn't move to another county for it: a short trip will do. (In this one, all there was could be done with one word.)
+  assert.deepEqual([0, 1, 2].flatMap(level => any(level, 100)).map(trip).filter(b => b.w.seed.includes('~')).map(b => b.id), ['any-0-road81']);
+});
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
 });
