@@ -11,6 +11,7 @@ export class PaperMap {
     this.cv = canvas; this.c = canvas.getContext('2d'); this.onTap = onTap;
     this.view = { x: 0, y: 0, k: 30, rot: 0 };
     this.mode = 'hand'; // or 'pencil'
+    this.pad = { l: 0, r: 0, t: 0, b: 0 }; // what's under a notch: the paper can lie there, but it's laid out in the rest
     this.hands = new Map();
     this.enabled = true;
     this.listen();
@@ -30,7 +31,8 @@ export class PaperMap {
     const b = this.cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
     if (!b.width) return;
     const old = this.fitK;
-    this.cw = b.width; this.ch = b.height; this.d = d;
+    const { l, r, t, b: low } = this.pad;
+    this.cw = b.width - l - r; this.ch = b.height - t - low; this.ox = l + this.cw / 2; this.oy = t + this.ch / 2; this.d = d;
     this.cv.width = Math.round(b.width * d); this.cv.height = Math.round(b.height * d);
     if (this.w) { const same = old && Math.abs(this.view.k / old - 1) < 0.02; this.measure(); if (same) this.fit(); else this.settle(); this.draw(); }
   }
@@ -47,8 +49,8 @@ export class PaperMap {
     const hold = (at, lo, size, seen) => (seen >= size ? lo + size / 2 : Math.max(lo + seen / 2, Math.min(lo + size - seen / 2, at)));
     v.x = hold(v.x, p.x, p.w, cw / v.k); v.y = hold(v.y, p.y, p.h, ch / v.k);
   }
-  toMap(px, py) { const v = this.view, a = -v.rot * Math.PI / 180, x = (px - this.cw / 2) / v.k, y = (py - this.ch / 2) / v.k; return [v.x + x * Math.cos(a) - y * Math.sin(a), v.y + x * Math.sin(a) + y * Math.cos(a)]; }
-  toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.cw / 2 + dx * Math.cos(a) - dy * Math.sin(a), this.ch / 2 + dx * Math.sin(a) + dy * Math.cos(a)]; }
+  toMap(px, py) { const v = this.view, a = -v.rot * Math.PI / 180, x = (px - this.ox) / v.k, y = (py - this.oy) / v.k; return [v.x + x * Math.cos(a) - y * Math.sin(a), v.y + x * Math.sin(a) + y * Math.cos(a)]; }
+  toScreen(x, y) { const v = this.view, a = v.rot * Math.PI / 180, dx = (x - v.x) * v.k, dy = (y - v.y) * v.k; return [this.ox + dx * Math.cos(a) - dy * Math.sin(a), this.oy + dx * Math.sin(a) + dy * Math.cos(a)]; }
 
   turn(by) { // a quarter turn, with the paper swinging round
     const from = this.view.rot, to = Math.round((from + by) / 90) * 90, wasFit = Math.abs(this.view.k / this.fitK - 1) < 0.03, k0 = this.view.k;
@@ -129,7 +131,7 @@ export class PaperMap {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.cv.width, this.cv.height);
     const a = v.rot * Math.PI / 180, k = v.k * d;
-    c.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), this.cv.width / 2, this.cv.height / 2);
+    c.setTransform(k * Math.cos(a), k * Math.sin(a), -k * Math.sin(a), k * Math.cos(a), this.ox * d, this.oy * d);
     c.translate(-v.x, -v.y);
     drawPaper(c, this.w, this.copy, this.labels, v.k, this.stroke);
   }

@@ -137,11 +137,14 @@ export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 // ---- What's drawn ----
 export function resize() {
   if (car.hidden || !built) return;
+  const at = getComputedStyle(car), [top, right, foot, left] = ['--top', '--right', '--foot', '--left'].map(k => parseFloat(at.getPropertyValue(k)) || 0), lap = $('lap').getBoundingClientRect(), all = car.getBoundingClientRect(), under = v => Math.max(0, v);
+  map.pad = { l: under(left - lap.left), r: under(right - all.right + lap.right), t: under(top - lap.top), b: under(foot - all.bottom + lap.bottom) };
   const b = $('view').getBoundingClientRect(); if (b.width) scene.resize(b.width, b.height, sharp);
+  skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
   map.resize(); if (trip) draw();
 }
-let shown = {};
+let shown = {}, skyline = 0.47;
 const put = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).textContent = text; } };
 function dials(force) {
   if (force) shown = {};
@@ -178,7 +181,7 @@ const moving = matchMedia('(prefers-reduced-motion: reduce)');
 function draw() {
   const p = trip.pose(), L = LOOKS[built.look], rough = trip.rough && !moving.matches ? Math.min(1, trip.v / 14) : 0;
   const shake = moving.matches ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
-  scene.render(p, { t: trip.t + idle, clock: trip.clock, shake, speed: trip.v, cars });
+  scene.render(p, { t: trip.t + idle, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline });
   ball(p.h);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
   drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: trip.t + idle, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.sin(trip.spin * 6) });
