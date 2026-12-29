@@ -7,6 +7,7 @@ const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the co
 const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
 
 const READS = 40; // screen pixels to a mile: the names are as big as they need to be
+const SLIP = 24;  // screen pixels: anything shorter than this wasn't meant for a line
 const RING = 30;  // room for a circle, and what's written over it
 const print = k => Math.pow(k / 30, 0.62); // print gets bigger as you lean in, but not as fast as the ground does, so leaning in makes room
 const near = (k, to) => Math.abs(k / to - 1) < 0.03;
@@ -87,6 +88,10 @@ export class PaperMap {
   }
   stop() { cancelAnimationFrame(this.gliding); this.going = null; }
   letGo() { this.hands.clear(); this.down = this.grip = this.stroke = null; } // whoever had hold of it hasn't now
+  finish(least = 0) { // the end of a pencil line, which is kept if it's `least` pixels long
+    const s = this.stroke, long = s ? s.reduce((t, p, i) => t + (i && Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1])), 0) * this.view.k : 0; this.stroke = null;
+    if (s?.length > 1 && long >= least) { this.copy.strokes.push(s.map(p => p.map(v => Math.round(v * 100) / 100))); this.onTap?.('stroke'); }
+  }
 
   listen() {
     const cv = this.cv, spot = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
@@ -99,7 +104,7 @@ export class PaperMap {
       if (this.hands.size === 1) {
         this.down = { p, t: performance.now(), moved: false };
         if (this.mode === 'pencil' && !e.button) this.stroke = [this.toMap(...p)];
-      } else { this.stroke = null; this.down = null; this.grip = this.pinch(); this.draw(); }
+      } else { this.finish(SLIP); this.down = null; this.grip = this.pinch(); this.draw(); } // a second finger, or the side of your hand: what's drawn stays drawn, unless it's only the start of a pinch
     });
     cv.addEventListener('pointermove', e => {
       if (!this.hands.has(e.pointerId)) return;
@@ -122,12 +127,9 @@ export class PaperMap {
     const up = e => {
       if (!this.hands.delete(e.pointerId)) return;
       if (this.hands.size === 1) { this.grip = null; this.down = null; this.square(); return; }
-      if (this.hands.size) return;
+      if (this.hands.size) { if (this.hands.size === 2) this.grip = this.pinch(); return; } // one of three has gone: the two that are left take hold where they are
       const d = this.down; this.down = null; this.grip = null;
-      if (this.stroke) {
-        if (this.stroke.length > 1 && e.type === 'pointerup') { this.copy.strokes.push(this.stroke.map(p => p.map(v => Math.round(v * 100) / 100))); this.onTap?.('stroke'); }
-        this.stroke = null; this.draw(); return;
-      }
+      if (this.stroke) { this.finish(e.type === 'pointerup' ? 0 : SLIP); this.draw(); return; }
       if (d && !d.moved && e.type === 'pointerup' && this.mode === 'hand') { this.onTap?.('spot', this.toMap(...d.p), d.p); }
       this.square();
     };

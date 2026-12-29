@@ -34,6 +34,34 @@ for (const [what, act, size] of [
   const { zoom, rot } = await lies(page); assert.ok(Math.abs(zoom - 1) < 0.02 && rot === 0, `with a finger on it: ${zoom}, ${rot}`); await page.context().close();
 }
 
+// ---- The pencil, and more than one finger ----
+{
+  const page = await open('#barlow-1', PHONE), where = () => page.evaluate(() => [...document.querySelectorAll('#tools button')].filter(b => !b.hidden && b.dataset.tool !== 'rub').map(b => [b.dataset.tool, b.getBoundingClientRect().x, b.getBoundingClientRect().y]));
+  // Fingers by hand: [what, which finger, x, y], and what's become of the map.
+  const hands = (...all) => page.evaluate(all => { const cv = document.getElementById('map'), b = cv.getBoundingClientRect(); for (const [type, pointerId, x, y] of all) cv.dispatchEvent(new PointerEvent('pointer' + type, { pointerId, pointerType: 'touch', isPrimary: pointerId === 1, bubbles: true, clientX: b.left + x, clientY: b.top + y })); const { map } = barn.car.inside, { mode, copy, stroke, view } = map; return { mode, lines: copy.strokes.length, drawing: !!stroke, zoom: view.k / map.fitK, rub: !document.querySelector('[data-tool=rub]').hidden }; }, all);
+  const line = (id, long) => [['down', id, 80, 100], ...Array.from({ length: 10 }, (_, i) => ['move', id, 80 + long * (i + 1) / 10, 100])];
+  const before = await where(); await page.tap('[data-tool=pencil]'); let s = await hands(...line(1, 120), ['up', 1, 200, 100]); assert.deepEqual([s.lines, s.mode, s.rub], [1, 'pencil', true]);
+  // The rubber turns up beside the pencil, and nothing moves: the same tap again puts the pencil down, and the line's still there.
+  assert.deepEqual(await where(), before, 'the buttons stay where they were'); const spot = await page.locator('[data-tool=pencil]').boundingBox(), rub = await page.locator('[data-tool=rub]').boundingBox(); assert.ok(rub.x + rub.width <= spot.x || rub.y >= spot.y + spot.height || rub.y + rub.height <= spot.y, 'clear of the pencil');
+  await page.touchscreen.tap(spot.x + 22, spot.y + 22); assert.deepEqual(await hands().then(s => [s.lines, s.mode, s.rub]), [1, 'hand', false]); await page.tap('[data-tool=pencil]');
+  // The side of your hand comes down while you're drawing: the line's kept. So it is when a call comes in, or the car gets there.
+  s = await hands(...line(1, 150), ['down', 2, 300, 260]); assert.deepEqual([s.lines, s.drawing, s.mode], [2, false, 'pencil'], 'a palm on the paper'); await hands(['up', 2, 300, 260], ['up', 1, 230, 100]);
+  s = await hands(...line(1, 150), ['cancel', 1, 230, 100]); assert.deepEqual([s.lines, s.drawing], [3, false], 'a finger that was taken away');
+  // But the first finger of a pinch hasn't drawn anything, and neither has a tap.
+  s = await hands(...line(1, 12), ['down', 2, 300, 260], ['up', 2, 300, 260], ['up', 1, 92, 100]); assert.equal(s.lines, 3, 'the start of a pinch'); s = await hands(...line(1, 12), ['cancel', 1, 92, 100]); assert.equal(s.lines, 3); s = await hands(['down', 1, 80, 100], ['up', 1, 80, 100]); assert.equal(s.lines, 3, 'a tap');
+  // Three fingers, and one lifts: whichever it is, the other two carry on from where they are.
+  await page.tap('[data-tool=pencil]');
+  for (const gone of [1, 2, 3]) {
+    const at = { 1: [100, 100], 2: [240, 220], 3: [130, 230] }, [a] = [1, 2, 3].filter(i => i !== gone), was = await hands(['down', 1, 120, 120], ['down', 2, 200, 200], ['move', 2, ...at[2]], ['move', 1, ...at[1]], ['down', 3, ...at[3]], ['up', gone, ...at[gone]]);
+    s = await hands(['move', a, at[a][0] + 1, at[a][1]]); assert.ok(Math.abs(s.zoom / was.zoom - 1) < 0.05, `finger ${gone} of three lifts, and the map goes from ${was.zoom.toFixed(2)} to ${s.zoom.toFixed(2)}`); await hands(...[1, 2, 3].filter(i => i !== gone).map(i => ['up', i, ...at[i]]));
+  }
+  await page.context().close();
+}
+{ // A line you're halfway through when the car gets there is on the map at the end
+  const page = await open('#barlow-1', PHONE), touch = await fingers(page); await page.tap('#go'); await driveOn(page, 3, false); await page.tap('[data-tool=pencil]'); const box = await page.locator('#map').boundingBox(), x = box.x + 100, y = box.y + 150;
+  await touch('touchStart', [x, y]); for (let i = 1; i <= 6; i++) await touch('touchMove', [x + i * 12, y]); await driveOn(page, 300); assert.deepEqual(await page.evaluate(() => [barn.car.inside.phase, barn.car.inside.map.copy.strokes.length, barn.car.inside.map.mode]), ['end', 1, 'hand']); await touch('touchEnd'); await page.context().close();
+}
+
 // ---- The lettering ----
 const print = page => page.evaluate(() => document.getElementById('map').toDataURL()), again = page => page.evaluate(() => { const { map } = barn.car.inside; map.show(map.w, map.copy); });
 { // The first map out of the glovebox is lettered like all the rest
