@@ -169,7 +169,7 @@ const put = (id, text) => { if (shown[id] !== text) { shown[id] = text; $(id).te
 function dials(force) {
   if (force) shown = {};
   put('clock', clockText(trip.clock)); put('miles', Math.max(0, trip.miles - zero).toFixed(1));
-  $('clock').parentElement.classList.toggle('late', trip.clock > trip.due);
+  $('clock').parentElement.classList.toggle('late', trip.spare < 0);
 }
 const POINTS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 function ball(h) { // the little ball compass stuck to the dash
@@ -245,7 +245,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (spoke && (spoke.left -= dt) < 0) { if (!spoke.hold || trip.call || !trip.asked) hush(); else if ($('chip').hidden) tuck(); }
   if (coach === 1 && trip.t > 5 && once('coach')) say('Watch for things that are on the map. Barns, churches, water towers.', { secs: 5 });
   if (trip.rough && trip.e.id === built.setup.first && trip.t > (coach === 1 ? 5 : 4) && !spoke && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
-  if (trip.clock > trip.due && once('late')) say(line(LINES.late));
+  if (trip.spare < 0 && once('late')) say(line(LINES.late));
   if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (!spoke?.hold) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper, trip.nap > 40 ? 1 : 0.5); }
   const blink = (trip.call === 'left' || trip.call === 'right') && trip.asked && !trip.spin; car.dataset.blink = blink ? trip.call : '';
@@ -256,9 +256,9 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 // ---- Getting there ----
 function arrived() {
   phase = 'end'; hush(); unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
-  const s = trip.stamps, back = BACK[built.sleeper], left = Math.floor(trip.due - trip.clock), lateBy = Math.ceil(trip.clock - trip.due), mask = bits(s);
+  const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, mask = bits(s);
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
-  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(lateBy, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
+  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : `${back.awake} ${times(trip.woke)}`, s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
   $('end').innerHTML = `<h2 id="end-title"></h2><div class="book">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, mask >> i & 1)}<span></span></div>`).join('')}</div><p class="key"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });

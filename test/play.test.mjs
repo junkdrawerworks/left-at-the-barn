@@ -116,6 +116,20 @@ const lateOne = await page.evaluate(() => {
   }
 });
 assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)); assert.equal(lateOne.pressed, lateOne.good); assert.ok(lateOne.on && lateOne.v > 5, 'still driving'); await out();
+// Getting there just before, just after and a minute after: the dash, the driver and the card all go by the same clock.
+{
+  const at = []; let took = 0;
+  for (const by of [null, -0.4, 0.4, 1.01]) { // the first time only to see how long it takes
+    await page.evaluate(() => barn.go('barlow-1'));
+    const end = await page.evaluate(async ([by, took]) => {
+      const { LINES } = await import('./js/lines.js'), { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, $ = id => document.getElementById(id); car.setOff(); I.stop(); if (by !== null) t.clock = t.due + by - took; const from = t.clock; let late = false;
+      for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.asked && !t.call) { const o = t.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } car.tick(1 / 30); late ||= LINES.late.includes($('bubble').textContent); }
+      I.dials(); return { took: t.clock - from, dash: $('clock').textContent, red: $('clock').parentElement.classList.contains('late'), late, card: document.querySelector('#end .book span').textContent, stamp: t.stamps.time };
+    }, [by, took]);
+    if (by === null) took = end.took; else at.push([end.dash, end.red, end.late, end.stamp, end.card]); await out();
+  }
+  assert.deepEqual(at, [['2:59', false, false, true, 'On time, with 1 minute to spare'], ['3:00', false, false, true, 'On time, just'], ['3:01', true, true, false, 'Late by 1 minute']]);
+}
 // Starting out on gravel: the driver sees everybody in before there's anything to say about the road.
 await page.evaluate(() => barn.go('ridge-1')); await page.tap('#go');
 {

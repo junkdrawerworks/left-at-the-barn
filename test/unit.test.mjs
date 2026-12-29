@@ -264,6 +264,9 @@ test('it can’t turn round again until it’s round', () => {
 test('asking puts six minutes on the clock and says where you are', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const clock = t.clock, p = t.ask(), at = t.spot(0); assert.equal(t.clock, clock + 6); assert.deepEqual([p.x, p.y], at); assert.equal(t.stamps.way, false);
 });
+test('the dash is the clock that counts: 3:00 is on time for 3:00, right up to 3:01', () => {
+  const { t } = start(); for (const [clock, spare] of [[899.6, 1], [900, 0], [900.4, 0], [900.99, 0], [901, -1], [903.2, -3]]) { t.due = 900; t.clock = clock; assert.equal(t.spare, spare, String(clock)); assert.equal(t.stamps.time, spare >= 0, String(clock)); }
+});
 test('pulled over, the car stops and the clock doesn’t', () => { const { t } = start(); until(t, t => t.v > 10); t.pullOver(); until(t, t => t.v === 0, 6); const c = t.clock; for (let i = 0; i < 30; i++) t.tick(1 / 30); assert.ok(t.clock > c); t.go(); until(t, t => t.v > 5, 6); });
 test('crossing the tracks slowly hardly matters, and fast does', () => { assert.ok(bump(SPEED.road * 0.55) < 9); assert.ok(bump(SPEED.hwy * 1.4) > 45); });
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });

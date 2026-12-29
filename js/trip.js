@@ -27,7 +27,8 @@ export class Trip {
   get node() { return this.dir > 0 ? this.e.b : this.e.a; }
   get left() { return (this.e.len - this.s) * M; } // metres to the end of this road
   get ready() { return this.w.nodes[this.node].arms.length > 2; }
-  get stamps() { return { time: this.clock <= this.due, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
+  get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
+  get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
   ways() { return ways(this.w, this.node, this.e.id); }
   open() { const o = this.ways(); for (const k in o) if (this.w.edges[o[k]].closed) delete o[k]; return o; }
   next() { // the road after this one, if it's settled
