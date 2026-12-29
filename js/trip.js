@@ -68,7 +68,7 @@ export class Trip {
     const e = this.ways()[this.call], no = e === undefined ? 'noway' : this.w.edges[e].closed ? 'closed' : null;
     if (!no) return true;
     this.tell(no, { way: this.call, keep }); this.call = keep;
-    this.waited = Math.min(this.waited, 6); // the honk, and the driver's own pick, can come round again
+    this.waited = Math.min(this.waited, this.waited < 7 ? 6 : 7); // the driver's own pick can come round again, six seconds on, but whoever honked has made their point
     return false;
   }
   canTurn() { return !this.spin && (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }

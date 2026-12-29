@@ -285,9 +285,12 @@ test('no way on: the driver stops where the road does, and waits to be told', ()
   const { b, t } = start(), good = follow(b, t); t.say(good); until(t, t => t.left < 0.8 && t.v > 5); t.call = null; until(t, t => t.waited > 0.5);
   assert.equal(t.v, 0); assert.ok(t.left >= 0 && t.left < 12); assert.equal(t.e.id, b.par.path[0]); t.say(good); until(t, t => t.e.id === b.par.path[1], 5);
 });
-test('after a wrong call at the line, the honk and the driver’s pick come round again', () => {
-  const b = buildTrip(tripSpec('barlow', 1)), t = new Trip(b.w, b.setup); t.go(); until(t, t => t.waited > 12.9); const way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined);
-  t.say(way); t.take(); const seen = until(t, t => t.call, 9); assert.deepEqual(seen.map(e => e.type).filter(k => k === 'honk' || k === 'picked'), ['honk', 'picked']);
+test('after a wrong call at the line there’s time for another before the driver picks, and nobody honks twice', () => {
+  const b = buildTrip(tripSpec('barlow', 1)); for (const [at, more] of [[3, ['honk']], [8, []], [12.9, []]]) { // so many seconds after they've stopped
+    const t = new Trip(b.w, b.setup); t.go(); const before = until(t, t => t.waited > at), honks = before.filter(e => e.type === 'honk').length, way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined), nap = t.nap, from = t.t;
+    t.say(way); assert.equal(t.take().at(-1).type, 'noway'); const seen = until(t, t => t.call, 11).map(e => e.type).filter(k => k === 'honk' || k === 'picked'); assert.deepEqual(seen, [...more, 'picked'], `told wrong at ${at} s`); assert.equal(honks + more.length, 1);
+    if (at > 7) { assert.ok(Math.abs(t.t - from - 6) < 0.1, `${(t.t - from).toFixed(1)} s to think again`); assert.ok(nap - t.nap < 14, 'and it’s only the sitting there that wears the nap'); }
+  }
   const r = start({ relaxed: true }).t; until(r, t => t.waited > 1); for (let i = 0; i < 30 * 40; i++) r.tick(1 / 30); r.relaxed = false; until(r, t => t.call, 14); // No hurry switched off at the line
 });
 test('any buttons in any order, and the trip can still be finished', () => {
