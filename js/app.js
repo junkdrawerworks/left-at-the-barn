@@ -152,18 +152,21 @@ $('calls').addEventListener('click', e => { const b = e.target.closest('[data-wa
 $('pace').addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (b) car.pace(b.dataset.pace); });
 $('over').addEventListener('click', car.over); $('round').addEventListener('click', car.round); $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
 $('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
+const KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey };
+const left = () => car.call('left'), straight = () => car.call('straight'), right = () => car.call('right');
+const DRIVING = { ArrowLeft: left, a: left, ArrowUp: straight, w: straight, ArrowRight: right, d: right, 1: () => car.pace('easy'), 2: () => car.pace('cruise'), 3: () => car.pace('step'), ' ': car.over, u: car.round };
 addEventListener('keydown', e => {
+  document.documentElement.classList.add('keyboard'); // there's a keyboard, so what it's on is shown
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (sheet) { if (e.key === 'Escape') { e.preventDefault(); shut(); } else if (e.key === 'Tab') trap(e); return; }
+  if (sheet) { if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) shut(); } else if (e.key === 'Tab') trap(e); return; }
   if (!car.inCar()) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, onButton = e.target.closest?.('button') && (k === ' ' || k === 'Enter');
-  if (k === 'Escape') { e.preventDefault(); menu(); return; }
-  if (k === 'r') car.useTool('turn'); else if (k === 'p') car.useTool('pencil'); else if (k === 'k') mapKey();
-  else if (!car.driving()) return;
-  else if (k === 'ArrowLeft' || k === 'a') car.call('left'); else if (k === 'ArrowUp' || k === 'w') car.call('straight'); else if (k === 'ArrowRight' || k === 'd') car.call('right');
-  else if (k === '1' || k === '2' || k === '3') car.pace(['easy', 'cruise', 'step'][k - 1]); else if (k === ' ' && !onButton) car.over(); else if (k === 'u') car.round(); else return;
-  e.preventDefault();
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ((k === ' ' || k === 'Enter') && e.target.closest?.('button')) { if (e.repeat && k === 'Enter') e.preventDefault(); return; } // somebody has tabbed to a button: it's that one's
+  const f = KEYS[k] ?? (car.driving() ? DRIVING[k] : null); if (!f) return;
+  e.preventDefault(); if (!e.repeat) f(); // held down, a key counts once
 });
+// A click or a tap doesn't leave a button waiting for the next Space, which pulls over. One that's been tabbed to keeps it.
+$('car').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }, true);
 function trap(e) { const f = [...$('page').querySelectorAll('button, input, a')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
 addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStart(); });
 

@@ -53,7 +53,7 @@ export function setOff() {
   sound.wake(); sound.door(); trip.go(); resize(); calls();
   const wake = built.nod ? 'Oh good, you’re up. Where are we?' : { baby: 'Everybody in? Shh. Off we go.', dog: 'Everybody in? Dog’s out cold. Off we go.', grandpa: 'He’s asleep already. Off we go.', cat: 'Not a sound from the carrier. Off we go.' }[built.sleeper];
   say(wake);
-  $('calls').querySelector('[data-way=straight]').focus({ preventScroll: true });
+  $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
 }
 
 // ---- The driver, and the back seat ----
@@ -109,7 +109,7 @@ function calls() {
 export function pace(p) { trip.setPace(p); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(LINES.over)); } calls(); }
-export function round() { if (phase !== 'drive') return; if (!trip.uturn()) say(line(LINES.cantturn)); $('calls').classList.remove('asking'); calls(); }
+export function round() { if (phase !== 'drive' || trip.spin) return; if (!trip.uturn()) say(line(LINES.cantturn)); $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;
   if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); if (!spoke?.hold) say(line(LINES.ask)); clearTimeout(sureT); sureT = setTimeout(unsure, 4000); return; }

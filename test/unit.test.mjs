@@ -139,6 +139,9 @@ test('turning round comes back the way it came, and costs a stamp', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const at = t.spot(0), left = t.left; assert.ok(t.uturn()); until(t, t => !t.spin, 5); const now = t.spot(0);
   assert.ok(Math.hypot(at[0] - now[0], at[1] - now[1]) < 0.02); assert.ok(Math.abs(left + t.left - t.e.len * 135) < 1); assert.equal(t.stamps.way, false);
 });
+test('it can’t turn round again until it’s round', () => {
+  const { t } = start(); until(t, t => t.miles > 0.5); const nap = t.nap; assert.ok(t.uturn()); assert.equal(t.canTurn(), false); assert.equal(t.uturn(), false); assert.deepEqual([t.uturns, t.nap], [1, nap - 8]); until(t, t => !t.spin && t.canTurn(), 5);
+});
 test('asking puts six minutes on the clock and says where you are', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const clock = t.clock, p = t.ask(), at = t.spot(0); assert.equal(t.clock, clock + 6); assert.deepEqual([p.x, p.y], at); assert.equal(t.stamps.way, false);
 });

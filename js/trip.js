@@ -59,7 +59,7 @@ export class Trip {
     this.waited = Math.min(this.waited, 6); // the honk, and the driver's own pick, can come round again
     return false;
   }
-  canTurn() { return (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
+  canTurn() { return !this.spin && (this.state === 'drive' || this.state === 'over') && this.left > 8 && this.s * M > 6; }
   uturn() {
     if (!this.canTurn()) return false;
     this.uturns++; this.jolt(8);
