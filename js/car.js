@@ -2,6 +2,7 @@
 import { Trip, M } from './trip.js';
 import { Scene, signFor, LOOKS, WIPERS } from './scene.js';
 import { PaperMap, FACES } from './map.js';
+import { bearing, norm } from './world.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict, times, wokeUp } from './lines.js';
@@ -34,13 +35,13 @@ export function openTrip(b, opts = {}) {
   sound.paper();
 }
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
-export function again() { const { strokes } = map.copy; if (phase === 'end') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
+export function again() { const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = '';
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
@@ -163,7 +164,7 @@ function calls() {
   if (asking === 2 && trip.state !== 'over') unsure(); // told to go on, so nobody's stopping to ask
   for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (!unanswered()) { $('calls').classList.remove('asking'); $('chip').hidden = true; }
 }
-export function pace(p) { nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
+export function pace(p) { if (phase === 'there') return; nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); if (!unread()) hush(); } else { trip.pullOver(); if (!unread()) say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
 export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else tell(line(LINES.cantturn)); // whoever was coming is behind you now
@@ -202,7 +203,7 @@ export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 // ---- What's drawn ----
 export function resize() {
   if (car.hidden || !built) return;
-  if (phase !== 'drive') { // folded or not, the note has its room, so nothing else moves when it folds
+  if (phase === 'plan' || phase === 'end') { // folded or not, the note has its room, so nothing else moves when it folds
     const el = $(phase === 'end' ? 'end' : 'note'), away = el.classList.contains('folded'); el.classList.remove('folded'); const card = `${el.scrollHeight}px`; el.classList.toggle('folded', away);
     if (car.style.getPropertyValue('--card') !== card) car.style.setProperty('--card', card);
   }
@@ -258,7 +259,8 @@ function draw() {
   // For anybody who'd rather things didn't move, the rain, the z's and a stuck compass keep still, and turning round is the way you were going, a short fade, and the way back.
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
-  scene.render(p, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
+  const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
+  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
   const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
@@ -282,7 +284,7 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const dt = Math.min(0.1, Math.max(0, (now - was) / 1000)); was = now;
   if (paused || document.hidden) return;
-  const live = phase === 'drive';
+  const live = phase === 'drive' || phase === 'there';
   if (live) tick(dt); else idle += dt;
   // Parked, the view hardly changes, so it's drawn a few times a second; on the road, every frame.
   beat += dt; if (!live && beat < 0.08) return; beat = 0;
@@ -294,6 +296,7 @@ function frame(now) {
 let hum = 0;
 function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e, all); } // whoever's woken up comes after what woke them
 export function tick(dt) { // one frame's worth of driving (the tests call this too)
+  if (phase === 'there') { idle += dt; traffic(dt); jolt = Math.max(0, jolt - dt * 2.4); if ((there += dt) > (moving.matches ? 0.8 : 1.9)) card(); return; }
   trip.step(dt);
   hear();
   if (phase !== 'drive') return;
@@ -318,10 +321,22 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 }
 
 // ---- Getting there ----
+// They've pulled up. It's saved there and then, so nothing that happens next can lose it, and there's a moment to look at what you came
+// for before the card's put up over it. As often as not that's round the side, so you turn and look.
+let there = 0, aside = 0, got = null; // how long you've been looking, how far round it is, and what's been earned
+const TALL = new Set(['church', 'pump', 'lookout', 'mast', 'light']);
+const ease = k => { k = Math.min(1, k); return k * k * (3 - 2 * k); };
 function arrived() {
-  phase = 'end'; changed = performance.now(); hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
-  const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, mask = bits(s), day = built.id.startsWith('day-') && built.id.slice(4);
-  const before = (day ? kept.days[day] : kept.done[built.id]) ?? 0, all = before !== 7 && (before | mask) === 7; // the ones it had already, and whether that's the set
+  phase = 'there'; there = 0; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
+  const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7 }; // the ones it had already, and whether that's the set
+  const w = built.w, p = trip.pose(), m = !w.nodes[trip.to].town && w.marks.find(m => m.node === trip.to && !m.gone && !m.fresh), off = m ? norm(bearing(m.x * M - p.x, m.y * M - p.y) - p.h) : 0; aside = m ? off - (TALL.has(m.kind) ? 18 : 12) * (Math.sign(off) || 1) : 0; // a little to one side, and more for something with a top to it, which the mirror would be over
+  on.arrived?.(built, mask);
+}
+export const looking = () => inCar() && phase === 'there';
+export function card() { // how it went
+  if (phase !== 'there') return;
+  phase = 'end'; changed = performance.now(); hush(); car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
+  const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, { mask, before, all } = got;
   const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : all ? 'That’s all three now.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
@@ -331,7 +346,7 @@ function arrived() {
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.xs = []; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
-  on.arrived?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
+  on.card?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
 }
 const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {

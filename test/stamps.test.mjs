@@ -1,6 +1,6 @@
 // The stamps are kept: with two tabs open, after the Back button, and where nothing can be kept, it says so:  node test/stamps.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { base, open, problems, done, driveOn } from './site.mjs';
+import { base, open, problems, done, driveOn, settled } from './site.mjs';
 
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true }, KEY = 'left-at-the-barn.v1';
 const drive = async (page, id, mask) => { await page.evaluate(id => barn.go(id), id); await page.tap('#go'); await page.evaluate(m => { const t = barn.car.inside.trip; t.woke = m & 2 ? 0 : 1; t.uturns = m & 4 ? 0 : 1; }, mask); await driveOn(page, 400); assert.equal(await page.evaluate(() => barn.car.inside.phase), 'end'); await page.goBack(); await page.waitForFunction(() => !document.getElementById('home').hidden); }; // and home again
@@ -24,6 +24,32 @@ const shown = page => page.evaluate(() => [...document.querySelectorAll('.map bu
   const page = await open('', { ...PHONE, extra: () => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (...a) { if (!window.allowed) throw new DOMException('full', 'QuotaExceededError'); return set.apply(this, a); }; } });
   assert.equal(await page.isVisible('#unkept'), false, 'nothing to say yet'); await drive(page, 'barlow-1', 7); assert.deepEqual(await shown(page), [3, 0, 0]); assert.equal(await page.innerText('#unkept'), 'This browser isn’t keeping your stamps, so they’ll go when you close the page.');
   await page.evaluate(() => { window.allowed = true; }); await drive(page, 'barlow-2', 7); assert.equal(await page.isVisible('#unkept'), false, 'kept after all'); assert.deepEqual((await stored(page)).done, { 'barlow-1': 7, 'barlow-2': 7 }); await page.context().close();
+}
+{ // The moment they pull up it's kept, and once, though there's a look round before the card comes up: however that's cut short, and whatever's pressed
+  const page = await open('', PHONE), up = () => page.evaluate(() => { const { car } = barn, I = car.inside, t = I.trip, { path } = I.built.par; I.stop(); for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); } car.tick(0.4); I.draw(); return I.phase; });
+  const phase = () => page.evaluate(() => barn.car.inside.phase), home = () => page.waitForFunction(() => !document.getElementById('home').hidden), menu = async what => { await page.tap('#menu'); await page.tap(`#page >> text=${what}`); };
+  const ways = {
+    'barlow-1': ['Back', async () => { await page.goBack(); await home(); }],
+    'barlow-2': ['a reload', async () => { await page.reload(); await page.waitForFunction(() => window.barn && barn.car.inside.phase === 'plan'); await page.goBack(); await home(); }],
+    'barlow-3': ['the glovebox, by the menu', async () => { await menu('Back to the glovebox'); await home(); }],
+    'barlow-4': ['starting again, by the menu', async () => { await menu('Start this trip again'); await page.waitForFunction(() => barn.car.inside.phase === 'plan'); assert.equal(await page.isVisible('#go'), true); await page.goBack(); await home(); }],
+    'lakes-1': ['the menu and back', async () => { await page.tap('#menu'); await page.evaluate(() => barn.car.inside.stop()); assert.equal(await phase(), 'there'); await page.tap('#page >> text=Back to the car'); await page.evaluate(() => barn.car.tick(2)); assert.equal(await phase(), 'end'); await page.goBack(); await home(); }],
+    'lakes-2': ['a tap on the glass', async () => { await page.tap('#view', { position: { x: 60, y: 150 } }); assert.equal(await phase(), 'end'); assert.equal(await page.evaluate(() => document.activeElement.id), 'end-title'); await page.goBack(); await home(); }],
+    'lakes-3': ['a key', async () => { await page.keyboard.press('ArrowLeft'); assert.equal(await phase(), 'end'); await page.waitForTimeout(500); await page.goBack(); await home(); }],
+    'lakes-4': ['another trip straight after', async () => { await page.evaluate(() => { location.hash = '#ridge-1'; }); await page.waitForFunction(() => barn.car.inside.built?.id === 'ridge-1' && barn.car.inside.phase === 'plan'); await page.evaluate(() => { location.hash = ''; }); await home(); }],
+    'ridge-1': ['putting the phone away', async () => { await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }); assert.equal(await phase(), 'there'); await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); assert.equal(await page.isVisible('#sheet'), false); await page.goBack(); await home(); }],
+  };
+  let n = 0; const all = {};
+  for (const [id, [how, go]] of Object.entries(ways)) {
+    await page.evaluate(id => barn.go(id), id); await page.tap('#go'); assert.equal(await up(), 'there', how); all[id] = 7; assert.deepEqual(await stored(page), { done: all, drove: ++n }, `${how}: kept as they pull up`); assert.equal(await page.isVisible('#end'), false);
+    await page.keyboard.up('ArrowLeft'); await go(); assert.deepEqual(await stored(page), { done: all, drove: n }, `${how}: and only once`); assert.equal(await page.locator(`.map [data-id="${id}"] .has`).count(), 3, how);
+  }
+  // What it had before is still told from what's been earned just now, though it's all been saved by then
+  await page.evaluate(() => barn.go('ridge-2')); await page.tap('#go'); await page.evaluate(() => { barn.car.inside.trip.uturns = 1; }); await up(); await page.evaluate(() => barn.car.card()); await settled(page); await page.getByRole('button', { name: 'Again' }).tap(); await page.tap('#go'); await page.evaluate(() => { barn.car.inside.trip.woke = 1; }); await up(); await page.evaluate(() => barn.car.card());
+  assert.deepEqual(await page.evaluate(() => [document.getElementById('end-title').textContent, ...[...document.querySelectorAll('#end .book > div')].map(d => d.className)]), ['That’s all three now.', 'has', 'before', 'has']); assert.deepEqual((await stored(page)).done['ridge-2'], 7);
+  // Pressed as they pull up and let go on the card, or tapped twice, it isn't one of the card's buttons that's pressed
+  await page.waitForTimeout(500); await page.evaluate(() => barn.go('ridge-3')); await page.tap('#go'); await up(); const spot = await page.locator('[data-way=left]').boundingBox(), at = [spot.x + spot.width / 2, spot.y + spot.height / 2]; await page.touchscreen.tap(...at); assert.equal(await phase(), 'there'); await page.evaluate(() => barn.car.card()); await page.touchscreen.tap(...at); assert.deepEqual(await page.evaluate(() => [barn.car.inside.built.id, barn.car.inside.phase]), ['ridge-3', 'end']);
+  await page.context().close();
 }
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems along the way');
 await done();

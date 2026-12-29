@@ -129,7 +129,7 @@ await drive(2, false); assert.notEqual(await page.evaluate(() => barn.car.inside
     const end = await page.evaluate(async ([by, took]) => {
       const { LINES } = await import('./js/lines.js'), { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, $ = id => document.getElementById(id); car.setOff(); I.stop(); if (by !== null) t.clock = t.due + by - took; const from = t.clock; let late = false;
       for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.asked && !t.call) { const o = t.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } car.tick(1 / 30); late ||= LINES.late.includes($('bubble').textContent); }
-      I.dials(); return { took: t.clock - from, dash: $('clock').textContent, red: $('clock').parentElement.classList.contains('late'), late, card: document.querySelector('#end .book span').textContent, stamp: t.stamps.time };
+      car.card(); I.dials(); return { took: t.clock - from, dash: $('clock').textContent, red: $('clock').parentElement.classList.contains('late'), late, card: document.querySelector('#end .book span').textContent, stamp: t.stamps.time };
     }, [by, took]);
     if (by === null) took = end.took; else at.push([end.dash, end.red, end.late, end.stamp, end.card]); await out();
   }
@@ -201,6 +201,26 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
     return out;
   });
   assert.deepEqual([got.cut, got.lost], [[], []]); assert.ok(got.stir > 60 && got.woke > 50 && got.river > 25 && got.asked > 150, JSON.stringify(got)); await page.context().close();
+}
+// Where they pull up, you turn to look at what you came for, and it's there to be seen, clear of the mirror's middle, when the card goes up over it. The car hasn't moved, so the compass hasn't, and at a town there's nothing to turn to.
+{
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, extra: `localStorage.setItem('left-at-the-barn.v1', '{"drove":3}')` });
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion }); const got = await page.evaluate(async () => {
+      const { MAPS } = await import('./js/trips.js'), out = { marks: 0, towns: 0, round: 0, wrong: [], secs: new Set() }, { car } = barn, says = () => document.getElementById('ball').getAttribute('aria-label');
+      for (const m of MAPS) for (let i = 1; i < 5; i++) {
+        barn.go(`${m.id}-${i}`); const I = car.inside, t = I.trip, { w, par: { path } } = I.built, S = I.scene; car.setOff(); I.stop();
+        for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { if (t.ready && !t.call && t.node !== t.to) { const o = t.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } car.tick(1 / 30); }
+        I.draw(); const mark = w.nodes[t.to].town ? null : w.marks.find(x => x.node === t.to && !x.gone && !x.fresh), it = mark && [...S.set.grid.values()].flat().find(x => w.marks[x.mark] === mark), h = t.pose().h, compass = says(), heads = []; let n = 0; const from = JSON.stringify(t.pose());
+        while (I.phase === 'there' && n < 90) { I.draw(); heads.push(S.h); car.tick(1 / 30); n++; } out.secs.add(Math.round(n / 3) / 10); I.draw(); const x = it && S.at(it.x, it.y, 3)?.[0] / S.W;
+        if (it) out.marks++; else out.towns++; if (Math.max(...heads.map((h, k) => Math.abs(h - (heads[k - 1] ?? h)))) > 1 && Math.abs(S.h - h) > 40) out.round++;
+        if (I.phase !== 'end' || says() !== compass || JSON.stringify(t.pose()) !== from || (it ? !(x > 0.12 && x < 0.88) || S.h !== heads.at(-1) || Math.abs(x - 0.5) < 0.1 : heads.some(x => x !== h) || S.h !== h)) out.wrong.push([I.built.id, mark?.kind, x, S.h - h]);
+      }
+      return { ...out, secs: [...out.secs] };
+    });
+    assert.deepEqual([got.marks, got.towns, got.wrong], [11, 13, []], reducedMotion); assert.ok(got.secs.length === 1 && Math.abs(got.secs[0] - (reducedMotion === 'reduce' ? 0.8 : 1.9)) < 0.11, JSON.stringify(got.secs)); assert.ok(reducedMotion === 'reduce' ? got.round === 0 : got.round > 5, `${got.round} turned to`);
+  }
+  await page.context().close();
 }
 // What you hear, you can see: the arrow goes on and off with the indicator, and there's a car in the mirror before anybody honks, with its lights going when they do.
 {

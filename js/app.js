@@ -211,12 +211,14 @@ addEventListener('keydown', e => {
   if (sheet) { if (e.key === 'Escape') { e.preventDefault(); if (!e.repeat) shut(); } else if (e.key === 'Tab') trap(e); return; }
   if (!car.inCar()) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (car.looking() && !e.repeat && !['Escape', 'Shift', 'Tab'].includes(k) && !(e.target.closest?.('button') && !$('controls').contains(e.target))) { e.preventDefault(); car.card(); return; } // seen it
   if ((k === ' ' || k === 'Enter') && e.target.closest?.('button')) { if (e.repeat && k === 'Enter') e.preventDefault(); return; } // somebody has tabbed to a button: it's that one's
   if (e.shiftKey && MOVE[k]) { e.preventDefault(); car.slide(...MOVE[k]); return; } // the map's: by themselves the arrows are the calls, wherever you've tabbed to
   if (k === 'Enter' && !e.repeat && car.aim()) { e.preventDefault(); return; }
   const f = KEYS[k] ?? (car.driving() ? DRIVING[k] : null); if (!f) return;
   e.preventDefault(); if (!e.repeat || f === closer || f === off) f(); // held down, a key counts once, unless it's to go on looking closer
 });
+$('glass').addEventListener('click', e => { if (car.looking() && !e.target.closest('.knob')) car.card(); });
 // A click or a tap doesn't leave a button waiting for the next Space, which pulls over. One that's been tabbed to keeps it.
 $('car').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); }, true);
 function trap(e) { const f = [...$('page').querySelectorAll('button, input, a')]; if (!f.length) return; const i = f.indexOf(document.activeElement); if (e.shiftKey && i <= 0) { e.preventDefault(); f.at(-1).focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); } }
@@ -224,10 +226,13 @@ const near = () => $('car').classList.toggle('zoomed', visualViewport.scale > 1.
 addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStart(); });
 
 // ---- The end of a trip ----
+const dayOf = b => (b.id.startsWith('day-') ? b.id.slice(4) : null);
 car.setHandlers({
-  arrived(b, mask, why) {
-    const day = b.id.startsWith('day-') ? b.id.slice(4) : null, any = b.id.match(/^any-(\d)/);
-    if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(any ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
+  arrived(b, mask) { // the moment they pull up
+    const day = dayOf(b); if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(b.id.startsWith('any-') ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
+  },
+  card(b, mask, why) { // and the buttons that come with the card, by what's kept now
+    const day = dayOf(b), any = b.id.match(/^any-(\d)/);
     const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
     if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', () => go(next, true))); else box.append(button('Glovebox', 'big', toHome));
     box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));

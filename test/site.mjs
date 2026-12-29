@@ -78,7 +78,7 @@ export const cdp = await ctx.newCDPSession(page);
 // Goes on down the road a while without waiting for it: `secs` of driving, with the right calls made if `well`. `on` is a page or a frame.
 export const driveOn = (on, secs, well = true) => on.evaluate(([secs, well]) => {
   const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path;
-  for (let k = 0; k < secs * 30 && I.phase === 'drive'; k++) { if (well && t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); }
+  for (let k = 0; k < secs * 30 && /drive|there/.test(I.phase); k++) { if (well && t.ready && !t.call && t.node !== t.to) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30); }
   I.draw();
 }, [secs, well]);
 // Somebody else's phone or computer, with the game open at `hash`. `options` are the browser's; `at` is what its clock says, and `extra` runs before the page does.
