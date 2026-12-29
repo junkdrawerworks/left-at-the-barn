@@ -1,6 +1,6 @@
 // The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
 import { makeWorld, KINDS, other, norm, distances } from './world.js';
-import { par, route } from './trip.js';
+import { par, route, surprised } from './trip.js';
 import { rng } from './rng.js';
 
 export const DAY_ONE = '2026-12-29';
@@ -104,7 +104,8 @@ function build(spec) {
   if (spec.old) change(w, spec.since ?? age(w, r, setup));
   const p = par(w, setup);
   if (!p) throw new Error('no way there: ' + spec.id);
-  const slack = spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, due = spec.due ?? 15 * 60, start = due - Math.ceil(slack);
+  const met = spec.old ? surprised(w, setup) : p; if (!met) throw new Error('no way round: ' + spec.id);
+  const slack = Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2), due = spec.due ?? 15 * 60, start = due - Math.ceil(slack); // time to be surprised by a barrier, and a couple of minutes to think
   Object.assign(setup, { start, due });
   const dest = w.nodes[setup.to], from = w.nodes[setup.from], at = n => ({ x: n.x, y: n.y });
   const copy = { title: spec.sheet ?? w.nodes[w.towns[0]].town.name + ' County', edition: spec.old ? '1958' : spec.edition ?? '1971', circle: { ...at(dest), note: spec.circle ?? '' }, start: spec.mark && !spec.nod ? { ...at(from) } : null, wear: wearFor(w, r, p.path, setup, spec.wear) };
@@ -138,15 +139,15 @@ function change(w, { shut, built, gone, fresh }) {
   for (const m of gone) w.marks[m].gone = true; for (const m of fresh) w.marks[m].fresh = true;
 }
 function age(w, r, s) {
-  // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round.
-  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy', ends = id => [w.edges[id].a, w.edges[id].b], real = id => ends(id).every(n => w.nodes[n].arms.length > 2); let shut = [], now = plan;
+  // The road that's shut is one the map would have sent you down, a county road if there's one, and never so that it's a long way round, or so that somebody who comes to the barrier has to go back past where they've been.
+  const plan = par(w, s), was = plan?.minutes, hwy = id => w.edges[id].cls === 'hwy', ends = id => [w.edges[id].a, w.edges[id].b], real = id => ends(id).every(n => w.nodes[n].arms.length > 2); let shut = [], now = plan, met = plan;
   for (const id of r.shuffle((plan?.path ?? []).slice(1, -1)).sort((a, b) => hwy(a) - hwy(b))) {
     const all = stretch(w, id); if (all.includes(s.first) || (w.nodes[s.to].arms.length === 2 && all.some(e => ends(e).includes(s.to)))) continue; // not the one you're on, and not past the door
-    for (const e of all) w.edges[e].closed = true; const p = par(w, s); for (const e of all) delete w.edges[e].closed;
-    if (p && p.minutes < was * 1.7 && p.calls > 1) { shut = all; now = p; break; }
+    for (const e of all) w.edges[e].closed = true; const p = par(w, s), q = p && p.minutes < was * 1.7 && p.calls > 1 && surprised(w, s); for (const e of all) delete w.edges[e].closed;
+    if (q) { shut = all; now = p; met = q; break; }
   }
-  const on = new Set(now?.path), nodes = new Set([...on].flatMap(ends));
-  const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !shut.includes(e.id) && e.cls !== 'hwy' && e.id !== s.first && ends(e.id).some(n => nodes.has(n))));
+  const on = new Set(now?.path), nodes = new Set([...on].flatMap(ends)), theirs = [...(plan?.path ?? []), ...(met?.path ?? [])];
+  const add = r.shuffle(w.edges.filter(e => !on.has(e.id) && !shut.includes(e.id) && !theirs.includes(e.id) && e.cls !== 'hwy' && e.id !== s.first && ends(e.id).some(n => nodes.has(n))));
   const free = r.shuffle(w.marks.filter(m => m.node !== s.to)).map(m => m.id);
   return { shut, built: add.find(e => real(e.id))?.id, gone: free.slice(0, 2), fresh: free.slice(2, 4) };
 }

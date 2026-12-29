@@ -11,6 +11,7 @@ async function swipe([x, y], [dx, dy]) {
   await page.waitForTimeout(120); await touch('touchMove', [x + dx, y + dy + 1]); // let go at rest, as a hand does: Chromium reads a sudden stop as a flick, and eats the next tap
   await touch('touchEnd'); await page.waitForTimeout(60);
 }
+const out = async () => { const landed = page.evaluate(() => new Promise(r => addEventListener('popstate', () => setTimeout(r), { once: true }))); await page.goBack(); await landed; }; // on a busy machine the page is a while finding out
 const middle = async sel => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 // The glovebox: today's trip, six maps with four trips on each, and any road.
@@ -78,13 +79,13 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932], [844, 390]
   assert.deepEqual(await off(), [], `planning at ${w}x${h}`); assert.equal(await page.evaluate(() => { const n = document.getElementById('note'); return n.scrollHeight <= n.clientHeight + 2; }), true, `the note fits at ${w}x${h}`);
   await page.tap('#go'); await page.waitForTimeout(60); assert.deepEqual(await off(), [], `driving at ${w}x${h}`); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.ok(await page.evaluate(() => { const r = document.getElementById('map').getBoundingClientRect(); return r.width > 200 && r.height > 180; }), `room for the map at ${w}x${h}`);
-  await page.goBack(); await page.waitForTimeout(80);
+  await out();
 }
 // What's said never covers the signpost, whoever says it.
 for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
   await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await drive(9, false); await page.waitForSelector('#sign:visible');
   for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { barn.car.inside.say('Left, straight or right? Take your time, there’s nobody behind us.', { back }); const p = document.getElementById('bubble').getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
-  await page.goBack(); await page.waitForTimeout(80);
+  await out();
 }
 // By the road, only the boards that face the car have words on them. The rest are for whoever's coming the other way, and would send you wrong.
 const boards = await page.evaluate(async () => {
@@ -114,19 +115,19 @@ const lateOne = await page.evaluate(() => {
     car.tick(1 / 30);
   }
 });
-assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)); assert.equal(lateOne.pressed, lateOne.good); assert.ok(lateOne.on && lateOne.v > 5, 'still driving'); await page.goBack(); await page.waitForTimeout(80);
+assert.match(lateOne.said, new RegExp(`Too late, I’m going .*${lateOne.good}`)); assert.equal(lateOne.pressed, lateOne.good); assert.ok(lateOne.on && lateOne.v > 5, 'still driving'); await out();
 // Starting out on gravel: the driver sees everybody in before there's anything to say about the road.
 await page.evaluate(() => barn.go('ridge-1')); await page.tap('#go');
 {
   const said = await page.evaluate(async () => { const { LINES } = await import('./js/lines.js'), { car } = barn, out = []; car.inside.stop(); for (let i = 0; i < 240; i++) { const b = document.getElementById('bubble'), text = b.hidden ? '' : b.textContent; if (text && text !== out.at(-1)?.text) out.push({ text, at: +(i / 30).toFixed(1), gravel: LINES.gravel.includes(text) }); car.tick(1 / 30); } return out; });
   assert.match(said[0].text, /Off we go/); const g = said.findIndex(s => s.gravel); assert.ok(g > 0 && said[g].at > 3.5, 'the gravel is left till they’ve set off: ' + JSON.stringify(said));
 }
-await page.goBack(); await page.waitForTimeout(80);
+await out();
 // Asking, and then changing your mind: driving on, a call and turning round all let it go, and the car doesn't ask by itself at the next stop.
 for (const what of ['#over', '[data-way=left]', '#round']) {
   await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go'); await drive(4, false); const wide = () => page.evaluate(() => [...document.querySelectorAll('#gears button')].map(b => Math.round(b.getBoundingClientRect().width))), was = await wide();
   await page.tap('#ask'); assert.equal(await page.innerText('#ask'), 'Sure? 6 min'); assert.deepEqual(await wide(), was, 'the others stay where they are'); await page.tap('#ask'); assert.equal(await page.innerText('#ask'), 'Asking…'); assert.deepEqual(await wide(), was);
-  await page.tap(what); assert.equal(await page.innerText('#ask'), 'Ask', `${what} lets it go`); await drive(14, false); s = await state(); assert.deepEqual([s.asks, s.xs], [0, 0], `nobody asked after ${what}`); await page.goBack(); await page.waitForTimeout(80);
+  await page.tap(what); assert.equal(await page.innerText('#ask'), 'Ask', `${what} lets it go`); await drive(14, false); s = await state(); assert.deepEqual([s.asks, s.xs], [0, 0], `nobody asked after ${what}`); await out();
 }
 // Whatever was going on when a trip was left, the next one starts clean: every control, every label, every noise, and the car as far as the first junction.
 {
@@ -137,15 +138,15 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
     return { car: [{ ...car.dataset }, car.className, car.getAttribute('style')], at: trip.spot(0), trip: Object.fromEntries(Object.entries(trip).filter(([, v]) => typeof v !== 'object')), parts: parts.map(b => [b.id || Object.values(b.dataset)[0], b.hidden, b.disabled, b.className, b.getAttribute('aria-pressed'), b.id === 'bubble' || b.closest('[hidden]') ? '' : b.textContent.replace(/\s+/g, ' ')]) };
   });
   const first = async () => { const note = await look(), noises = await page.evaluate(() => { window.noises = 0; const { car } = barn, t = car.inside.trip; car.setOff(); car.inside.stop(); while (!t.asked) car.tick(1 / 30); car.call('left'); for (let i = 0; i < 90; i++) car.tick(1 / 30); return window.noises; }); return { note, noises, driving: await look() }; };
-  await page.tap('.map .next'); await page.goBack(); await page.waitForTimeout(80); await page.evaluate(() => barn.go('barlow-1')); const fresh = await first(); assert.ok(fresh.noises > 10, `the indicator can be heard (${fresh.noises})`); await page.goBack(); await page.waitForTimeout(80);
+  await page.tap('.map .next'); await out(); await page.evaluate(() => barn.go('barlow-1')); const fresh = await first(); assert.ok(fresh.noises > 10, `the indicator can be heard (${fresh.noises})`); await out();
   const menu = n => async () => { await page.tap('#menu'); await page.locator('#page .list button').nth(n).tap(); await page.waitForTimeout(100); };
-  const leave = { back: async () => { await page.goBack(); await page.waitForTimeout(80); }, again: menu(1), menu: menu(3), next: async () => { await page.evaluate(() => { const t = barn.car.inside.trip; t.to = t.node; }); await drive(200, false); await page.tap('#after .big'); } };
+  const leave = { back: out, again: menu(1), menu: async () => { await menu(3)(); await page.waitForFunction(() => !document.getElementById('home').hidden); }, next: async () => { await page.evaluate(() => { const t = barn.car.inside.trip; t.to = t.node; }); await drive(200, false); await page.tap('#after .big'); } };
   const act = { asking: async () => { await page.tap('#ask'); await page.tap('#ask'); }, 'about to ask': () => page.tap('#ask'), 'turning round': () => page.tap('#round'), drawing: async () => { await page.tap('[data-tool=pencil]'); await page.tap('[data-pace=easy]'); }, 'pulled over': () => page.tap('#over'),
     indicating: () => page.evaluate(() => { const { car } = barn, t = car.inside.trip; if (!t.call) car.call('left'); while (!t.asked) car.tick(1 / 30); for (let i = 0; i < 9; i++) car.tick(1 / 30); }) };
   for (const [doing, how] of [['asking', 'back'], ['asking', 'again'], ['asking', 'menu'], ['about to ask', 'menu'], ['about to ask', 'next'], ['indicating', 'back'], ['indicating', 'next'], ['turning round', 'again'], ['drawing', 'back'], ['pulled over', 'menu']]) {
     await page.evaluate(id => barn.go(id), how === 'again' ? 'barlow-1' : 'vesper-4'); await page.tap('#go'); await drive(how === 'again' ? 4 : 30); await act[doing](); await leave[how]();
     if (how !== 'again') await page.evaluate(() => barn.go('barlow-1'));
-    const now = await first(); for (const k in fresh) assert.deepEqual(now[k], fresh[k], `left while ${doing} (${how}): the next trip isn't a clean start`); await page.goBack(); await page.waitForTimeout(80);
+    const now = await first(); for (const k in fresh) assert.deepEqual(now[k], fresh[k], `left while ${doing} (${how}): the next trip isn't a clean start`); await out();
   }
 }
 // Getting out halfway leaves it as the next one.

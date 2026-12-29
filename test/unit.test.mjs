@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeWorld, ways, other, norm, distances } from '../js/world.js';
-import { Trip, par, driven, bump, SPEED } from '../js/trip.js';
+import { Trip, par, driven, surprised, bump, SPEED } from '../js/trip.js';
 import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName } from '../js/trips.js';
 import { LINES, BACK } from '../js/lines.js';
 import { rng } from '../js/rng.js';
@@ -87,6 +87,19 @@ test('a map in the glovebox is the same map on all four of its trips, and so is 
     for (const b of four) { assert.deepEqual(now(b), now(four[0]), b.id); for (const k of b.w.marks) if (k.gone || k.fresh) assert.ok(k.node !== b.setup.from && k.node !== b.setup.to, `${b.id}: the ${k.kind} is where you start or finish`); }
     if (m.all.old) { const { shut, built, gone, fresh } = now(four[0]); assert.deepEqual([shut.length, built.length, gone.length, fresh.length], [2, 1, 2, 2], 'roads have closed since, they’ve built one, and things have come and gone'); }
   }
+});
+test('somebody who reads an old map right, and is told the way’s shut, can still have all three stamps', () => {
+  let met = 0;
+  for (const b of old) {
+    const p = surprised(b.w, b.setup), t = new Trip(b.w, b.setup), shut = new Set(p.met); let k = 0, told = 0; t.go(); met += shut.size > 0; // `met` are the barriers they'll come to
+    for (; k < 30 * 900 && t.state !== 'arrived'; k++) {
+      if (t.ready && t.asked && !t.call && t.node !== t.to) { const o = t.ways(), way = e => Object.keys(o).find(x => o[x] === e), wrong = [...shut].find(way); if (wrong !== undefined) { t.say(way(wrong)); told++; shut.delete(wrong); } else t.say(way(p.path[p.path.indexOf(t.e.id) + 1])); }
+      t.tick(1 / 30);
+    }
+    assert.equal(t.take().filter(e => e.type === 'closed').length, told); assert.equal(told, p.met.length, b.id);
+    assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, `${b.id}: ${(t.clock - t.due).toFixed(1)} minutes late`); assert.ok(t.due - t.clock >= 1.5, `${b.id}: ${(t.due - t.clock).toFixed(1)} minutes to think in`);
+  }
+  assert.ok(met > old.length * 0.7, `${met} of ${old.length} come to a barrier`);
 });
 
 // ---- One trip at a time ----

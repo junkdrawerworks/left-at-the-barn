@@ -190,12 +190,12 @@ export class Trip {
 
 // ---- Knowing the way -------------------------------------------------------------------------------------------------
 // The roads from the end of `first` to `to`. `care` is how much it minds waking anybody; roads the map doesn't show, and
-// closed ones, don't count.
-export function route(w, from, first, to, care = 0) {
+// closed ones, don't count, and nor does any way past the junctions in `been`.
+export function route(w, from, first, to, care = 0, been = new Set()) {
   const n = other(w.edges[first], from);
   if (n === to) return [first];
   const cost = e => {
-    if (e.id === first || e.closed || e.unmapped) return 1e6;
+    if (e.id === first || e.closed || e.unmapped || been.has(e.a) || been.has(e.b)) return 1e6;
     let k = e.len * 60 / (SPEED[e.cls] / MPH), loss = 0;
     if (e.cls === 'gravel') loss += RATTLE.cruise * e.len * M / SPEED.gravel; else loss -= 0.3 * SOOTHE.cruise * e.len * M / SPEED[e.cls];
     for (const c of e.crossings) if (c.kind === 'rail') loss += bump(SPEED[e.cls]);
@@ -218,10 +218,12 @@ export function driven(w, setup, path) {
   return t.state === 'arrived' ? t : null;
 }
 // The quickest way there that lets them sleep, and what it takes: the trip's best route, and what its due time is set by.
-export function par(w, setup) {
-  let quick = null, best = null; const seen = new Set();
+// With some of the roads driven already (`so`), it's the best of what's left, without going back past anywhere they've been.
+export function par(w, setup, so = null) {
+  let quick = null, best = null, from = setup.from; const seen = new Set(), been = new Set(), roads = so ?? [setup.first];
+  for (const e of so ?? []) { if (e !== setup.first || !setup.slept) been.add(from); if (e !== roads.at(-1)) from = other(w.edges[e], from); }
   for (const care of [0, 0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
-    const path = route(w, setup.from, setup.first, setup.to, care);
+    const rest = route(w, from, roads.at(-1), setup.to, care, been), path = rest && [...roads.slice(0, -1), ...rest];
     if (!path) return null;
     if (seen.has(path.join())) continue; seen.add(path.join());
     const t = driven(w, setup, path);
@@ -232,4 +234,14 @@ export function par(w, setup) {
     if (!took.woke && took.low > 18 && !t.repeat && (!best || took.minutes < best.minutes)) best = took;
   }
   return best && { ...best, quick, shortcut: quick.path.join() !== best.path.join() && quick.minutes < best.minutes - 0.3 };
+}
+// Somebody with an old map, and only what it says to go by. They take the best way it shows as far as the barrier, and the best way
+// on from there. It's null if that means passing the same corner twice, or waking somebody.
+export function surprised(w, setup) {
+  const shut = w.edges.filter(e => e.closed), met = [];
+  for (let so = [setup.first]; ;) {
+    for (const e of shut) e.closed = met.includes(e.id); const p = par(w, setup, so); for (const e of shut) e.closed = true;
+    const at = p ? p.path.findIndex(e => w.edges[e].closed) : -1; if (at < 0) return p && { ...p, met };
+    met.push(p.path[at]); so = p.path.slice(0, at);
+  }
 }
