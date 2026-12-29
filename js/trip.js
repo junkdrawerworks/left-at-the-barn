@@ -7,6 +7,8 @@ export const MINUTES = MPH / M * 60; // minutes on the dashboard clock for each 
 export const SPEED = { hwy: 55 * MPH, road: 42 * MPH, gravel: 33 * MPH };
 export const PACE = { easy: 0.55, cruise: 1, step: 1.4 };
 const TOWN = 27 * MPH, BRAKE = 4.6, PULL = 5.2, LINE = 12; // the car stops 12 m short of a junction
+const EASE = 2.6, ease = (v, far) => Math.sqrt(v * v + 2 * EASE * Math.max(0, far)); // how fast to be going with `far` metres left to come down to v, off the gas and hardly on the brake
+const roll = far => (far < BRAKE / 9 ? 3 * Math.max(0, far) : Math.sqrt(2 * BRAKE * (far - BRAKE / 18))); // and to pull up at the door: the foot comes off the brake for the last half a metre
 const TURN = 10; // and it's going into its turn from here
 // How fast sleep wears off on gravel, and comes back on a smooth road, in points a second out of 100.
 const RATTLE = { easy: 0.6, cruise: 2.5, step: 4.2 }, SOOTHE = { easy: 0.8, cruise: 0.7, step: 0.4 };
@@ -101,8 +103,9 @@ export class Trip {
 
     // How fast the driver would like to be going, and how fast they can and still make what's ahead.
     let v = SPEED[this.e.cls] * PACE[this.pace];
-    const near = (id, far) => this.w.nodes[id].town && far < 46;
-    if (near(this.node, d) || near(this.dir > 0 ? this.e.a : this.e.b, this.s * M)) v = Math.min(v, TOWN * PACE[this.pace]);
+    if (n.town) v = Math.min(v, ease(TOWN * PACE[this.pace], d - 46)); // down to the town's speed by the first of its houses
+    if (this.w.nodes[other(this.e, this.node)].town && this.s * M < 46) v = Math.min(v, TOWN * PACE[this.pace]);
+    if (next !== null) v = Math.min(v, ease(SPEED[this.w.edges[next].cls] * PACE[this.pace], d)); // and to a slower road's by the time they're on it
     let stop = this.state === 'over' ? 0 : Infinity;
     if (arrive) stop = d - 15;
     else if (next === null) stop = d - LINE;
@@ -111,11 +114,11 @@ export class Trip {
       const vt = turn > 55 ? 7.4 : turn > 33 ? 9.5 : turn > 18 ? 15 : 99;
       v = Math.min(v, Math.sqrt(vt * vt + 2 * BRAKE * Math.max(0, d - 6)));
     }
-    if (this.state === 'over') v = 0; else if (stop < 400) v = Math.min(v, Math.sqrt(2 * BRAKE * Math.max(0, stop)));
+    if (this.state === 'over') v = 0; else if (stop < 400) v = Math.min(v, arrive ? roll(stop) : Math.sqrt(2 * BRAKE * Math.max(0, stop)));
     this.v = v > this.v ? Math.min(v, this.v + PULL * dt) : Math.max(v, this.v - (this.state === 'over' ? 9 : 14) * dt);
     if (this.v < 0.25 && v < 0.25) this.v = 0;
 
-    if (arrive && stop < 0.6 && this.v < 0.9) { this.v = 0; this.state = 'arrived'; this.track.push(this.spot(0)); this.tell('arrived'); return; }
+    if (arrive && stop < 0.6 && !this.v) { this.state = 'arrived'; this.track.push(this.spot(0)); this.tell('arrived'); return; }
 
     // The driver asks once the junction's in sight.
     if (!arrive && this.ready && !this.asked && d < Math.max(75, this.v * 5.2)) {

@@ -312,6 +312,16 @@ test('going Easy over the tracks is never told off, on any road, and not slowing
 test('stopping short doesn’t wear the nap, and sitting there does', () => { // which is what How it works and the README say
   const { t } = start(); until(t, t => t.v > 15); const nap = t.nap; t.pullOver(); until(t, t => t.v === 0, 9); assert.ok(t.nap >= nap, 'a hard stop'); until(t, t => t.still > 6); assert.ok(t.nap < nap - 2, 'sitting still'); const was = t.nap; t.ask(); assert.ok(t.nap <= was - 10, 'asking');
 });
+test('told in time, the driver never stamps on the brake: not for a town, a slower road or a turn, and not at the door', () => {
+  for (const early of [true, false]) for (const spec of [...sets, ...days('2026-12-29', 14).map(daySpec)]) { // told long before the junction, or when they ask
+    const b = trip(spec), t = new Trip(b.w, b.setup); let was = 0, last = 0, town = 0; t.go();
+    for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
+      if (t.ready && !t.call && t.node !== t.to && (early || t.asked)) t.say(follow(b, t)); t.tick(1 / 30); const slowed = (was - t.v) * 30;
+      if (t.state === 'arrived') last = was; else assert.ok(slowed < 5.5, `${b.id}: ${slowed.toFixed(1)} m/s² at ${was.toFixed(1)} m/s, ${t.left.toFixed(0)} m from junction ${t.node}`); if (b.w.nodes[t.node].town && t.left < 45) town = Math.max(town, t.v); was = t.v;
+    }
+    assert.equal(t.state, 'arrived', b.id); assert.ok(last < 0.35, `${b.id}: stopped dead from ${last.toFixed(2)} m/s`); assert.ok(town < 12.2, `${b.id}: through a town at ${town.toFixed(1)} m/s`);
+  }
+});
 test('a covered bridge is known about before the middle of it, whichever way it’s driven', () => {
   let n = 0;
   for (const w of worlds) for (const e of w.edges) for (const c of e.crossings.filter(c => c.covered)) for (const from of [e.a, e.b]) {
