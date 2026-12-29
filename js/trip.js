@@ -93,7 +93,7 @@ export class Trip {
     if (this.awake) { this.calm = 0; return; }
     const l = this.lost.at(-1); if (!sudden && l?.why === why && this.t - l.to < 0.1) { l.n += n; l.to = this.t; } else this.lost.push({ why, n, from: this.t, to: this.t });
     const was = this.nap; this.nap = Math.max(0, this.nap - n); this.low = Math.min(this.low, this.nap);
-    if (was > 40 && this.nap <= 40) this.tell('stir');
+    if (this.nap && was > 16 && this.nap <= 16) this.tell('close'); else if (was > 40 && this.nap <= 40) this.tell('stir'); // the one that's so now, if it's gone by both
     if (!this.nap) { const by = sudden ? why : this.blame(); this.awake = true; this.woke++; this.woken.push(by); this.calm = 0; this.tell('woke', { why: by }); }
   }
   blame() { // what's cost them the most sleep over the last ten seconds

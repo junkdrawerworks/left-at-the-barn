@@ -144,7 +144,8 @@ function heard(e, all) {
     case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 1.5) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
     case 'gravel': if (free() && !tips.has('gravel') && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (free() && trip.nap < 80) say(line(LINES.smooth)); break;
-    case 'stir': news(line(back.stir), () => !trip.awake && trip.nap <= 40); break;
+    case 'stir': news(line(back.stir), () => !trip.awake && trip.nap <= 40 && trip.nap > 16); break;
+    case 'close': news(line(back.close), () => !trip.awake && trip.nap <= 16); break;
     case 'woke': sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); nagAt = trip.t + (e.why === 'ask' ? 14 : 7); news((e.why ? line(LINES.woke[e.why]) + ' ' : '') + line(back.woke), () => true, true); if (e.why === 'honk') longer(); break; // what did it, and who's up
     case 'asleep': news(line(back.asleep), () => !trip.awake); break;
     case 'uturn': if (!unread()) say(line(LINES.uturn)); count('the U-turn'); calls(); break;
@@ -262,9 +263,9 @@ function draw() {
   const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
   scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
-  const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
+  const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 16 ? 'nearly awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
-  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
+  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, bump: shake * 0.45, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
 }
 function traffic(dt) { // somebody coming the other way
   for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } place(o); }

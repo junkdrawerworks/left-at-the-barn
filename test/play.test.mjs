@@ -187,20 +187,20 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
 // Somebody stirring or waking is up for as long as it takes to read, whatever comes along meanwhile, and a question that's had to wait for it, or been cut off by it, is asked after it. A river isn't mentioned with a question about to be.
 {
   const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, extra: `localStorage.setItem('left-at-the-barn.v1', '{"drove":3}')` }), got = await page.evaluate(async () => {
-    const { MAPS } = await import('./js/trips.js'), { LINES, BACK } = await import('./js/lines.js'), back = Object.values(BACK), b = document.getElementById('bubble'), read = s => 0.9 + s.length * 0.035, out = { stir: 0, woke: 0, river: 0, asked: 0, cut: [], lost: [] };
-    const news = s => (back.some(x => x.stir.includes(s)) ? 'stir' : back.some(x => x.woke.some(w => s.endsWith(w))) ? 'woke' : LINES.bridge.includes(s) ? 'river' : null), asks = new Set([...LINES.junction, ...LINES.wait, ...LINES.honk, ...LINES.longer]);
+    const { MAPS } = await import('./js/trips.js'), { LINES, BACK } = await import('./js/lines.js'), back = Object.values(BACK), b = document.getElementById('bubble'), read = s => 0.9 + s.length * 0.035, out = { stir: 0, close: 0, woke: 0, river: 0, asked: 0, cut: [], lost: [] };
+    const news = s => (back.some(x => x.stir.includes(s)) ? 'stir' : back.some(x => x.close.includes(s)) ? 'close' : back.some(x => x.woke.some(w => s.endsWith(w))) ? 'woke' : LINES.bridge.includes(s) ? 'river' : null), asks = new Set([...LINES.junction, ...LINES.wait, ...LINES.honk, ...LINES.longer]);
     for (const m of MAPS) for (let i = 1; i < 5; i++) for (const [waits, often] of [[false, 0], [true, 0], [true, 5.3]]) { // told early, or when they've stopped and wondered a while; and somebody in the back who's up and down the whole way
       barn.go(`${m.id}-${i}`); const { car } = barn, I = car.inside, t = I.trip, { path } = I.built.par, id = `${I.built.id}${waits ? ', waiting' : ''}${often ? ', restless' : ''}`; car.setOff(); I.stop(); let was = null, since = 0, up = 0, most = 0, next = often;
       const look = () => { const text = b.hidden || b.classList.contains('tucked') ? '' : b.textContent; if (text === was) return; const kind = was && news(was); if (kind && I.phase === 'drive' && !(often && kind === 'river')) { out[kind]++; if (t.t - since < read(was) - 0.05) out.cut.push(`${id}: ${was} (${(t.t - since).toFixed(1)} s, then ${text})`); } was = text; since = t.t; };
       for (let k = 0; k < 30 * 900 && I.phase === 'drive'; k++) {
         if (t.ready && !t.call && t.node !== t.to && (waits ? t.waited > 4 : t.left < 150)) { const o = t.ways(); if (waits) { out.asked++; if (most < 0.99) out.lost.push(`${id}, junction ${t.node}`); } car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); look(); up = most = 0; }
-        if (often && t.t > next) { next += often; if (!t.awake) { t.nap = 41; t.jolt(k % 4 ? 2 : 50, 'tracks'); } }
+        if (often && t.t > next) { next += often; if (!t.awake) { t.nap = 41; t.jolt([2, 28, 50, 2, 28][Math.round(next / often) % 5], 'tracks'); } }
         car.tick(1 / 30); look(); if (asks.has(was)) { up += 1 / 30; most = Math.max(most, up / read(was)); } else if (!was) up = 0;
       }
     }
     return out;
   });
-  assert.deepEqual([got.cut, got.lost], [[], []]); assert.ok(got.stir > 60 && got.woke > 50 && got.river > 25 && got.asked > 150, JSON.stringify(got)); await page.context().close();
+  assert.deepEqual([got.cut, got.lost], [[], []]); assert.ok(got.stir > 40 && got.close > 40 && got.woke > 40 && got.river > 25 && got.asked > 150, JSON.stringify(got)); await page.context().close();
 }
 // Where they pull up, you turn to look at what you came for, and it's there to be seen, clear of the mirror's middle, when the card goes up over it. The car hasn't moved, so the compass hasn't, and at a town there's nothing to turn to.
 {
@@ -237,6 +237,18 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
   await there('barlow-1', 1); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.best), null); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.xs.length), 1); await settled(page); assert.deepEqual(await page.evaluate(() => { document.getElementById('best').click(); return { ...barn.car.inside.map.copy.drawn }; }), { track: 1, best: 0 }); assert.deepEqual((await watch(1.5)).at(-1), [1, 1]);
   await settled(page); await page.getByRole('button', { name: 'Again' }).tap(); assert.deepEqual(await page.evaluate(() => { const { copy } = barn.car.inside.map; return [copy.xs, copy.track, copy.best, copy.drawn]; }), [[], null, null, {}], 'a clean map');
   await page.emulateMedia({ reducedMotion: 'reduce' }); await there('barlow-2'); assert.deepEqual(await watch(0.2).then(l => [l[0], l.at(-1)]), [[1, 1], [1, 1]]); assert.deepEqual(await ink(), [true, true], 'all there at once'); await page.context().close();
+}
+// In the mirror there's no mistaking how close they are: asleep, one eye open, both, and up. The last bit of the way they breathe quicker and can't keep still, and they're bumped about with the car. Up to then it's as it was.
+{
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 } }), got = await page.evaluate(async () => {
+    const { drawMirror } = await import('./js/mirror.js'), cv = document.createElement('canvas'); cv.width = 132; cv.height = 46; const c = cv.getContext('2d', { willReadFrequently: true }), look = { top: '#58a', low: '#fec', land: '#9b5', road: '#777' };
+    const at = (who, nap, o = {}) => { drawMirror(c, who, { nap, awake: !nap, t: 0.5, look, ...o }); return [...c.getImageData(0, 0, 132, 46).data]; }, differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 40) n++; return n; };
+    return ['baby', 'dog', 'grandpa', 'cat'].map(who => { const moves = nap => { const seen = Array.from({ length: 20 }, (_, i) => at(who, nap, { t: i * 0.15 })); return Math.max(...seen.map(s => differ(s, seen[0]))); }; return { who, same: differ(at(who, 40), at(who, 17)), near: differ(at(who, 17), at(who, 16)), up: differ(at(who, 16), at(who, 0)), still: moves(17), fidgets: moves(16), bump: differ(at(who, 17), at(who, 17, { bump: 2 })) }; });
+  });
+  for (const g of got) assert.ok(g.same === 0 && g.near > 60 && g.up > 200 && g.fidgets > g.still + 60 && g.bump > 60, JSON.stringify(g));
+  // For somebody who'd rather things didn't move, neither do they: the picture's the same from one moment to the next, on a road that shakes the car
+  const steady = async reducedMotion => { await page.emulateMedia({ reducedMotion }); return page.evaluate(() => { barn.go('ridge-1'); const { car } = barn, I = car.inside, t = I.trip, m = document.getElementById('mirror'), shots = new Set(); car.setOff(); I.stop(); for (let i = 0; i < 150; i++) car.tick(1 / 30); for (let i = 0; i < 12; i++) { t.nap = 12; t.awake = false; I.draw(); shots.add(m.toDataURL()); car.tick(1 / 30); } return shots.size; }); };
+  assert.equal(await steady('reduce'), 1); assert.ok(await steady('no-preference') > 8); await page.context().close();
 }
 // What you hear, you can see: the arrow goes on and off with the indicator, and there's a car in the mirror before anybody honks, with its lights going when they do.
 {

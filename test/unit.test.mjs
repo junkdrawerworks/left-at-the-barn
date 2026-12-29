@@ -360,6 +360,10 @@ test('a covered bridge is known about before the middle of it, whichever way it�
   }
   assert.ok(n >= 10, String(n)); assert.equal(new Trip(worlds[0], { from: worlds[0].nodes[0].id, first: worlds[0].nodes[0].arms.find(a => !worlds[0].edges[a.edge].crossings.some(c => c.covered)).edge, to: -1 }).bridge, Infinity);
 });
+test('you’re told they’re stirring, and again when one more bump would do it, and never both at once', () => {
+  const told = (from, ...by) => { const { t } = start({ to: -1 }); t.nap = from; t.take(); return by.map(n => { t.lose(n); return t.take().map(e => e.type).filter(k => ['stir', 'close', 'woke'].includes(k)).join(); }); };
+  assert.deepEqual(told(50, 9, 1, 10, 13, 1, 5), ['', 'stir', '', '', 'close', '']); assert.deepEqual(told(45, 31), ['close']); assert.deepEqual(told(17, 1, 15, 2), ['close', '', 'woke']); assert.deepEqual(told(20, 25), ['woke']); assert.deepEqual(told(16.5, 0.4, 0.2), ['', 'close']);
+});
 test('waking them loses the stamp for good, though they settle again', () => { const { t } = start({ to: -1 }); until(t, t => t.v > 8); t.lose(200); assert.equal(t.awake, true); assert.ok(t.take().some(e => e.type === 'woke')); until(t, t => { if (t.asked && !t.call) t.say(Object.keys(t.open())[0]); return !t.awake; }, 180); assert.equal(t.stamps.nap, false); });
 
 // ---- What woke them ----
@@ -413,11 +417,11 @@ test('and never at all on today’s trip, or on any road', () => { // whichever 
 
 test('the driver has something to say', () => {
   for (const [k, v] of Object.entries(LINES)) for (const list of Array.isArray(v) ? [v] : Object.values(v)) for (const s of [list].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s);
-  for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'off', 'stir', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
-  for (const [k, b] of Object.entries(BACK)) { assert.ok(b.off.length >= 3, k); for (const s of [b.off, b.stir, b.woke, b.asleep, b.nag].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s); for (const s of [b.slept, b.awake]) assert.ok(!s.endsWith('.'), 'the others on the card have no full stop: ' + s); }
+  for (const [k, v] of Object.entries(BACK)) for (const f of ['who', 'off', 'stir', 'close', 'woke', 'asleep', 'nag', 'slept', 'awake']) assert.ok(v[f]?.length, k + ' ' + f);
+  for (const [k, b] of Object.entries(BACK)) { assert.ok(b.off.length >= 3, k); for (const s of [b.off, b.stir, b.close, b.woke, b.asleep, b.nag].flat()) assert.ok(s.length > 3 && s.length < 80, k + ': ' + s); for (const s of [b.slept, b.awake]) assert.ok(!s.endsWith('.'), 'the others on the card have no full stop: ' + s); }
 });
 test('nothing’s said again till everything else like it has been', () => {
-  const lists = [...Object.values(LINES).flatMap(v => (Array.isArray(v) ? [v] : Object.values(v).filter(Array.isArray))), ...Object.values(BACK).flatMap(b => [b.off, b.stir, b.woke, b.asleep, b.nag])];
+  const lists = [...Object.values(LINES).flatMap(v => (Array.isArray(v) ? [v] : Object.values(v).filter(Array.isArray))), ...Object.values(BACK).flatMap(b => [b.off, b.stir, b.close, b.woke, b.asleep, b.nag])];
   for (const l of lists) { let was = null; assert.equal(new Set(l).size, l.length, l[0]); for (let round = 0; round < 40; round++) { const said = l.map(() => line(l)); assert.deepEqual([...said].sort(), [...l].sort(), 'every one of them, once'); if (l.length > 1) assert.notEqual(said[0], was, 'and not the last one straight away again'); was = said.at(-1); } }
 });
 
