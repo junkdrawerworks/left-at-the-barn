@@ -88,7 +88,7 @@ export const MESH = {
     m.box(4.6, 3, 0, 4, 3.4, 2.8, '#d8d0bc', '#8d8891'); m.tall = 52; return m;
   },
   pump() { // the prairie kind of windmill
-    const m = new Mesh(); tower(m, 0, 0, 1.9, 0.3, 13, '#8f8c84', 0.2); m.wheel = { at: [0, 0.8, 13.4], r: 3.1, blades: 12, c: '#dedacb', spin: 1.1, solid: true };
+    const m = new Mesh(); tower(m, 0, 0, 1.9, 0.3, 13, '#8f8c84', 0.2); m.wheel = { at: [0, 0.8, 13.4], r: 3.1, blades: 12, c: '#dedacb', dark: '#8b9492', spin: 1.1, solid: true };
     m.face([[-0.1, -0.6, 13.4], [-0.1, -3.4, 12.4], [-0.1, -3.4, 14.4]], '#c2402d', { two: true }).tube(3.4, 1, 0, 2.1, 2.1, 1.1, '#9aa3a2', 10, '#79aeb6'); m.tall = 17; return m;
   },
   diner() {

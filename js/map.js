@@ -346,7 +346,7 @@ function frame(c, w, copy, u, px) {
   c.stroke();
   const y = w.H + 0.7;
   c.textAlign = 'left'; c.fillStyle = C.hwy; c.font = '900 0.38px Overpass, sans-serif'; const t = copy.title.toUpperCase(); c.fillText(t, 0, y - 0.09);
-  c.fillStyle = C.ink; c.font = '600 0.2px Overpass, sans-serif'; c.fillText(`HALYARD OIL ROAD MAP · ${copy.edition}`, 0, y + 0.2);
+  c.fillStyle = C.ink; c.font = '600 0.2px Overpass, sans-serif'; c.fillText(`HALYARD OIL ROAD MAP, ${copy.edition}`, 0, y + 0.2);
   const sx = w.W - 4.25; // three miles of scale, clear of the buttons in the corner
   for (let i = 0; i < 3; i++) { c.fillStyle = i % 2 ? '#fffdf5' : C.ink; c.fillRect(sx + i, y - 0.05, 1, 0.1); }
   c.strokeStyle = C.ink; c.lineWidth = 0.02; c.strokeRect(sx, y - 0.05, 3, 0.1);

@@ -20,6 +20,8 @@ export const LOOKS = {
   night: P({ top: '#0b1230', low: '#27365c', haze: '#111a34', far: 58, land: ['#5d6b46', '#6b6545', '#55663f', '#667050'], verge: '#5f6d43', road: '#514d52', gravel: '#8b7a63', line: '#f0d27a', ridge: ['#141d3a', '#1b2648'], tree: ['#25382f', '#36503a', '#4d6844'], cloud: '#2a375c', water: '#24375a', bank: '#4d4a3a', sun: -1, light: 0.8, clouds: 4, glow: true, night: true }),
 };
 
+// What a wheel's painted. A windmill's blades are nearly the colour of a pale sky, so on a day with one they're darker, or there'd be a tower with nothing on it.
+export const tin = (wheel, L) => hex(wheel.dark && L.low[0] + L.low[1] + L.low[2] > 600 ? wheel.dark : wheel.c);
 export const WIPERS = 2.6; // radians a second: there or back in 1.2 seconds
 export class Scene {
   constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); this.trees = new Map(); }
@@ -243,11 +245,11 @@ export class Scene {
     if (m.beam && (L.glow || L.far < 60)) { const p = this.at(...world(m.beam)); if (p) { const a = this.t * 0.9, dx = Math.cos(a), w = Math.abs(dx) * 260 * this.f / p[2]; const g = c.createLinearGradient(p[0], 0, p[0] + Math.sign(dx) * w, 0); g.addColorStop(0, 'rgba(255, 240, 180, .55)'); g.addColorStop(1, 'rgba(255, 240, 180, 0)'); c.fillStyle = g; c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + Math.sign(dx) * w, p[1] - w * 0.09); c.lineTo(p[0] + Math.sign(dx) * w, p[1] + w * 0.09); c.fill(); } }
   }
   wheel(w, world, dark, air) {
-    const c = this.c, n = 28, rim = [], P = (a, r) => { const p = world([w.at[0] + Math.cos(a) * r, w.at[1], w.at[2] + Math.sin(a) * r]); return this.at(...p); }, a0 = this.t * w.spin, mid = this.at(...world(w.at)); if (!mid) return;
+    const c = this.c, paint = tin(w, this.L), n = 28, rim = [], P = (a, r) => { const p = world([w.at[0] + Math.cos(a) * r, w.at[1], w.at[2] + Math.sin(a) * r]); return this.at(...p); }, a0 = this.t * w.spin, mid = this.at(...world(w.at)); if (!mid) return;
     for (let i = 0; i < n; i++) rim.push(P(i / n * 6.2832, w.r)); if (rim.some(p => !p)) return;
-    const k = this.f / mid[2]; c.strokeStyle = css(mix(hex(w.c), air, dark)); c.lineWidth = Math.max(0.7, (w.solid ? 0.12 : 0.34) * k);
+    const k = this.f / mid[2]; c.strokeStyle = css(mix(paint, air, dark)); c.lineWidth = Math.max(0.7, (w.solid ? 0.12 : 0.34) * k);
     c.beginPath(); rim.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); if (!w.solid) c.stroke();
-    if (w.solid) { c.fillStyle = css(mix(hex(w.c), air, dark)); for (let i = 0; i < w.blades; i++) { const a = a0 + i / w.blades * 6.2832, p = P(a, w.r * 0.2), q = P(a - 0.17, w.r), r = P(a + 0.17, w.r); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.fill(); } return; }
+    if (w.solid) { c.fillStyle = css(mix(paint, air, dark)); for (let i = 0; i < w.blades; i++) { const a = a0 + i / w.blades * 6.2832, p = P(a, w.r * 0.2), q = P(a - 0.17, w.r), r = P(a + 0.17, w.r); c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.fill(); } return; }
     for (let i = 0; i < w.blades; i++) { const p = P(a0 + i / w.blades * 6.2832, w.r); c.lineWidth = Math.max(0.5, 0.18 * k); c.beginPath(); c.moveTo(mid[0], mid[1]); c.lineTo(p[0], p[1]); c.stroke(); }
     for (let i = 0; i < w.blades; i++) { const p = P(a0 + i / w.blades * 6.2832, w.r), s = Math.max(1, 1.05 * k); const col = hex(w.cars[i % 3]); c.fillStyle = css(mix(col, air, this.L.glow ? dark * 0.35 : dark)); c.beginPath(); c.arc(p[0], p[1] + s * 0.7, s, 0, 7); c.fill(); }
   }

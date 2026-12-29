@@ -10,6 +10,19 @@ const phone = async (width, height, insets, hash = '#barlow-1') => { // `insets`
 const set = page => page.evaluate(async () => (await import('./js/trips.js')).MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`)));
 const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); await page.waitForTimeout(40); };
 
+// ---- The glovebox ----
+{ // Each map's name has as much room after it as before, and the day it is goes on the end of Today's trip, and not under it, wherever there's the width
+  const page = await open('', { viewport: { width: 390, height: 844 }, at: '2027-01-06T10:00:00Z', timezoneId: 'UTC' }); await page.evaluate(() => document.fonts.ready);
+  for (const [width, lines] of [[1280, 1], [440, 1], [430, 1], [390, 1], [360, 1], [320, 2]]) {
+    await page.setViewportSize({ width, height: 844 }); const { room, high } = await page.evaluate(() => {
+      const room = [...document.querySelectorAll('.cover h3')].map(h => { const r = document.createRange(); r.selectNodeContents(h); return [h.textContent, h.closest('.cover').getBoundingClientRect().right - Math.max(...[...r.getClientRects()].map(x => x.right))]; }), b = document.querySelector('#today b');
+      return { room, high: Math.round(b.getBoundingClientRect().height / parseFloat(getComputedStyle(b).lineHeight)) };
+    });
+    assert.deepEqual(room.filter(([, px]) => px < 7), [], `at ${width}, a name runs up to the edge of its cover`); assert.equal(room.length, 6); assert.equal(high, lines, `Today’s trip, Wednesday, at ${width}`);
+  }
+  await page.context().close();
+}
+
 // ---- Notches ----
 { // Upright, all of the note can be read: where you're going is its last line
   const page = await phone(393, 852, { top: 59, bottom: 34, left: 0, right: 0 }), cut = []; assert.equal((await set(page)).length, 24);

@@ -10,7 +10,7 @@ import { LINES, BACK, line, overTracks, verdict, wokeUp } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
-import { Scene, LOOKS, dress } from '../js/scene.js';
+import { Scene, LOOKS, dress, tin } from '../js/scene.js';
 import { specs, print } from './prints.mjs';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
@@ -469,6 +469,9 @@ test('nothing’s said again till everything else like it has been', () => {
   for (const l of lists) { let was = null; assert.equal(new Set(l).size, l.length, l[0]); for (let round = 0; round < 40; round++) { const said = l.map(() => line(l)); assert.deepEqual([...said].sort(), [...l].sort(), 'every one of them, once'); if (l.length > 1) assert.notEqual(said[0], was, 'and not the last one straight away again'); was = said.at(-1); } }
 });
 
+test('a windmill has its blades, whatever the sky behind them', () => {
+  for (const [look, L] of Object.entries(LOOKS)) for (const [where, sky] of [['low down', L.low], ['higher up', L.low.map((v, i) => (v + L.top[i]) / 2)]]) { const off = Math.hypot(...tin(mesh('pump').wheel, L).map((v, i) => v - sky[i])); assert.ok(off > 45, `${look}, ${where}: ${off.toFixed(0)}`); }
+});
 test('the air is clear up close, and in what you’re halfway out of', () => {
   for (const L of Object.values(LOOKS)) { const at = d => Scene.prototype.hazeAt.call({ L }, d); assert.equal(at(-6), 0); assert.equal(at(0), 0); assert.ok(at(50) > 0 && at(500) > at(50) && at(500) <= 1); }
 });
