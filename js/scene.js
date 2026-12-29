@@ -129,15 +129,16 @@ export class Scene {
     let a = -1;
     for (let i = 0; i < line.length; i++) { const on = Math.abs(line[i][0] - this.cx) < far && Math.abs(line[i][1] - this.cy) < far; if (on && a < 0) a = i; if (a >= 0 && (!on || i === line.length - 1)) { const b = on ? i : Math.min(line.length - 1, i); if (b > a) fn(Math.max(0, a - 1), b); a = -1; } }
   }
+  paving(cls) { const L = this.L; return css(cls === 'gravel' ? L.gravel : cls === 'hwy' ? mix(L.road, [40, 38, 44], 0.12) : mix(L.road, L.gravel, 0.16)); }
   roads() {
     const { c, L } = this, S = this.set, far = Math.min(520, L.far * 3);
     const seen = S.roads.filter(r => r.x0 - far < this.cx && r.x1 + far > this.cx && r.y0 - far < this.cy && r.y1 + far > this.cy);
     for (const r of seen) this.strip(r.line, r.half + 2.6, css(L.verge));
     if (S.rail) this.near(S.rail, (a, b) => this.strip(S.rail, 3, css(mix(L.gravel, [90, 80, 76], 0.45)), a, b));
-    for (const r of seen) if (r.cls === 'gravel') this.strip(r.line, r.half, css(L.gravel));
+    for (const r of seen) if (r.cls === 'gravel') this.strip(r.line, r.half, this.paving(r.cls));
     for (const r of seen) if (r.cls === 'gravel') for (const o of [-1, 1]) this.strip(r.line, 0.5, css(mix(L.gravel, [70, 50, 30], 0.2)), 0, r.line.length - 1, o * 1.6);
-    for (const r of seen) if (r.cls !== 'gravel') this.strip(r.line, r.half, css(r.cls === 'hwy' ? mix(L.road, [40, 38, 44], 0.12) : mix(L.road, L.gravel, 0.16)));
-    for (const n of S.pads) { const d = Math.hypot(n.x - this.cx, n.y - this.cy); if (d < 260 && this.shape(n.pts)) { c.fillStyle = css(n.paved ? mix(L.road, [40, 38, 44], 0.06) : L.gravel); c.fill(); } }
+    for (const r of seen) if (r.cls !== 'gravel') this.strip(r.line, r.half, this.paving(r.cls));
+    for (const n of S.pads) { const d = Math.hypot(n.x - this.cx, n.y - this.cy); if (d < 260 && this.shape(n.pts)) { c.fillStyle = this.paving(n.cls); c.fill(); } }
     for (const r of seen) {
       if (r.cls === 'gravel') continue;
       if (r.cls === 'hwy') for (const o of [-1, 1]) this.strip(r.line, 0.11, css(mix(L.line, [255, 255, 255], 0.7)), r.a, r.b, o * (r.half - 0.5));
@@ -254,15 +255,26 @@ export class Scene {
   name(it, dark, air) { // a town's name: on its water tower, or on the board as you drive in
     const c = this.c;
     if (it.town.tower) { const p = this.at(it.x, it.y, 18.4); if (!p) return; const k = this.f / p[2]; if (k < 1.1) return; c.fillStyle = css(mix(hex('#2f2a26'), air, dark)); c.font = `800 ${Math.min(2.5 * k, 13 * k / it.town.name.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(it.town.name.toUpperCase(), p[0], p[1]); return; }
-    const p = this.at(it.x, it.y, 2.7); if (!p) return; const k = this.f / p[2], w = Math.max(4.6, it.town.name.length * 0.62 + 1.4) * k, h = 2.3 * k; if (h < 2) return;
-    c.fillStyle = css(mix(hex('#8b6844'), air, dark)); for (const s of [-0.36, 0.36]) c.fillRect(p[0] + s * w - 0.12 * k, p[1], 0.24 * k, 2.7 * k); c.fillStyle = css(mix(hex('#24664f'), air, dark)); c.beginPath(); c.roundRect(p[0] - w / 2, p[1] - h / 2, w, h, 0.25 * k); c.fill(); const fg = css(mix(hex('#fff8e2'), air, dark)); c.strokeStyle = fg; c.lineWidth = 0.1 * k; c.strokeRect(p[0] - w / 2 + 0.2 * k, p[1] - h / 2 + 0.2 * k, w - 0.4 * k, h - 0.4 * k);
-    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${1.05 * k}px Overpass, sans-serif`; c.fillText(it.town.name, p[0], p[1] - 0.3 * k); c.font = `600 ${0.55 * k}px Overpass, sans-serif`; c.fillText(`POP. ${it.town.pop}`, p[0], p[1] + 0.62 * k);
+    this.stand(it, 2.7, Math.max(4.6, it.town.name.length * 0.62 + 1.4), 2.3, '#8b6844', dark, air, k => {
+      c.textAlign = 'center'; c.font = `800 ${1.05 * k}px Overpass, sans-serif`; c.fillText(it.town.name, 0, -0.3 * k); c.font = `600 ${0.55 * k}px Overpass, sans-serif`; c.fillText(`POP. ${it.town.pop}`, 0, 0.62 * k);
+    });
   }
   signpost(it, dark, air) { // the board before a junction. The words are too small to read from here; the windshield shows them larger.
-    const c = this.c, n = it.sign.length, p = this.at(it.x, it.y, 2 + n * 0.75); if (!p) return; const k = this.f / p[2], w = 5.6 * k, h = 1.5 * n * k; if (h < 1.5) return;
-    c.fillStyle = css(mix(hex('#8f979a'), air, dark)); for (const s of [-0.34, 0.34]) c.fillRect(p[0] + s * w - 0.1 * k, p[1], 0.2 * k, (2 + n * 0.75) * k);
-    c.fillStyle = css(mix(hex('#24664f'), air, dark)); c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h); const fg = css(mix(hex('#fff8e2'), air, dark)); c.strokeStyle = fg; c.lineWidth = Math.max(0.5, 0.09 * k); c.strokeRect(p[0] - w / 2 + 0.15 * k, p[1] - h / 2 + 0.15 * k, w - 0.3 * k, h - 0.3 * k);
-    c.fillStyle = fg; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, p[0] - w * 0.44, p[1] - h / 2 + (i + 0.55) * 1.5 * k, w * 0.9));
+    const c = this.c, n = it.sign.length;
+    this.stand(it, 2 + n * 0.75, 5.6, 1.5 * n, '#8f979a', dark, air, (k, w, h) => {
+      c.textAlign = 'left'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, w * -0.44, h / -2 + (i + 0.55) * 1.5 * k, w * 0.9));
+    });
+  }
+  // A green board on two posts, `z` metres up, w by h. It's for whoever's coming at it along its own road (`face`): from another
+  // road it's narrower, down to its edge, with no words you could read, and from behind it's bare metal. They'd send you the wrong way.
+  stand(it, z, w, h, post, dark, air, words) {
+    const c = this.c, p = this.at(it.x, it.y, z); if (!p) return; const k = this.f / p[2]; w *= k; h *= k; if (h < 1.8) return;
+    const turn = Math.min(1, ((this.cx - it.x) * Math.sin(it.face * RAD) - (this.cy - it.y) * Math.cos(it.face * RAD)) / p[2]), wide = Math.abs(Math.max(-1, turn)), ink = v => css(mix(hex(v), air, dark));
+    const posts = top => { c.fillStyle = ink(post); for (const s of [-0.35, 0.35]) c.fillRect(p[0] + s * w * wide - 0.1 * k, top, 0.2 * k, p[1] + z * k - top); };
+    c.save(); if (turn > 0) posts(p[1]); c.translate(p[0], p[1]); c.scale(Math.max(wide, 0.03), 1);
+    c.fillStyle = ink(turn > 0 ? '#24664f' : '#a9b0b0'); c.beginPath(); c.roundRect(w / -2, h / -2, w, h, 0.2 * k); c.fill();
+    if (turn > 0) { c.fillStyle = c.strokeStyle = ink('#fff8e2'); c.lineWidth = Math.max(0.5, 0.1 * k); c.strokeRect(w / -2 + 0.18 * k, h / -2 + 0.18 * k, w - 0.36 * k, h - 0.36 * k); c.textBaseline = 'middle'; if (turn > 0.55) words(k, w, h); }
+    c.restore(); if (turn <= 0) posts(p[1] - h / 2 + 0.2 * k);
   }
   rain(o) {
     const { c, W, H } = this, r = rng(Math.floor(this.t * 24)); c.strokeStyle = 'rgba(225, 235, 238, .34)'; c.lineWidth = 1; c.beginPath(); for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, l = 9 + r() * 16; c.moveTo(x, y); c.lineTo(x - l * 0.16, y + l); } c.stroke();
@@ -293,7 +305,8 @@ export function dress(w) {
     if (e.cls !== 'gravel') { const fine = resample(e.pts, 3); for (let i = 5; i < fine.length - 6; i += e.cls === 'hwy' ? 4 : 3) { const a = fine[i], b = fine[i + 1], h = 0.13; road.dash.push([[a[0] - a[2] * h, a[1] - a[3] * h], [b[0] - b[2] * h, b[1] - b[3] * h], [b[0] + b[2] * h, b[1] + b[3] * h], [a[0] + a[2] * h, a[1] + a[3] * h]]); } }
     set.roads.push(road);
   }
-  for (const n of w.nodes) { const paved = n.arms.some(a => w.edges[a.edge].cls !== 'gravel'), R = 6.4; set.pads.push({ x: n.x * M, y: n.y * M, paved, pts: Array.from({ length: 12 }, (_, i) => [n.x * M + Math.cos(i / 12 * 6.283) * R, n.y * M + Math.sin(i / 12 * 6.283) * R]) }); }
+  // Where roads meet, the best of them carries on across.
+  for (const n of w.nodes) { const cls = ['hwy', 'road', 'gravel'].find(k => n.arms.some(a => w.edges[a.edge].cls === k)), R = 6.4; set.pads.push({ x: n.x * M, y: n.y * M, cls, pts: Array.from({ length: 12 }, (_, i) => [n.x * M + Math.cos(i / 12 * 6.283) * R, n.y * M + Math.sin(i / 12 * 6.283) * R]) }); }
   if (w.river) { set.river = resample(w.river.pts, 9); for (const p of set.river) keep(p[0], p[1], 14); }
   if (w.rail) {
     set.rail = resample(w.rail.pts, 9); for (const p of set.rail) keep(p[0], p[1], 7);
@@ -318,13 +331,13 @@ export function dress(w) {
     const X = n.x * M, Y = n.y * M;
     for (const a of n.arms) { // looking out along each arm
       const dx = Math.sin(a.bearing * RAD), dy = -Math.cos(a.bearing * RAD), nx = -dy, ny = dx;
-      if (n.arms.length > 2 && w.signs) {
-        const sign = signFor(w, n, a);
-        // On the right as you come in, so on the left looking out.
-        if (sign.length) { const x = X + dx * 34 - nx * 8.4, y = Y + dy * 34 - ny * 8.4; put({ x, y, face: a.bearing, m: { faces: [], struts: [], r: 4, tall: 6 }, sign }); keep(x, y, 5); }
-      }
+      const board = (d, off, what) => { // beside the road `d` metres out, round whatever bend it takes, and square on to it: on the right as you come in
+        const e = w.edges[a.edge], out = e.a === n.id ? 1 : -1, p = along(e, out > 0 ? d / M : e.len - d / M), b = bearing(p.dx * out, p.dy * out), x = p.x * M - Math.cos(b * RAD) * off, y = p.y * M - Math.sin(b * RAD) * off;
+        put({ x, y, face: b, m: { faces: [], struts: [], r: 4, tall: 6 }, ...what }); keep(x, y, 5);
+      };
+      if (n.arms.length > 2 && w.signs) { const sign = signFor(w, n, a); if (sign.length) board(34, 8.4, { sign }); }
       if (!n.town) continue;
-      { const x = X + dx * 78 - nx * 8, y = Y + dy * 78 - ny * 8; put({ x, y, face: a.bearing, m: { faces: [], struts: [], r: 4, tall: 4 }, town: { ...n.town } }); keep(x, y, 5); }
+      board(78, 8, { town: { ...n.town } });
       for (const s of [-1, 1]) for (let d = 17, k = 0; d < 34 + n.town.size * 12; d += 11 + r.range(0, 4), k++) {
         const shop = k === 0 && n.town.size > 1, off = shop ? 10.5 : 14 + r.range(0, 4), x = X + dx * d + nx * s * off, y = Y + dy * d + ny * s * off;
         if (taken.has(cell(x, y)) || r.chance(0.12)) continue;

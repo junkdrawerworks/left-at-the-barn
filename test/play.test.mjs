@@ -86,6 +86,22 @@ for (const [w, h] of [[320, 568], [390, 844], [844, 390], [1280, 800]]) {
   for (const back of [false, true]) assert.deepEqual(await page.evaluate(back => { const b = document.getElementById('bubble'); b.hidden = false; b.className = back ? 'back' : ''; b.textContent = 'Left, straight or right? Take your time, there’s nobody behind us.'; const p = b.getBoundingClientRect(), q = document.getElementById('sign').getBoundingClientRect(), g = document.getElementById('dash')?.getBoundingClientRect(); return [p.right <= q.left, p.left >= 0, !g || p.bottom <= g.top + 1]; }, back), [true, true, true], `${back ? 'the back seat' : 'the driver'} at ${w}x${h}`);
   await page.goBack(); await page.waitForTimeout(80);
 }
+// By the road, only the boards that face the car have words on them. The rest are for whoever's coming the other way, and would send you wrong.
+const boards = await page.evaluate(async () => {
+  const [{ Scene, signFor }, { MAPS }, { makeWorld, along, bearing }, { M }] = await Promise.all(['scene', 'trips', 'world', 'trip'].map(f => import(`./js/${f}.js`))), cv = document.createElement('canvas'), s = new Scene(cv), said = [], wrong = []; let signs = 0, towns = 0, here = null;
+  s.resize(1200, 800, 1); s.c.fillText = t => said.push(t); s.mesh = function (it, ...a) { if (Math.hypot(it.x - here.x * M, it.y - here.y * M) < 90) Scene.prototype.mesh.call(this, it, ...a); }; // wide, so everything at this junction is in view, and nothing from the next one
+  for (const m of MAPS) {
+    const w = makeWorld(m.world); w.signs = 2; s.show(w, 'clear');
+    for (const n of w.nodes) for (const a of n.arms) {
+      here = n;
+      const e = w.edges[a.edge], look = (metres, out) => { const at = metres / M, p = along(e, e.a === n.id ? at : e.len - at), away = e.a === n.id === out ? 0 : 180; said.length = 0; s.render({ x: p.x * M, y: p.y * M, h: bearing(p.dx, p.dy) + away }, { t: 1 }); return [said.filter(t => /^[←↑→]/.test(t)).map(t => t.slice(2)).sort().join(), said.filter(t => /^POP/.test(t)).join()]; };
+      const mine = n.arms.length > 2 ? signFor(w, n, a).map(x => x.short).sort().join() : ''; if (mine) signs++; if (n.town) towns++;
+      for (const [metres, out, want] of [[55, false, [mine, '']], [110, false, [mine, n.town ? 'POP. ' + n.town.pop : '']], [14, true, ['', '']], [50, true, ['', '']]]) { const got = look(metres, out); if (got.join('|') !== want.join('|')) wrong.push([m.id, n.id, a.edge, metres, out ? 'leaving' : 'coming in', got, want]); }
+    }
+  }
+  return { signs, towns, wrong };
+});
+assert.ok(boards.signs > 100 && boards.towns > 50, JSON.stringify([boards.signs, boards.towns])); assert.deepEqual(boards.wrong, [], 'boards that face the other way can be read');
 // A way that isn't there, called as the car goes into the turn: the driver says so and carries on, and the drive doesn't stop.
 await page.evaluate(() => barn.go('barlow-1')); await page.tap('#go');
 const lateOne = await page.evaluate(() => {

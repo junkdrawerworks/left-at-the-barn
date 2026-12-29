@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { serve, playwright } from './serve.mjs';
 // The landmark, which one of that kind, how many metres short of it to stand, and what minute it is (for the sun).
-const AT = { barlow: ['barn', 0, 46, 700], lakes: ['light', 0, 44, 700], ridge: ['lookout', 0, 34, 700], pickett: ['silo', 0, 66, 1050], percolator: ['pump', 0, 40, 420], vesper: ['ferris', 0, 52, 1260], ...JSON.parse(process.argv[2] ?? '{}') };
+const AT = { barlow: ['barn', 0, 46, 700], lakes: ['light', 0, 34, 700], ridge: ['lookout', 0, 34, 700], pickett: ['silo', 0, 66, 1050], percolator: ['pump', 0, 40, 420], vesper: ['ferris', 0, 52, 1260], ...JSON.parse(process.argv[2] ?? '{}') };
 const site = await serve(), browser = await playwright.chromium.launch(), page = await browser.newPage();
 await page.goto(site.base + 'index.html'); await page.evaluate(() => document.fonts.ready);
 mkdirSync(new URL('../covers', import.meta.url), { recursive: true });
