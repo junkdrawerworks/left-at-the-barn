@@ -36,9 +36,11 @@ function specFor(id) {
 const inHash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; /* a broken link */ } };
 const newSeed = () => Array.from({ length: 8 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); // eight letters, always: six or fewer is one from before counties were mixed
 const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
-function nextTrip(after) { // the next one nobody's driven, looking on from here
-  const from = after ? order.indexOf(after) + 1 : 0, ring = [...order.slice(from), ...order.slice(0, from)];
-  return ring.find(id => !kept.done[id]) ?? ring.find(id => kept.done[id] !== 7) ?? null;
+// What's next in the glovebox. If they got out of the last one halfway, it's still that one. Or it's the next one along that nobody's driven, or that hasn't all
+// its stamps, and never `just`, the one they've this minute driven.
+function nextTrip(just) {
+  const { last, done } = kept, at = order.indexOf(last); if (at >= 0 && last !== just && done[last] === undefined) return last;
+  const ring = [...order.slice(at + 1), ...order.slice(0, at + 1)].filter(id => id !== just); return ring.find(id => !done[id]) ?? ring.find(id => done[id] !== 7) ?? null;
 }
 
 // ---- The first screen ----
@@ -49,7 +51,7 @@ function home() {
   T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
   $('unkept').hidden = keeping();
-  const last = kept.last, next = order.includes(last) && kept.done[last] === undefined ? last : nextTrip(last), box = $('maps'); box.replaceChildren(); // got out halfway: it's still that one
+  const next = nextTrip(), box = $('maps'); box.replaceChildren();
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
@@ -251,7 +253,7 @@ car.setHandlers({
   },
   card(b, mask, why) { // and the buttons that come with the card, by what's kept now
     const day = dayOf(b), any = b.id.match(/^any-(\d)/);
-    const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(day ? kept.last : b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
+    const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
     if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', e => pick(e, next, true))); else box.append(button('Glovebox', 'big', toHome));
     box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));
   },

@@ -51,5 +51,18 @@ const shown = page => page.evaluate(() => [...document.querySelectorAll('.map bu
   await page.waitForTimeout(500); await page.evaluate(() => barn.go('ridge-3')); await page.tap('#go'); await up(); const spot = await page.locator('[data-way=left]').boundingBox(), at = [spot.x + spot.width / 2, spot.y + spot.height / 2]; await page.touchscreen.tap(...at); assert.equal(await phase(), 'there'); await page.evaluate(() => barn.car.card()); await page.touchscreen.tap(...at); assert.deepEqual(await page.evaluate(() => [barn.car.inside.built.id, barn.car.inside.phase]), ['ridge-3', 'end']);
   await page.context().close();
 }
+{ // Next trip on the card is the one the glovebox has marked Next, and never the one they've just driven
+  const all = Object.fromEntries(['barlow', 'lakes', 'ridge', 'pickett', 'percolator', 'vesper'].flatMap(m => [1, 2, 3, 4].map(i => [`${m}-${i}`, 7]))), { 'vesper-4': _, ...most } = all;
+  const end = async (page, id, asks = 0) => { await page.evaluate(id => barn.go(id), id); await page.tap('#go'); await page.evaluate(n => { barn.car.inside.trip.asks = n; }, asks); await driveOn(page, 400); return page.innerText('#after .big'); }, at = page => page.evaluate(() => (document.getElementById('home').hidden ? barn.car.inside.built.id : 'home'));
+  const having = kept => open('', { ...PHONE, extra: `if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('${KEY}', '${JSON.stringify(kept)}'); }` });
+  for (const id of ['day', 'any-0-abc']) { // today's trip, with one in the glovebox left halfway. (Any road only ever goes on to another.)
+    const page = await having({ done: { 'barlow-1': 7 }, last: 'barlow-2', drove: 1 }); assert.match(await next(page), /The yard sale/); const says = await end(page, id); if (id === 'day') { assert.equal(says, 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-2'); } else assert.equal(says, 'Another one'); await page.context().close();
+  }
+  { const page = await having({ done: { 'barlow-1': 7 }, last: 'barlow-1', drove: 1 }); assert.equal(await end(page, 'day'), 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-2'); assert.equal(await end(page, 'barlow-2'), 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-3', 'and on along the glovebox'); await page.context().close(); }
+  { // The last of all of them, without its three stamps: there's nothing after it but itself, and that's what Again's for
+    const page = await having({ done: most, last: 'vesper-3', drove: 30 }); assert.equal(await end(page, 'vesper-4', 1), 'Glovebox'); await page.tap('#after .big'); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.match(await next(page), /The last mile home/);
+    assert.equal(await end(page, 'lakes-2'), 'Next trip', 'but after another it’s still to do'); await page.tap('#after .big'); assert.equal(await at(page), 'vesper-4'); await page.context().close();
+  }
+}
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems along the way');
 await done();
