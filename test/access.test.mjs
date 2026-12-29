@@ -37,5 +37,17 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   assert.match(await honk(), tip); await page.evaluate(() => barn.car.again()); assert.doesNotMatch(await honk(), tip); await page.reload(); await page.waitForFunction(() => window.barn); assert.doesNotMatch(await honk(), tip, 'nor another day'); await page.context().close();
 }
 
+// ---- How it works says what there is ----
+{ // On the smallest phone: the miles, No hurry, with its switch, and a way out at the bottom
+  const page = await open('', { ...PHONE, viewport: { width: 320, height: 568 }, ...having() }); await page.tap('#how'); const text = await page.innerText('#page'); assert.match(text, /The miles.*Tap them to count from here/); assert.match(text, /No hurry\s+While you’re stopped the clock waits and nobody honks/); assert.doesNotMatch(text, /keyboard/);
+  await page.getByLabel('No hurry').tap(); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('left-at-the-barn.v1')).relaxed), true); await page.evaluate(() => { const p = document.getElementById('page'); p.scrollTop = p.scrollHeight; }); const b = await page.getByText('Close', { exact: true }).boundingBox(); assert.ok(b.y > 0 && b.y + b.height <= 568 - 16, `Close is at ${b.y}`); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false);
+  await page.tap('.map .next'); assert.equal(await page.evaluate(() => barn.car.inside.trip.relaxed), true, 'before a trip’s even begun'); await page.context().close();
+}
+{ // With a keyboard, the keys too, and every one of them does what it says
+  const page = await open('', { viewport: { width: 1280, height: 800 }, ...having() }); await page.click('#how'); assert.match(await page.innerText('#page'), /arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round\. R turns the map, P is the pencil, K is the key to the map and Esc is the menu/); await page.keyboard.press('Escape');
+  await page.click('.map .next'); await page.click('#go'); await driveOn(page, 3, false); const now = () => page.evaluate(() => { const { map, trip: t } = barn.car.inside; return [t.call, t.pace, t.state, t.uturns, (map.going ?? map.view).rot, map.mode, document.getElementById('sheet-title')?.isConnected && !document.getElementById('sheet').hidden ? document.getElementById('sheet-title').textContent : '']; });
+  const does = async (key, i, want) => { await page.keyboard.press(key); assert.equal((await now())[i], want, `${key} does as it says`); }; await does('ArrowLeft', 0, 'left'); await does('ArrowUp', 0, 'straight'); await does('ArrowRight', 0, 'right'); await does('1', 1, 'easy'); await does('2', 1, 'cruise'); await does('3', 1, 'step'); await does(' ', 2, 'over'); await does('u', 3, 1); await does('r', 4, 90); await does('p', 5, 'pencil'); await does('k', 6, 'On the map'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); await does('Escape', 6, 'You have the rings'); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

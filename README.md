@@ -16,15 +16,15 @@
 
 - **Read the note, then the map.** It says where you're going and when you're due. Where you're headed is circled. On the easy ones, so is where you start. Tap the note to fold it away and see the road.
 - **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
-- **Barns, churches, grain elevators, rivers, tracks and bridges are all where the map says.** So are the curves. A water tower has its town's name on it, and the dash has a compass and the miles since the last junction.
+- **Barns, churches, grain elevators, rivers, tracks and bridges are all where the map says.** So are the curves. A water tower has its town's name on it, and the dash has a compass and the miles since the last junction. Tap the miles to count from where you are.
 - **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking, no passing the same corner twice). They don't have to come from the same drive.
 - **What wakes them:** gravel, railroad tracks taken fast, turning round, asking, being honked at, and sitting still too long. Go easy on the gravel and over the tracks. They settle again on a smooth road.
 - **Six maps, four trips each.** One's in the rain, one's in the fog, one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to.
 - **Today's trip** is the same for everyone. **Any road** makes up a new county every time.
 - **The map is paper.** Drag it, pinch it, turn it round to face the way you're going, draw on it, or put a penny where you think you are.
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
-- **No hurry**, in the menu, stops the clock while the driver waits for you.
-- On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over, U turns round and Esc is the menu.
+- **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
+- On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, P is the pencil, K is the key to the map and Esc is the menu.
 - No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
 
 ## Running it

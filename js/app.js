@@ -136,19 +136,22 @@ function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('ho
 function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
+const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.' + more, 'relaxed', car.setRelaxed);
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; return h; };
 function menu() {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
     list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again())), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome)));
     p.append(title(b.title)); if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
-    p.append(list, toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.', 'relaxed', car.setRelaxed), toggle('Sound', '', 'sound', soundOn));
+    p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn));
   });
 }
 function how() {
   open('how', p => {
-    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction.', 'The miles count from the last junction, and the map has a scale. The compass says which way you’re pointing.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it. The pencil draws. Turn the map any way up you like.']) u.append(el('li', '', t));
-    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking and passing the same corner twice all count as lost. You don’t have to get all three at once.'), l);
+    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it. The pencil draws. Turn the map any way up you like.']) u.append(el('li', '', t));
+    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking and passing the same corner twice all count as lost. You don’t have to get all three at once.'), noHurry(' It’s in the menu as well.'));
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, P is the pencil, K is the key to the map and Esc is the menu.'));
+    p.append(l);
   });
 }
 function mapKey() {
