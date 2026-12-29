@@ -141,7 +141,8 @@ function menu() {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
     list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again())), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome)));
-    p.append(title(b.title), list, toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.', 'relaxed', car.setRelaxed), toggle('Sound', '', 'sound', soundOn));
+    p.append(title(b.title)); if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
+    p.append(list, toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map.', 'relaxed', car.setRelaxed), toggle('Sound', '', 'sound', soundOn));
   });
 }
 function how() {

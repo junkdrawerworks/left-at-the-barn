@@ -4,6 +4,7 @@ export const LINES = {
   junction: ['Junction. Which way?', 'Here’s a junction. What’ll it be?', 'Coming up on something. Which way?', 'You’re the one with the map. Which way?', 'Decision time.', 'Road splits up here. Your call.', 'Well? Which way?'],
   wait: ['I’m stopped. Which way?', 'Take your time. I mean, don’t.', 'We’re just sitting here, you know.', 'I’m at the line. Any minute now.', 'It’s a map, not a novel.'],
   honk: ['He’s honking at us.', 'There’s someone behind us. He’s not happy.', 'Now we’re holding people up.'],
+  longer: ['There’s No hurry in the menu, if you’d like longer.'], // once, after the first of those there ever is
   picked: { left: 'Fine. I’m going left.', straight: 'Fine. Straight on, then.', right: 'Fine. I’m going right.' },
   noway: { left: ['There’s no left here. What else have you got?', 'Left? Into the field?'], straight: ['There’s no straight on. Left or right?', 'Can’t go straight. The road doesn’t.'], right: ['There’s no right here. What else have you got?', 'Right? That’s a ditch.'] },
   closed: ['That way’s shut. Is that on your map?', 'Road closed. Got another idea?', 'Barrier across it. Pick another.'],
@@ -21,7 +22,7 @@ export const LINES = {
   late: ['We’re late now. Just so you know.', 'Well, that’s the time gone.'],
   over: ['Take a minute. Not two.', 'I’ll stop. They might not like it back there.'],
   overRelaxed: ['Take as long as you like. I’ve got the crossword.', 'No hurry. Have a good look.', 'I’ll be here. So will the road.'], // with No hurry on, when the clock's stopped as well
-  ask: ['We don’t need to ask.', 'I’m not asking. You ask.'],
+  ask: ['We don’t need to ask. That’s six minutes. Press again if you mean it.', 'I’m not asking, you ask. That’s six minutes. Press again if you mean it.'],
   asked: ['They put an X on your map. I heard laughing.', '“You’re right here,” they said. Then they drew an X.', 'They knew exactly where we are. It’s marked.'],
   cantturn: ['Not here. Give me some road.'],
   same: ['We’ve been here before.', 'Haven’t we seen this already?', 'This looks familiar.'],

@@ -1,13 +1,13 @@
 // What's kept on this device, and nowhere else: the stamps you've earned, the days you've driven, and your settings.
 const KEY = 'left-at-the-barn.v1';
-const blank = () => ({ done: {}, days: {}, sound: true, relaxed: false, last: null, drove: 0 });
+const blank = () => ({ done: {}, days: {}, sound: true, relaxed: false, honked: false, last: null, drove: 0 });
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 function read() {
   const s = blank();
   try {
     const was = JSON.parse(localStorage.getItem(KEY)); if (!isObj(was)) return s;
     for (const k of ['done', 'days']) if (isObj(was[k])) for (const [id, v] of Object.entries(was[k])) if (Number.isInteger(v) && v >= 0 && v < 8) s[k][id] = v;
-    for (const k of ['sound', 'relaxed']) if (typeof was[k] === 'boolean') s[k] = was[k];
+    for (const k of ['sound', 'relaxed', 'honked']) if (typeof was[k] === 'boolean') s[k] = was[k];
     if (typeof was.last === 'string') s.last = was.last;
     if (Number.isInteger(was.drove) && was.drove > 0) s.drove = was.drove;
   } catch { /* nothing kept, or not allowed to look */ }

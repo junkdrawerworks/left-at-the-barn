@@ -116,6 +116,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #page { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 18px 20px 20px; background: var(--paper-2); border-radius: 12px; box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
 #page h2 { margin: 0 0 10px; } #page p { margin: 0 0 10px; } #page .list { display: grid; gap: 8px; } #page .list button { min-height: 50px; padding: 5px 16px 2px; border: 0; border-radius: 9px; background: var(--sign); color: var(--cream); font-weight: 800; font-size: 17px; text-align: left; } #page .list button.quiet { background: #e9dcb9; color: var(--ink); }
 #page label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 2px; border-top: 1px solid rgba(120, 90, 40, .22); font-weight: 700; } #page label small { display: block; font-weight: 500; font-size: 14px; line-height: 1.28; color: var(--soft); } #page input { width: 24px; height: 24px; accent-color: var(--sign); flex: none; }
+#page .list + label { margin-top: 10px; border: 0; }
+#page .said { padding: 7px 13px 5px; border-radius: 13px 13px 13px 3px; background: #fffdf5; box-shadow: 0 0 0 1px var(--edge); font-weight: 600; line-height: 1.28; } .said small { display: block; font-size: 13px; font-weight: 500; color: var(--soft); }
 #page ul { margin: 0 0 12px; padding: 0 0 0 20px; } #page li { margin: 5px 0; }
 .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-bottom: 14px; font-size: 15px; font-weight: 600; line-height: 1.15; } .keys div { display: flex; align-items: center; gap: 9px; min-height: 38px; } .keys canvas { width: 40px; height: 34px; flex: none; border-radius: 5px; box-shadow: 0 0 0 1px rgba(47, 42, 38, .18); }
 
@@ -143,7 +145,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
   #sign, #bubble { top: calc(57px + var(--top)); } #sign { padding: 5px 10px 2px 8px; font-size: 14px; } #sign div { min-height: 20px; } #sign svg.r { width: 20px; height: 18px; }
 }
 @media (max-width: 379px) { #calls button { gap: 4px; } #calls svg { width: 23px; } }
-@media (max-width: 339px) { #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
+@media (max-width: 339px) { #bubble:not([hidden], .tucked) + #chip { display: none; } #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
 @media (max-width: 359px) { .dial small { letter-spacing: -.02em; } .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 5px; } #calls button { font-size: 15px; } #gears button { padding: 3px 6px 0; font-size: 13px; } #over, #round { max-width: 50px; } #gears > #ask { width: 59px; padding-inline: 1px; } #pace button { padding: 3px 2px 0; font-size: 12.5px; } }
 @media (min-width: 900px) { .hero { height: 400px; } }

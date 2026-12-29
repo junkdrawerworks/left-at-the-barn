@@ -5,7 +5,7 @@ import { PaperMap, FACES } from './map.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict } from './lines.js';
-import { STAMPS, stamp, bits, kept } from './store.js';
+import { STAMPS, stamp, bits, kept, keep } from './store.js';
 import * as sound from './sound.js';
 
 const $ = id => document.getElementById(id), car = $('car'), hex = c => (Array.isArray(c) ? `rgb(${c.map(v => Math.round(v)).join()})` : c);
@@ -15,7 +15,7 @@ const times = n => ['', 'once', 'twice'][n] ?? n + ' times';
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, changed = -Infinity;
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, cost = 0, frames = 0, sharp = 2, most = 2, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, changed = -Infinity, last = '';
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -39,7 +39,7 @@ export function again() { const { strokes } = map.copy; if (phase === 'end') fir
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
-  tidy(); changed = performance.now();
+  tidy(); changed = performance.now(); last = '';
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
@@ -71,10 +71,12 @@ async function screenOn(v) {
 }
 
 // ---- The driver, and the back seat ----
-function say(text, { back = false, hold = false, tip = '', secs = 0 } = {}) {
-  const b = $('bubble'); b.hidden = true; $('chip').hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat();
-  spoke = { hold, tip, left: secs || (hold ? 1.2 : 2.2) + text.length * 0.045 };
+function say(text, { back = false, hold = false, tip = '', secs = 0, then = '' } = {}) {
+  const b = $('bubble'); b.hidden = true; b.textContent = text; b.className = back ? 'back' : ''; void b.offsetWidth; b.hidden = false; seat(); $('chip').hidden = hold || !unanswered(); if (!back) last = text;
+  spoke = { hold, tip, then, left: (secs || (hold ? 1.2 : 2.2) + text.length * 0.045) * (trip.relaxed ? 2 : 1) };
 }
+export const lastSaid = () => last;
+const unanswered = () => phase === 'drive' && trip.asked && !trip.call; // the driver's asked which way, and still doesn't know: whatever else is said, that's still up by the mirror
 // Asked, and long enough ago to have been read: it gets out of the road's way, up by the mirror. The words stay in the page for a screen reader, which has no need to hear them twice.
 function tuck() { $('bubble').classList.add('tucked'); $('chip').hidden = false; }
 // Beside the signpost and clear of the dash. On a narrow phone it goes under the sign, or in smaller writing, when there isn't the room.
@@ -86,9 +88,9 @@ function seat() {
   const words = document.createRange(), at = getComputedStyle(b), k = b.getBoundingClientRect().width / b.offsetWidth || 1; words.selectNodeContents(b);
   b.style.width = `${Math.ceil(Math.max(...[...words.getClientRects()].map(r => r.width / k)) + parseFloat(at.paddingLeft) + parseFloat(at.paddingRight)) + 1}px`;
 }
-function hush() { spoke = null; $('bubble').hidden = $('chip').hidden = true; }
+function hush() { spoke = null; $('bubble').hidden = true; $('chip').hidden = !unanswered(); }
 const once = k => !told.has(k) && told.add(k);
-const free = () => !spoke?.hold && !spoke?.tip; // nothing's being said that small talk oughtn't to cut across: a question, or something there is to know
+const free = () => !unanswered() && !spoke?.tip; // nothing small talk oughtn't to cut across: a question, or something there is to know
 // The first time out there are a few things to know, each said once, when there's one to look at, and one at a time.
 function teach() {
   const rail = trip.far('rail'), tell = (tip, text, secs) => { tips.delete(tip); say(text, { tip, secs }); }; if (!tips.size || !free() || trip.spin) return;
@@ -109,7 +111,7 @@ function heard(e) {
       say(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
     case 'going': say(LINES.going[e.way]); break;
     case 'wait': if (kept.relaxed) say('No hurry. Which way?', { hold: true }); else say(line(LINES.wait), { hold: true }); break;
-    case 'honk': sound.honk(); flashAt = trip.t; say(line(LINES.honk), { hold: true }); break;
+    case 'honk': sound.honk(); flashAt = trip.t; say(line(LINES.honk), { hold: true, then: kept.honked ? '' : line(LINES.longer) }); break;
     case 'picked': say(LINES.picked[e.way]); calls(); break;
     case 'turned': {
       count('the junction'); calls();
@@ -132,29 +134,30 @@ function heard(e) {
 // ---- Buttons ----
 export function call(way) {
   if (phase !== 'drive') return;
-  sound.wake(); const same = trip.call === way && !trip.asked;
+  nevermind(); sound.wake(); const same = trip.call === way && !trip.asked;
   if (same) trip.call = null; else trip.say(way);
   sound.tick(true); $('calls').classList.remove('asking'); if (spoke?.hold) hush(); calls();
 }
 function calls() {
   if (asking === 2 && trip.state !== 'over') unsure(); // told to go on, so nobody's stopping to ask
-  for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (trip.call || !trip.asked) $('calls').classList.remove('asking');
+  for (const b of $('calls').children) b.setAttribute('aria-pressed', trip.call === b.dataset.way); $('over').textContent = trip.state === 'over' ? 'Drive on' : 'Pull over'; $('over').setAttribute('aria-pressed', trip.state === 'over'); if (!unanswered()) { $('calls').classList.remove('asking'); $('chip').hidden = true; }
 }
-export function pace(p) { trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
+export function pace(p) { nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
-export function over() { if (phase !== 'drive') return; if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
-export function round() { if (phase !== 'drive' || trip.spin) return; if (trip.uturn()) cars = []; else say(line(LINES.cantturn)); // whoever was coming is behind you now
+export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); hush(); } else { trip.pullOver(); say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
+export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else say(line(LINES.cantturn)); // whoever was coming is behind you now
   $('calls').classList.remove('asking'); calls(); $('round').disabled = !trip.canTurn(); }
 export function ask() { // it costs six minutes, so it takes two taps
   if (phase !== 'drive' || asking === 2) return;
-  if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); if (!spoke?.hold) say(line(LINES.ask)); clearTimeout(sureT); sureT = setTimeout(unsure, 4000); return; }
+  if (!asking) { asking = 1; $('ask').textContent = 'Sure? 6 min'; $('ask').classList.add('sure'); say(line(LINES.ask)); clearTimeout(sureT); if (!trip.relaxed) sureT = setTimeout(unsure, 8000); return; }
   clearTimeout(sureT); asking = 2; $('ask').textContent = 'Asking…'; if (trip.state !== 'over') trip.pullOver(); calls();
 }
+const nevermind = () => { if (asking === 1) unsure(); }; // pressed anything else instead
 function unsure() { asking = 0; $('ask').textContent = 'Ask'; $('ask').classList.remove('sure'); }
-export function zeroMiles() { if (phase === 'drive') { count('you tapped'); sound.tick(false); dials(true); } }
+export function zeroMiles() { if (phase === 'drive') { nevermind(); count('you tapped'); sound.tick(false); dials(true); } }
 function count(from) { zero = trip.miles; $('since').textContent = 'since ' + from; } // the miles on the dial, from here on
 export function tool(mode) { map.mode = mode; $('map').classList.toggle('pencil', mode === 'pencil'); car.querySelector('[data-tool=pencil]').setAttribute('aria-pressed', mode === 'pencil'); car.querySelector('[data-tool=rub]').hidden = mode !== 'pencil' || !map.copy?.strokes.length; }
-export function useTool(t) { if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
+export function useTool(t) { nevermind(); if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
 function tapped(kind, at, px) {
   if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
   if (!settled()) return; const p = map.copy.penny, q = p && map.toScreen(...p);
@@ -235,7 +238,7 @@ function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = 
 // ---- The loop ----
 function start() { stop(); was = performance.now(); paused = false; map.enabled = true; raf = requestAnimationFrame(frame); }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
-export function pause(v) { if (!built || paused === v) return; paused = v; if (v) sound.quiet(); else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
+export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) sound.quiet(); else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
@@ -257,11 +260,12 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (phase !== 'drive') return;
   jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs();
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); for (const e of trip.take()) heard(e); unsure(); }
-  if (spoke && (spoke.left -= dt) < 0) { if (!spoke.hold || trip.call || !trip.asked) hush(); else if ($('chip').hidden) tuck(); }
+  if (spoke && (spoke.left -= dt) < 0) { if (spoke.then) { say(spoke.then, { hold: true }); keep({ honked: true }); } /* the first honk there's ever been */ else if (!spoke.hold || !unanswered()) hush(); else if ($('chip').hidden) tuck(); }
   teach();
   if (trip.rough && trip.e.id === built.setup.first && trip.t > 4 && !spoke && !tips.has('gravel') && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
   if (trip.spare < 0 && !spoke?.tip && once('late')) say(line(LINES.late));
-  if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
+  if (trip.awake && trip.relaxed && !trip.v) nagAt = Math.max(nagAt, trip.t + 3); // stopped, with no hurry: they let you read
+  else if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.nap > 40 && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper); } // when they're stirring it stops, and it's worth hearing that it has
   const turns = Math.floor((trip.t + idle) * WIPERS / Math.PI); if (turns !== swept) { swept = turns; if (LOOKS[built.look].rain && !moving.matches) sound.wipe(); }
   const blink = (trip.call === 'left' || trip.call === 'right') && trip.asked && !trip.spin; car.dataset.blink = blink ? trip.call : '';

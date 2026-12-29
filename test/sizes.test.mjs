@@ -57,7 +57,7 @@ for (const [w, h, ids] of [[1280, 800], [390, 844, /barlow|lakes|vesper/]]) { //
 }
 { // Half a mile of road on the narrowest phone, with the widest signposts: what's said keeps off the sign and off the dash
   const page = await phone(320, 568), wrong = await page.evaluate(async ids => {
-    const { LINES } = await import('./js/lines.js'), { M } = await import('./js/trip.js'), $ = id => document.getElementById(id), box = id => $(id).getBoundingClientRect(), out = [], seen = new Set(), lines = [...LINES.junction, ...LINES.noway.left, ...LINES.closed, ...LINES.honk, 'Junction. Which way? Left, straight or right, down there.'].sort((a, b) => b.length - a.length).slice(0, 6);
+    const { LINES } = await import('./js/lines.js'), { M } = await import('./js/trip.js'), $ = id => document.getElementById(id), box = id => $(id).getBoundingClientRect(), out = [], seen = new Set(), lines = [...LINES.junction, ...LINES.noway.left, ...LINES.closed, ...LINES.honk, ...LINES.longer, ...LINES.ask, 'Junction. Which way? Left, straight or right, down there.'].sort((a, b) => b.length - a.length).slice(0, 9);
     for (const id of ids) {
       barn.go(id); barn.car.setOff(); const I = barn.car.inside, t = I.trip, { w } = I.built; I.stop();
       for (const n of w.nodes) for (const a of n.arms) {
