@@ -8,7 +8,7 @@
 // fingerprint of every file in SHELL: change any of them and test/offline.test.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
 const CACHE = 'left-at-the-barn-v1'; // bump the number when the file list changes
-const FILES = '06f06cd0'; // test/offline.test.mjs checks this
+const FILES = '9a351455'; // test/offline.test.mjs checks this
 const SHELL = [
   './', 'index.html', 'icon.svg', 'manifest.webmanifest',
   'css/app.css',

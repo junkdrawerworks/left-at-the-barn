@@ -209,6 +209,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); for (const e of trip.take()) heard(e); unsure(); }
   if (spoke && !(spoke.hold && !trip.call && trip.asked) && (spoke.left -= dt) < 0) hush();
   if (coach === 1 && trip.t > 5 && once('coach')) say('Watch for things that are on the map. Barns, churches, water towers.', { secs: 5 });
+  if (trip.rough && trip.e.id === built.setup.first && trip.t > (coach === 1 ? 5 : 4) && !spoke && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
   if (trip.clock > trip.due && once('late')) say(line(LINES.late));
   if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (!spoke?.hold) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper, trip.nap > 40 ? 1 : 0.5); }

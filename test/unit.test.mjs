@@ -139,6 +139,10 @@ test('turning round comes back the way it came, and costs a stamp', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const at = t.spot(0), left = t.left; assert.ok(t.uturn()); until(t, t => !t.spin, 5); const now = t.spot(0);
   assert.ok(Math.hypot(at[0] - now[0], at[1] - now[1]) < 0.02); assert.ok(Math.abs(left + t.left - t.e.len * 135) < 1); assert.equal(t.stamps.way, false);
 });
+test('what’s behind the car when it sets off isn’t driven over', () => {
+  const said = spec => { const b = buildTrip(spec), t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; t.go(); t.tick(1 / 30); assert.deepEqual([t.take().map(e => e.type), t.nap, t.rough], [[], 100, first.cls === 'gravel'], spec.id); return first.crossings.length > 0 && spec.nod; };
+  const met = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...days('2027-01-03', 366).filter((_, i) => i % 7 === 0).map(daySpec), ...days('2026-12-29', 21).map(daySpec)].filter(said).length; assert.ok(met > 8, `there are some to get wrong (${met})`);
+});
 test('it can’t turn round again until it’s round', () => {
   const { t } = start(); until(t, t => t.miles > 0.5); const nap = t.nap; assert.ok(t.uturn()); assert.equal(t.canTurn(), false); assert.equal(t.uturn(), false); assert.deepEqual([t.uturns, t.nap], [1, nap - 8]); until(t, t => !t.spin && t.canTurn(), 5);
 });

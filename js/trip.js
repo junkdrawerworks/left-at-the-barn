@@ -21,7 +21,8 @@ export class Trip {
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.calm = 0; this.stirred = false;
     this.miles = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
     this.nodes = behind > 0.3 ? [] : [from]; // somebody who slept through the last junction can't be blamed for it
-    this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.passed = 0; this.rough = false; this.calls = 0;
+    this.track = [this.spot(0)]; this.events = []; this.spin = 0; this.calls = 0;
+    this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
   }
   get node() { return this.dir > 0 ? this.e.b : this.e.a; }
   get left() { return (this.e.len - this.s) * M; } // metres to the end of this road
