@@ -5,6 +5,7 @@
   color-scheme: light;
   --sign: #24664f; --sign-hi: #2f7d61; --paper: #f5ecd4; --paper-2: #fbf5e4; --edge: #d9c9a0; --ink: #2f2a26; --soft: #6b5f52; --red: #c8341f; --yellow: #f2c230; --vinyl: #2a2725; --vinyl-2: #3a3532; --lap: #40506a; --cream: #fff8e2;
   --hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --ring: 0 0 transparent; /* what goes behind a ring in the car, under each button's own shadows */
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -64,7 +65,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #view { position: absolute; inset: 0 0 46px; width: 100%; height: calc(100% - 46px); }
 #mirror { position: absolute; left: 50%; top: calc(7px + var(--top)); width: 132px; height: 46px; margin-left: -66px; border-radius: 17px; box-shadow: 0 0 0 3px #1e1b1a, 0 0 0 4.5px #5c5550, 0 5px 10px rgba(0, 0, 0, .35); background: #1e1b1a; }
 #mirror::before { content: ''; }
-.knob { position: absolute; top: calc(8px + var(--top)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(42, 39, 37, .72); color: var(--cream); } .knob svg { width: 23px; height: 23px; }
+.knob { position: absolute; top: calc(8px + var(--top)); width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(42, 39, 37, .72); color: var(--cream); box-shadow: var(--ring); } .knob svg { width: 23px; height: 23px; }
 #menu { left: max(10px, var(--left)); } #sound { right: 10px; } #sound .mute { display: none; } #sound[aria-pressed=false] .mute { display: inline; } #sound[aria-pressed=false] .waves { display: none; }
 #bubble { --at: max(12px, var(--left)); position: absolute; left: var(--at); top: calc(63px + var(--top)); max-width: min(62%, 330px, 100% - var(--sign-w, 0px) - var(--at) - 12px); margin: 0; padding: 7px 12px 6px; background: var(--cream); border-radius: 13px 13px 13px 3px; font-size: 15.5px; line-height: 1.22; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .3); animation: pop .16s ease-out; text-wrap: balance; }
 #bubble.back { left: auto; right: calc(12px + var(--sign-w, 0px)); border-radius: 13px 13px 3px 13px; background: #ffe2d8; font-family: var(--hand); font-size: 18px; }
@@ -75,29 +76,32 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #sign { position: absolute; right: 9px; top: calc(63px + var(--top)); padding: 7px 11px 4px 9px; background: var(--sign); color: var(--cream); border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--sign), inset 0 0 0 3px var(--cream), 0 3px 9px rgba(0, 0, 0, .35); font-weight: 800; font-size: 15px; line-height: 1.1; animation: pop .16s ease-out; }
 #sign .t { display: block; font-size: 1.1em; padding: 2px 0 3px; } #sign div { display: flex; align-items: center; gap: 6px; min-height: 23px; } #sign svg.a { width: 17px; height: 17px; flex: none; } #sign .n { padding-top: 2px; } #sign .m { margin-left: auto; padding: 2px 0 0 5px; font-weight: 600; } #sign svg.r { width: 23px; height: 21px; flex: none; }
 #dash { position: absolute; left: 0; right: 0; bottom: 0; height: 52px; display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: stretch; gap: 7px; padding: 7px 10px 5px max(10px, var(--left)); background: linear-gradient(180deg, #4a4440, var(--vinyl) 22%, #211e1d); border-radius: 15px 15px 0 0 / 8px 8px 0 0; box-shadow: 0 -2px 6px rgba(0, 0, 0, .3); }
-.dial { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 0 4px; border: 0; border-radius: 7px; background: #171514; color: #ffd98a; box-shadow: inset 0 1px 4px #000, 0 1px 0 rgba(255, 255, 255, .09); line-height: 1; }
+.dial { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 0 4px; border: 0; border-radius: 7px; background: #171514; color: #ffd98a; box-shadow: var(--ring), inset 0 1px 4px #000, 0 1px 0 rgba(255, 255, 255, .09); line-height: 1; }
 .dial b { font-size: 18.5px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .03em; padding-top: 3px; } .dial small { font-size: 11px; font-weight: 600; color: #cfc4b0; white-space: nowrap; padding-top: 1px; }
 .late b, .late small { color: #ff8f78; }
 #ball canvas { width: 100%; height: 100%; border-radius: 7px; } #ball.none { opacity: .45; } #ball { padding: 0; overflow: hidden; }
 #lap { position: relative; min-height: 0; background: var(--lap); background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, .035) 0 1.5px, transparent 1.5px 4px), repeating-linear-gradient(-45deg, rgba(0, 0, 0, .06) 0 1.5px, transparent 1.5px 4px); }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } #map:active { cursor: grabbing; } #map.pencil { cursor: crosshair; }
-#map:focus-visible { outline-offset: -4px; }
-#tools { position: absolute; right: calc(7px + var(--right)); bottom: 8px; display: flex; flex-direction: column; gap: 7px; } #tools button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(42, 39, 37, .8); color: var(--cream); box-shadow: 0 1px 5px rgba(0, 0, 0, .3); } #tools svg { width: 23px; height: 23px; } #tools [aria-pressed=true] { background: var(--yellow); color: var(--ink); }
+#aim { display: none; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1.5px #171412, inset 0 0 0 4.5px var(--cream), inset 0 0 0 6px #171412; } #map:focus-visible { outline: none; } #map:focus-visible + #aim { display: block; } /* round the map, over the paper */
+#tools { position: absolute; right: calc(7px + var(--right)); bottom: 8px; display: flex; flex-direction: column; gap: 7px; } #tools button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(42, 39, 37, .8); color: var(--cream); box-shadow: var(--ring), 0 1px 5px rgba(0, 0, 0, .3); } #tools svg { width: 23px; height: 23px; } #tools [aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 #tools [data-tool=rub] { position: absolute; right: 51px; top: 51px; } /* beside the pencil, so nothing moves when it comes and goes */
 #controls { padding: 8px 10px calc(8px + var(--foot)) max(10px, var(--left)); display: grid; gap: 8px; background: linear-gradient(180deg, #3a3532, var(--vinyl) 14px); box-shadow: 0 -2px 7px rgba(0, 0, 0, .35); }
 #calls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-#calls button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 60px; padding: 3px 4px 0; border: 0; border-radius: 11px; background: var(--sign); color: var(--cream); font-size: 17px; font-weight: 800; box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 3px 0 #133d2f; } #calls svg { width: 27px; height: 27px; margin-top: -3px; }
-#calls button:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 1px 0 #133d2f; }
-#calls [aria-pressed=true] { background: var(--yellow); color: var(--ink); box-shadow: inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
+#calls button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 60px; padding: 3px 4px 0; border: 0; border-radius: 11px; background: var(--sign); color: var(--cream); font-size: 17px; font-weight: 800; box-shadow: var(--ring), inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 3px 0 #133d2f; } #calls svg { width: 27px; height: 27px; margin-top: -3px; }
+#calls button:active { transform: translateY(2px); box-shadow: var(--ring), inset 0 0 0 2px var(--sign), inset 0 0 0 3.5px rgba(255, 248, 226, .85), 0 1px 0 #133d2f; }
+#calls [aria-pressed=true] { background: var(--yellow); color: var(--ink); box-shadow: var(--ring), inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
 #car[data-blink=left]:not(.lit) [data-way=left] svg, #car[data-blink=right]:not(.lit) [data-way=right] svg { opacity: .22; }
 #calls.asking button[aria-pressed=false] { animation: ask 1s ease-in-out infinite; } @keyframes ask { 50% { background: var(--sign-hi); } }
-#gears { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; } #gears button { min-height: 44px; padding: 3px 9px 0; border: 0; background: var(--vinyl-2); color: #efe5d0; font-size: 14px; font-weight: 700; line-height: 1.05; border-radius: 9px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+#gears { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; } #gears button { min-height: 44px; padding: 3px 9px 0; border: 0; background: var(--vinyl-2); color: #efe5d0; font-size: 14px; font-weight: 700; line-height: 1.05; border-radius: 9px; box-shadow: var(--ring), inset 0 1px 0 rgba(255, 255, 255, .08); }
 #gears [aria-disabled=true] { opacity: .4; } #gears > button.sure, #gears > button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 #over, #round { max-width: 58px; } #gears > #ask { width: 70px; padding-inline: 3px; } /* room for “Asking…”, so the rest stay where they are */
 #pace { display: grid; grid-template-columns: 1fr 1.14fr 1.1fr; border-radius: 9px; background: #171514; padding: 3px; gap: 2px; } #pace button { min-height: 38px; padding: 3px 2px 0; background: none; box-shadow: none; border-radius: 7px; font-size: 13.5px; } #pace [aria-pressed=true] { background: #5d554e; color: #fff8e2; }
-#go, .big { min-height: 60px; padding: 4px 18px 0; border: 0; border-radius: 11px; background: var(--yellow); color: var(--ink); font-size: 20px; font-weight: 800; box-shadow: inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
+#go, .big { min-height: 60px; padding: 4px 18px 0; border: 0; border-radius: 11px; background: var(--yellow); color: var(--ink); font-size: 20px; font-weight: 800; box-shadow: var(--ring), inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 3px 0 #8a6a0c; }
 #go { min-height: 88px; font-size: 23px; }
-#after { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; }
+#after { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; box-shadow: var(--ring); }
+
+/* On paper the ring's blue. In the car it's over anything from the sky to the dash, so it's cream with a dark line either side. */
+#car :focus-visible { outline-color: var(--cream); --ring: 0 0 0 6.5px #171412; } #car :is(#note, #end) :focus-visible { outline-color: #1f6fd1; --ring: 0 0 transparent; } #pace :focus-visible { outline-offset: -2px; } #fold:focus-visible { outline-offset: -4px; }
 
 /* A note on the dashboard, and the end of a trip */
 #note, #end { --in: max(13px, var(--left)); position: absolute; left: calc(50% + (var(--in) - 13px) / 2); bottom: 60px; transform: translateX(-50%) rotate(-.7deg); width: min(100% - var(--in) - 13px, 430px); max-height: calc(100% - 122px - var(--top)); overflow: auto; padding: 11px 16px 10px; background: #fffbe9; background-image: repeating-linear-gradient(transparent 0 23px, rgba(80, 130, 170, .2) 23px 24px); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); font: 400 18px/24px var(--hand); }
@@ -151,3 +155,8 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 5px; } #calls button { font-size: 15px; } #gears button { padding: 3px 6px 0; font-size: 13px; } #over, #round { max-width: 50px; } #gears > #ask { width: 59px; padding-inline: 1px; } #pace button { padding: 3px 2px 0; font-size: 12.5px; } }
 @media (min-width: 900px) { .hero { height: 400px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } #calls [data-way] svg { opacity: 1 !important; } }
+/* High contrast paints everything in its own few colours and leaves out the shadows, so buttons get an edge, and one that's been pressed is filled in */
+@media (forced-colors: active) {
+  button { border: 1px solid ButtonText !important; } #car button:is([aria-pressed=true], .sure) { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; outline-color: Highlight; } #pace [aria-pressed=true]:focus-visible { outline: 2px solid HighlightText !important; outline-offset: -4px; } #car [aria-disabled=true] { opacity: 1; color: GrayText; border-color: GrayText !important; }
+  #aim { outline: 3px solid Highlight; outline-offset: -4px; } #page { border: 1px solid; }
+}

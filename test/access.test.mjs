@@ -67,5 +67,19 @@ const tick = (page, secs) => page.evaluate(secs => { barn.car.inside.stop(); for
   await driveOn(page, 300); assert.equal(await on(), 'end-title'); await settled(page); await press('Tab'); assert.equal(await on(), 'best'); await press('Enter'); assert.equal(await on(), 'key'); assert.match(await page.evaluate(() => document.activeElement.textContent), /A good way/); await press('Tab'); assert.equal(await on(), 'map'); await page.context().close();
 }
 
+// ---- You can see where you are, and what's pressed ----
+{ // In the car the ring's cream with a dark line either side. On paper it's blue.
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, ...having() }), ring = sel => page.evaluate(sel => { const e = document.querySelector(sel); e.focus(); const s = getComputedStyle(e); return [e.matches(':focus-visible') && s.outlineStyle, s.outlineColor, /rgb\(23, 20, 18\) 0px 0px 0px 6\.5px/.test(s.boxShadow)]; }, sel), cream = ['solid', 'rgb(255, 248, 226)', true], blue = ['solid', 'rgb(31, 111, 209)', false];
+  await page.keyboard.press('Shift'); for (const s of ['#menu', '#sound', '#go', '[data-tool=turn]', '[data-tool=key]']) assert.deepEqual(await ring(s), cream, s); assert.deepEqual(await ring('#fold'), blue);
+  await page.focus('#map'); assert.equal(await page.isVisible('#aim'), true); assert.match(await page.evaluate(() => getComputedStyle(document.getElementById('aim')).boxShadow), /rgb\(23, 20, 18\).*rgb\(255, 248, 226\).*rgb\(23, 20, 18\)/); await page.focus('#go'); assert.equal(await page.isVisible('#aim'), false);
+  await settled(page); await page.keyboard.press('Enter'); await settled(page); await page.evaluate(() => { barn.car.call('right'); barn.car.over(); }); for (const s of ['#trip', '[data-way=left]', '[data-way=right]', '[data-pace=easy]', '[data-pace=cruise]', '#over', '#round', '#ask']) assert.deepEqual((await ring(s)).slice(0, s.includes('pace') ? 2 : 3), s.includes('pace') ? cream.slice(0, 2) : cream, s);
+  await page.evaluate(() => barn.car.over()); await driveOn(page, 300); assert.deepEqual(await ring('#best'), blue); assert.deepEqual(await ring('#after .big'), cream); await page.context().close();
+}
+{ // In high contrast a button that's pressed looks it, and every button has an edge
+  const page = await open('#barlow-1', { viewport: { width: 390, height: 844 }, forcedColors: 'active', ...having() }); await page.click('#go'); await settled(page); await page.evaluate(() => { barn.car.call('right'); barn.car.over(); barn.car.ask(); });
+  const look = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#calls button, #gears button')].map(b => { const s = getComputedStyle(b); return [b.dataset.way ?? b.dataset.pace ?? b.id, [s.backgroundColor, s.color, s.borderTopWidth]]; })));
+  for (const [on, off] of [['right', 'left'], ['cruise', 'easy'], ['over', 'left'], ['ask', 'left']]) { assert.notEqual(look[on][0], look[off][0], `${on} and ${off}`); assert.notEqual(look[on][0], look[on][1]); } for (const [k, v] of Object.entries(look)) assert.equal(v[2], '1px', k); await page.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();
