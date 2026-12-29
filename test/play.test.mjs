@@ -1,6 +1,6 @@
 // Plays the game in Chromium through the real page:  node test/play.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { base, page, problems, cdp, done, driveOn, settled } from './site.mjs';
+import { base, open, page, problems, cdp, done, driveOn, settled } from './site.mjs';
 
 // ---- Driving it, with a finger ----
 const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
@@ -237,6 +237,26 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
     const now = await first(); for (const k in fresh) assert.deepEqual(now[k], fresh[k], `left while ${doing} (${how}): the next trip isn't a clean start`); await out();
   }
 }
+// ---- The card at the end ----
+// One drive of `id`, and what the card made of it. `went` is what's gone wrong by the time they get there: the clock, who woke, a turn round.
+const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }, having = kept => ({ ...PHONE, extra: `localStorage.getItem('left-at-the-barn.v1') ?? localStorage.setItem('left-at-the-barn.v1', ${JSON.stringify(JSON.stringify({ drove: 3, ...kept }))})` });
+const card = async (page, went = {}) => {
+  await settled(page); await page.tap('#go'); await page.evaluate(went => { barn.car.inside.stop(); Object.assign(barn.car.inside.trip, went); }, went); await driveOn(page, 400);
+  return page.evaluate(() => ({ head: document.getElementById('end-title').textContent, stamps: [...document.querySelectorAll('#end .book > div')].map(d => { const c = getComputedStyle(d.querySelector('svg')); return `${d.className || 'none'} ${c.animationName === 'none' ? c.opacity : 'lands'}`; }), said: [...document.querySelectorAll('#end .book > div')].map(d => d.textContent), next: document.querySelector('#after .big').textContent }));
+};
+const LATE = { clock: 2000 }, WOKE = { woke: 1, woken: ['honk'] }, NOW = 'has lands', WAS = 'before 0.45', NOT = 'none 1';
+{ // A stamp from another drive is still there, faded, over what happened this time. The one that makes it three gets a word, and the chime
+  const page = await open('#barlow-1', having({ done: { 'barlow-1': 5 } })); await page.evaluate(() => { const set = AudioParam.prototype.setValueAtTime; window.rung = 0; AudioParam.prototype.setValueAtTime = function (v, t) { if (v === 1047) window.rung++; return set.call(this, v, t); }; }); // the top note of the chime
+  const rung = async () => { await page.waitForTimeout(1900); return page.evaluate(() => window.rung); };
+  let c = await card(page, LATE); assert.deepEqual([c.head, c.stamps], ['That’s all three now.', [WAS, NOW, NOW]]); assert.match(c.said[0], /^Late by \d+ minutes\(earned before\)$/); assert.ok(!/before/.test(c.said[1] + c.said[2])); assert.equal(await rung(), 1, 'the chime');
+  await page.tap('#after .plain'); c = await card(page, LATE); assert.deepEqual([c.head, c.stamps], ['Quietly done.', [WAS, NOW, NOW]], 'and it’s only said the once'); assert.equal(await rung(), 1);
+  await page.evaluate(() => barn.go('barlow-2', true)); c = await card(page, { ...LATE, ...WOKE }); assert.deepEqual([c.head, c.stamps], ['You got there.', [NOT, NOT, NOW]], 'nothing from any other trip'); await page.tap('#after .plain'); c = await card(page, { ...LATE, uturns: 1 }); assert.deepEqual([c.head, c.stamps], ['Quietly done.', [NOT, NOW, WAS]], 'and two isn’t three');
+  await page.evaluate(() => barn.go('any-0-again', true)); await card(page); await page.tap('#after .plain:not(:last-child)'); c = await card(page, LATE); assert.deepEqual(c.stamps, [NOT, NOW, NOW], 'nothing’s kept of any road'); await page.context().close();
+}
+{ // It's the same for a day's trip
+  const page = await open('#day-2027-01-05', { ...having({ days: { '2027-01-05': 3 }, done: { 'barlow-1': 7 } }), at: '2027-01-05T10:00:00' }), c = await card(page, WOKE); assert.deepEqual([c.head, c.stamps], ['That’s all three now.', [NOW, WAS, NOW]]); await page.context().close();
+}
+
 // Getting out halfway leaves it as the next one.
 await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await page.goBack(); await page.waitForTimeout(100);
 assert.match(await page.locator('.map .next').innerText(), /A pie in Eastwick/);
