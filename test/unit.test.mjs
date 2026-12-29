@@ -11,6 +11,7 @@ import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
 import { Scene, LOOKS, dress } from '../js/scene.js';
+import { specs, print } from './prints.mjs';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix: true }))].map(makeWorld);
@@ -25,6 +26,23 @@ test('the same seed is the same county, now and on every phone', () => {
   const print = worlds.map(w => createHash('sha1').update(JSON.stringify(w)).digest('hex').slice(0, 10)).join('\n') + '\n';
   // A change to how counties are laid out changes every set trip and every shared link. If that's meant, write this file again.
   assert.equal(print, readFileSync(new URL('worlds.txt', import.meta.url), 'utf8'), 'the counties have changed (test/worlds.txt)');
+});
+
+test('everybody has the trips they had: the set ones, the days and the ones people have shared', () => {
+  const was = readFileSync(new URL('trips.txt', import.meta.url), 'utf8').trim().split('\n'), now = specs().map(s => print(trip(s))), other = now.filter((l, i) => l !== was[i]).map(l => l.split(' ')[0]); assert.equal(was.length, now.length);
+  assert.equal(other.length, 0, `${other.length} of ${now.length} aren’t the trips they were (${other.slice(0, 6).join(', ')}${other.length > 6 ? ' and more' : ''}). That changes today’s trip and links people have shared: two people could be on different ones until they both have the new version. If it’s meant, node test/prints.mjs writes test/trips.txt again.`);
+});
+test('and each map’s as it says on the front', () => {
+  const says = {
+    barlow: [/Nice day, dry roads, and signs at every junction/, b => b.look === 'clear' && b.signs === 2],
+    lakes: [/It’s raining, and nobody can see the lakes/, b => b.look === 'rain' && b.w.lakes.length === 2],
+    ridge: [/Fog and gravel.*the lookout/, b => b.look === 'fog' && b.w.edges.filter(e => e.cls === 'gravel').length >= b.w.edges.length / 4 && b.w.marks.some(m => m.kind === 'lookout')],
+    pickett: [/from 1958\. Roads have closed since, they’ve built one, and not everything beside them is still standing/, b => b.copy.edition === '1958' && b.w.edges.filter(e => e.closed).length > 1 && b.w.edges.filter(e => e.unmapped).length === 1 && b.w.marks.some(m => m.gone)],
+    percolator: [/Early start\. The coffee went on the map/, b => b.look === 'morning' && b.copy.wear.coffee.length > 0],
+    vesper: [/After dark, on a map that’s coming apart at the folds\. Hardly any signs/, b => b.look === 'night' && b.copy.wear.worn && b.signs === 0],
+  };
+  assert.deepEqual(MAPS.map(m => m.id), Object.keys(says));
+  for (const m of MAPS) { const [blurb, so] = says[m.id]; assert.match(m.blurb, blurb); m.trips.forEach((_, i) => { const b = trip(tripSpec(m.id, i)); assert.ok(so(b), b.id); assert.equal(b.nod, i === 3, `${b.id}: it’s the fourth where you’ve nodded off`); }); }
 });
 
 test('every county can be driven, and called', () => {

@@ -1,5 +1,6 @@
 // Plays the game in Chromium through the real page:  node test/play.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { base, open, page, problems, cdp, done, driveOn, settled } from './site.mjs';
 
 // ---- Driving it, with a finger ----
@@ -18,6 +19,13 @@ const middle = async sel => { const b = await page.locator(sel).first().bounding
 assert.equal(await page.locator('.map').count(), 6); assert.equal(await page.locator('.map button').count(), 24); assert.equal(await page.locator('#levels button').count(), 3);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the glovebox scrolls sideways on a phone');
 assert.equal(await page.locator('.map .next').innerText().then(t => t.includes('You have the rings')), true, 'it says where to start');
+
+// The trips are the same ones here as they are in Node, which is where test/trips.txt was written: the first and last on each map, a few days and a few roads.
+{
+  const all = (await readFile(new URL('trips.txt', import.meta.url), 'utf8')).trim().split('\n'), some = all.filter((_, i) => i < 24 ? i % 4 === 0 || i % 4 === 3 : i % 6 === 0);
+  const theirs = await page.evaluate(async ids => { const { specs, print } = await import('./test/prints.mjs'), { buildTrip } = await import('./js/trips.js'); return specs().filter(s => ids.includes(s.id)).map(s => print(buildTrip(s))); }, some.map(l => l.split(' ')[0]));
+  assert.ok(some.length > 30); assert.deepEqual(theirs, some, 'Chromium has different trips');
+}
 
 // Get in. The note says where you're going, and nothing moves until you say.
 await page.tap('.map .next');
