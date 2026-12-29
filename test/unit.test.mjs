@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { makeWorld, ways, other, norm, distances, inside } from '../js/world.js';
+import { makeWorld, KINDS, ways, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, MPH } from '../js/trip.js';
-import { MAPS, LEVELS, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
+import { MAPS, LEVELS, MIXED, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
@@ -13,7 +13,7 @@ import { MESH, mesh } from '../js/things.js';
 import { Scene, LOOKS, dress } from '../js/scene.js';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
-const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 }))].map(makeWorld);
+const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix: true }))].map(makeWorld);
 const sets = MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level));
 const made = new Map(), trip = spec => made.get(spec.id) ?? made.set(spec.id, buildTrip(spec)).get(spec.id); // each made once, for the tests that only look
 
@@ -79,8 +79,17 @@ test('nobody’s asked to anything at the wrong time of day, or in the wrong wea
   assert.equal(looks.size, 7);
 });
 test('whatever’s on the note, the county and the hour are what they’ve always been', () => { // a day that's been driven, or a road that's been shared, is the same drive it was
-  const kept = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]);
-  assert.equal(createHash('sha1').update(JSON.stringify(kept)).digest('hex').slice(0, 10), '5c46257735');
+  const kept = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]), print = x => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 10), plain = kept.map(([id, { mix, ...world }, ...rest]) => [id, world, ...rest]);
+  assert.equal(print(plain), '5c46257735');
+  // The landmarks are mixed from a Monday on, and on roads with a long name. Nobody had either of those when it first went online, and what they did have is as it was.
+  const mixed = kept.filter(k => 'mix' in k[1]), long = days('2027-03-01', 365).map(daySpec).concat([0, 1, 2].flatMap(level => Array.from({ length: 20 }, (_, i) => randomSpec('longroad' + i, level)))).map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]);
+  assert.equal(new Date(MIXED + 'T12:00:00Z').getUTCDay(), 1); assert.deepEqual(mixed.map(k => k[0]), days('2026-12-29', 365).filter(d => d >= MIXED).map(d => 'day-' + d)); assert.ok(long.every(k => k[1].mix === true)); assert.equal(print(long), '3713921c40');
+});
+test('you’re sent to all sorts of places, and there’s one of everything before there’s a second', () => {
+  const all = days(MIXED, 364).map(daySpec).map(trip), went = Object.groupBy(all, b => (b.w.nodes[b.setup.to].town ? 'town' : b.w.marks.find(m => m.node === b.setup.to && !m.fresh).kind)), often = Object.fromEntries(Object.entries(went).map(([k, l]) => [k, l.length]));
+  for (const k of Object.keys(KINDS)) if (k !== 'light') assert.ok(often[k] >= 4 && often[k] <= (k === 'barn' ? 55 : 30), `${k}: ${JSON.stringify(often)}`); // the barn's a bit likelier, and the lighthouse is by its lake
+  const again = all.filter((b, i) => i && b.place === all[i - 1].place).length; assert.ok(again < 22, `${again} days in a year sent you where the day before had`);
+  for (const { id, w } of all) { const at = w.marks.filter(m => m.node !== undefined).map(m => m.kind); assert.equal(new Set(at).size, at.length, `${id}: ${at}`); }
 });
 test('and on any road', () => {
   for (let level = 0; level < LEVELS.length; level++) for (let i = 0; i < 12; i++) { const b = buildTrip(randomSpec('t' + i, level)); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, `${level} ${i}`); }
@@ -93,10 +102,10 @@ test('the note says where you are, or it’s circled', () => {
     assert.ok(w.nodes[setup.from].town || !w.marks.some(k => k.node === setup.from && (k.gone || k.fresh)), b.id + ': what the note goes by is there, and on the map');
     // Everywhere on the paper that somebody could think it means: what's been taken down is still on there, and what's gone up isn't.
     const paper = { ...w, marks: w.marks.filter(k => !k.fresh).map(k => ({ ...k, gone: false })) }, fit = w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(paper, { from: n.id, first: a.edge }) === b.leaving));
-    assert.ok(fit.length > 0 && !/crossroads/.test(b.leaving), `${b.id}: ${b.leaving}`); assert.equal(!!b.copy.start, !!b.mark || fit.length > 1, `${b.id}: ${b.leaving} fits ${fit.length} places`); if (b.copy.start && !b.mark) circled++;
+    assert.ok(fit.length > 0 && !/crossroads/.test(b.leaving), `${b.id}: ${b.leaving}`); assert.equal(!!b.copy.start, !!b.mark || fit.length > 1, `${b.id}: ${b.leaving} fits ${fit.length} places`); if (b.copy.start && !b.mark) { circled++; assert.ok(!w.spec.mix, b.id + ': with the landmarks mixed there’s one of each on a corner, so a note about one is enough'); }
     if (b.copy.start) assert.deepEqual([b.copy.start.x, b.copy.start.y], [w.nodes[setup.from].x, w.nodes[setup.from].y]);
   }
-  assert.ok(circled > 5 && circled < 40, `${circled} circled because the note could mean two places`);
+  assert.ok(circled > 3 && circled < 20, `${circled} circled because the note could mean two places`); // it's down to the couple of hundred roads here that aren't mixed, with two barns or two churches on corners
 });
 
 test('no other county has the name of one in the glovebox', () => {

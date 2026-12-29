@@ -5,6 +5,9 @@ import { rng } from './rng.js';
 
 export const DAY_ONE = '2026-12-29';
 export const LEVELS = ['Sunday drive', 'Back roads', 'Good luck'];
+// From this Monday the day's county has a mix of landmarks on its corners, and before it they're as they were when it first went online: a day that's been
+// driven keeps its county. It has to be still to come when it goes online, or that week's trips would change under people. If it isn't, move it on to a Monday that is.
+export const MIXED = '2027-01-11';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep).
@@ -249,7 +252,7 @@ function deal(what, list, day, apart) {
 }
 export function daySpec(key) {
   const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = errand(day);
-  r.pick(ERRANDS); const world = worldFor('day' + key, r, k); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
+  r.pick(ERRANDS); const world = worldFor('day' + key, r, k, key >= MIXED); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
   return { ...k, id: 'day-' + key, world, title: 'Today’s trip', note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
@@ -258,9 +261,10 @@ export function randomSpec(seed, level) {
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
   const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
-  return { ...k, id: `any-${level}-${seed}`, world: worldFor('any' + level + seed, r, k), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: `any-${level}-${seed}`, world: worldFor('any' + level + seed, r, k, seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
 }
-function worldFor(seed, r, k) { return { seed, cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
+// The roads anybody had shared before counties were mixed have six letters or fewer after the number, and new ones have eight.
+function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
 
 // The set trips.
 export const tripSpec = (map, i) => { const m = MAPS.find(x => x.id === map), t = m.trips[i]; return { ...m.all, ...t, id: `${map}-${i + 1}`, world: m.world, sheet: m.title, due: t.due ?? m.all.due, on: m.trips.map(t => ({ ...m.all, ...t })), nth: i }; };

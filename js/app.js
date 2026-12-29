@@ -34,7 +34,7 @@ function specFor(id) {
   return null;
 }
 const inHash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; /* a broken link */ } };
-const newSeed = () => Math.random().toString(36).slice(2, 8);
+const newSeed = () => Array.from({ length: 8 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); // eight letters, always: six or fewer is one from before counties were mixed
 const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
 function nextTrip(after) { // the next one nobody's driven, looking on from here
   const from = after ? order.indexOf(after) + 1 : 0, ring = [...order.slice(from), ...order.slice(0, from)];

@@ -239,7 +239,10 @@ function build(s, r) {
     for (const l of world.lakes) if (hypot(l.x - x, l.y - y) < 1.1 && inside(l.pts, x, y)) return false;
     return !marks.some(m => m !== skip && hypot(m.x - x, m.y - y) < 0.5);
   };
-  const some = last => { const k = Object.keys(left).filter(k => left[k] > 0 && k !== 'light' && k !== last).map(k => [k, left[k] + r.range(-1.6, 1.6)]).sort((a, b) => b[1] - a[1]); return k[0]?.[0]; };
+  // Which kind is next: near enough whichever there's most left of, which leaves the corners to barns, churches and windmills. A county with `mix` in its
+  // spec fills them evenly: every kind's as likely as the rest, but for a little extra for the barn, and none has a second corner until they've all had one.
+  const corners = k => marks.filter(m => m.kind === k && m.node !== undefined).length, even = k => r() + (k === 'barn' ? 0.5 : 0) - 2 * corners(k), most = k => left[k] + r.range(-1.6, 1.6);
+  const some = (last, by = most) => { const k = Object.keys(left).filter(k => left[k] > 0 && k !== 'light' && k !== last).map(k => [k, by(k)]).sort((a, b) => b[1] - a[1]); return k[0]?.[0]; };
   if (left.light) { // on the shore, by the nearest road
     const l = world.lakes[0];
     let best = null;
@@ -257,7 +260,7 @@ function build(s, r) {
   for (const [id, kind] of Object.entries(s.put ?? {})) if (!gapsAt(nodes[id]).sort((a, b) => b.g - a.g).some(g => corner(nodes[id], g, kind))) throw new Error(`no room for the ${kind} at ${id}`); // a set map says where some of its things go
   for (const n of r.shuffle(nodes)) {
     if (n.arms.length < 3 || n.town || s.put?.[n.id] || !r.chance(0.62 * s.marks)) continue;
-    corner(n, r.pick(gapsAt(n)), some());
+    corner(n, r.pick(gapsAt(n)), some(null, s.mix ? even : most));
   }
   let last = null;
   for (const e of r.shuffle(edges)) {

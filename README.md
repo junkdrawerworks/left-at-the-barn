@@ -48,7 +48,7 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 
 `js/world.js` lays out a county from a seed: towns, roads, a river, a railroad, lakes, woods and landmarks. The map and the view through the windshield are both drawn from that one county, which is why the barn on the map is the barn you drive past.
 
-The same seed has to make the same county on every phone, or today's trip wouldn't be everyone's. Browsers don't agree on the last digit of a sine, so `js/steady.js` works out its own from sums they all round the same way. `test/worlds.txt` is a fingerprint of thirty counties. If it changes, so has every trip and every shared link.
+The same seed has to make the same county on every phone, or today's trip wouldn't be everyone's. Browsers don't agree on the last digit of a sine, so `js/steady.js` works out its own from sums they all round the same way. `test/worlds.txt` is a fingerprint of thirty-three counties. If it changes, so has every trip and every shared link.
 
 Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. On an old map there's time to be surprised by a closed road as well. A daily or random trip is passed over if the same word at every junction would do it. The tests check all this on every set trip, weeks of daily ones and a few dozen random ones.
 
