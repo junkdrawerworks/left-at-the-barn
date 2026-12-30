@@ -11,17 +11,18 @@ const P = o => { for (const k in o) if (typeof o[k] === 'string' && o[k][0] === 
 
 // How the day looks. sun: degrees above the horizon (its bearing comes from the clock). far: how many metres until the haze wins.
 export const LOOKS = {
-  clear: P({ top: '#4f9cc6', low: '#f5e7c0', haze: '#ecdfb9', far: 330, land: ['#b9c56a', '#d9bf62', '#9db85c', '#c9cf7f', '#a78f5a', '#e0cd84'], verge: '#a3b95d', road: '#6d6763', gravel: '#c9b188', line: '#f3d673', ridge: ['#8aa6ad', '#a9bcb7'], tree: ['#3f6b45', '#5c8a4c', '#8eb05c'], cloud: '#fff9ea', water: '#74b4bd', bank: '#c3b277', sun: 38, light: 1, clouds: 9 }),
-  morning: P({ top: '#7db4cd', low: '#fbdcb0', haze: '#f6dcb6', far: 260, land: ['#c5c46f', '#dfbd6d', '#a8b765', '#d5cb84', '#b3925f', '#e6ca8b'], verge: '#adb866', road: '#736a68', gravel: '#d2b38c', line: '#f6d679', ridge: ['#9aa5b5', '#c0b6b5'], tree: ['#4b6d4c', '#728c50', '#a9b163'], cloud: '#fff0dc', water: '#93bfc2', bank: '#cdb57f', sun: 16, light: 1, clouds: 7 }),
-  gold: P({ top: '#5f8fb8', low: '#ffcf87', haze: '#f7c98b', far: 280, land: ['#c9b557', '#e0ab4e', '#aaa84f', '#d4bd68', '#a97b48', '#e8bd6c'], verge: '#b0aa52', road: '#6f615f', gravel: '#d0a878', line: '#f9d16a', ridge: ['#7f88a6', '#b79a9c'], tree: ['#4a5d3e', '#7a7d43', '#b99c4d'], cloud: '#ffe3bd', water: '#8fb0b5', bank: '#c5a468', sun: 11, light: 1, clouds: 8 }),
+  clear: P({ top: '#4f9cc6', low: '#f5e7c0', haze: '#ecdfb9', far: 330, land: ['#b9c56a', '#d9bf62', '#9db85c', '#c9cf7f', '#a78f5a', '#e0cd84'], verge: '#a3b95d', road: '#6d6763', gravel: '#c9b188', line: '#f3d673', ridge: ['#8aa6ad', '#a9bcb7'], tree: ['#3f6b45', '#5c8a4c', '#8eb05c'], cloud: '#fff9ea', water: '#74b4bd', bank: '#c3b277', sun: 38, light: 1, clouds: 9, birds: true }),
+  morning: P({ top: '#7db4cd', low: '#fbdcb0', haze: '#f6dcb6', far: 260, land: ['#c5c46f', '#dfbd6d', '#a8b765', '#d5cb84', '#b3925f', '#e6ca8b'], verge: '#adb866', road: '#736a68', gravel: '#d2b38c', line: '#f6d679', ridge: ['#9aa5b5', '#c0b6b5'], tree: ['#4b6d4c', '#728c50', '#a9b163'], cloud: '#fff0dc', water: '#93bfc2', bank: '#cdb57f', sun: 16, light: 1, clouds: 7, birds: true }),
+  gold: P({ top: '#5f8fb8', low: '#ffcf87', haze: '#f7c98b', far: 280, land: ['#c9b557', '#e0ab4e', '#aaa84f', '#d4bd68', '#a97b48', '#e8bd6c'], verge: '#b0aa52', road: '#6f615f', gravel: '#d0a878', line: '#f9d16a', ridge: ['#7f88a6', '#b79a9c'], tree: ['#4a5d3e', '#7a7d43', '#b99c4d'], cloud: '#ffe3bd', water: '#8fb0b5', bank: '#c5a468', sun: 11, light: 1, clouds: 8, birds: true }),
   fog: P({ top: '#cfd4d0', low: '#dcddd4', haze: '#d9dbd2', far: 46, land: ['#b4bd92', '#c2b98d', '#a3b084', '#bcc19a'], verge: '#a4b086', road: '#77746f', gravel: '#bdb097', line: '#e5d79d', ridge: ['#d9dbd2', '#d9dbd2'], tree: ['#5a7360', '#768b6c', '#97a582'], cloud: '#d9dbd2', water: '#a9bdbb', bank: '#b9b08f', sun: 0, light: 0.6, clouds: 0 }),
   rain: P({ top: '#6b7f8c', low: '#b9c1bb', haze: '#adb6b0', far: 150, land: ['#8f9f5f', '#a89a5c', '#7d9453', '#9ba46c', '#85764f'], verge: '#7f9656', road: '#565457', gravel: '#9d8c72', line: '#dcc877', ridge: ['#8898a0', '#9ba7a6'], tree: ['#34553f', '#4b7048', '#6f8f55'], cloud: '#8f9ea4', water: '#7c98a0', bank: '#97895f', sun: 0, light: 0.65, clouds: 14, rain: true }),
-  dusk: P({ top: '#3d4a78', low: '#f0966a', haze: '#b0788a', far: 190, land: ['#857b52', '#947450', '#6f7850', '#8d825c', '#735a4c'], verge: '#747a50', road: '#524c56', gravel: '#94796a', line: '#e6c574', ridge: ['#554f78', '#7b5f7e'], tree: ['#2f3f3f', '#475443', '#66664a'], cloud: '#e98f77', water: '#7d7f9d', bank: '#8a7058', sun: 2, light: 0.7, clouds: 8, glow: true }),
+  dusk: P({ top: '#3d4a78', low: '#f0966a', haze: '#b0788a', far: 190, land: ['#857b52', '#947450', '#6f7850', '#8d825c', '#735a4c'], verge: '#747a50', road: '#524c56', gravel: '#94796a', line: '#e6c574', ridge: ['#554f78', '#7b5f7e'], tree: ['#2f3f3f', '#475443', '#66664a'], cloud: '#e98f77', water: '#7d7f9d', bank: '#8a7058', sun: 2, light: 0.7, clouds: 8, glow: true, birds: true }),
   night: P({ top: '#0b1230', low: '#27365c', haze: '#111a34', far: 58, land: ['#5d6b46', '#6b6545', '#55663f', '#667050'], verge: '#5f6d43', road: '#514d52', gravel: '#8b7a63', line: '#f0d27a', ridge: ['#141d3a', '#1b2648'], tree: ['#25382f', '#36503a', '#4d6844'], cloud: '#2a375c', water: '#24375a', bank: '#4d4a3a', sun: -1, light: 0.8, clouds: 4, glow: true, night: true }),
 };
 
 // What a wheel's painted. A windmill's blades are nearly the colour of a pale sky, so on a day with one they're darker, or there'd be a tower with nothing on it.
 export const tin = (wheel, L) => hex(wheel.dark && L.low[0] + L.low[1] + L.low[2] > 600 ? wheel.dark : wheel.c);
+const FLIGHT = 11; // seconds a few birds are in view for
 export const WIPERS = 2.6; // radians a second: there or back in 1.2 seconds
 export class Scene {
   constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); this.trees = new Map(); }
@@ -34,6 +35,7 @@ export class Scene {
     this.clouds = Array.from({ length: this.L.clouds }, () => ({ b: r.range(0, 360), y: r.range(0.08, 0.72), s: r.range(0.6, 1.5), k: r.int(3, 5), seed: r.int(0, 999) }));
     this.stars = this.L.night ? Array.from({ length: 160 }, () => [r.range(0, 360), r.range(0, 1), r.range(0.4, 1.4)]) : [];
     this.hills = [r.range(0, 6), r.range(0, 6), r.range(0, 6)];
+    this.air = rng('birds' + world.seed); this.flock = null; this.due = this.air.range(6, 26);
   }
   // Ground point to screen.
   at(x, y, z) {
@@ -42,6 +44,7 @@ export class Scene {
     const r = dx * this.cs + dy * this.sn;
     return [this.W / 2 + this.f * r / f, this.hor + this.f * (this.up - z) / f, f];
   }
+  across(b) { const d = norm(b - this.h); return Math.abs(d) > 78 ? null : this.W / 2 + Math.tan(d * RAD) * this.f; } // where a bearing is on the glass
   hazeAt(d) { return 1 - Math.exp(-Math.pow(Math.max(0, d) / this.L.far, 1.35)); } // nothing for what's behind you: you can be past the middle of a covered bridge and still in it
 
   // Any flat shape on the ground (or any planar shape at all, as [x, y, z]), cut off at the glass.
@@ -81,6 +84,7 @@ export class Scene {
     this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, H * 0.86);
     this.sunB = 90 + ((o.clock ?? 840) - 360) / 4; // east at six, south at noon, west at six
     this.sky(o);
+    this.birds(o);
     this.ground();
     this.roads();
     this.hazeOver();
@@ -93,7 +97,7 @@ export class Scene {
     const { c, W, H, L, hor } = this, g = c.createLinearGradient(0, 0, 0, hor);
     g.addColorStop(0, css(L.top)); g.addColorStop(0.55, css(mix(L.top, L.low, 0.5))); g.addColorStop(1, css(L.low));
     c.fillStyle = g; c.fillRect(0, 0, W, hor + 2);
-    const X = b => { const d = norm(b - this.h); return Math.abs(d) > 78 ? null : W / 2 + Math.tan(d * RAD) * this.f; };
+    const X = b => this.across(b);
     for (const [b, y, s] of this.stars) { const x = X(b); if (x !== null) { c.fillStyle = `rgba(255, 248, 220, ${0.35 + s * 0.4})`; c.fillRect(x, y * hor * 0.95, s, s); } }
     if (L.sun > 0) {
       const x = X(this.sunB);
@@ -109,13 +113,36 @@ export class Scene {
     if (L.far > 60 || L.night) for (const layer of [1, 0]) {
       c.beginPath(); c.moveTo(-2, hor + 2);
       for (let x = -2; x <= W + 7; x += 7) {
-        const b = (this.h + Math.atan((x - W / 2) / this.f) / RAD) * RAD, near = Math.cos(b - this.w.ridge * Math.PI / 2), [p, q, s] = this.hills;
-        const big = Math.max(0, (near - 0.25) / 0.75), jag = 0.62 + 0.2 * Math.sin(b * 9 + p + layer * 2) + 0.12 * Math.sin(b * 21 + q) + 0.07 * Math.abs(Math.sin(b * 33 + s));
-        const hill = 0.028 + 0.012 * Math.sin(b * 7 + s) + 0.01 * Math.sin(b * 13 + q);
-        c.lineTo(x, hor - H * Math.max(hill * (layer ? 1.5 : 1), Math.sqrt(big) * jag * (layer ? 0.27 : 0.17)));
+        c.lineTo(x, hor - H * this.rise(this.h + Math.atan((x - W / 2) / this.f) / RAD, layer));
       }
       c.lineTo(W + 8, hor + 2); c.closePath(); c.fillStyle = css(L.ridge[layer]); c.fill();
     }
+  }
+  rise(at, layer) { // how far up the glass the hills come at this bearing, as a part of its height
+    const b = at * RAD, near = Math.cos(b - this.w.ridge * Math.PI / 2), [p, q, s] = this.hills;
+    const big = Math.max(0, (near - 0.25) / 0.75), jag = 0.62 + 0.2 * Math.sin(b * 9 + p + layer * 2) + 0.12 * Math.sin(b * 21 + q) + 0.07 * Math.abs(Math.sin(b * 33 + s));
+    const hill = 0.028 + 0.012 * Math.sin(b * 7 + s) + 0.01 * Math.sin(b * 13 + q);
+    return Math.max(hill * (layer ? 1.5 : 1), Math.sqrt(big) * jag * (layer ? 0.27 : 0.17));
+  }
+  // On a dry day with some light in it, a few birds go over every forty seconds or so. They keep above the hills, and well away from a junction: nothing
+  // else ought to be moving by a signpost you're trying to read. `clear` is how many seconds off the next one is.
+  birds({ clear = 0, still }) {
+    const { c, H, L, hor, t, air: r } = this; if (!L.birds) return;
+    if (this.flock && (t < this.flock.t || t > this.flock.off)) this.flock = null;
+    if (!this.flock) {
+      if (t < this.due || !(clear > FLIGHT) || this.read) return;
+      const way = r.chance(0.5) ? 1 : -1, from = this.h - way * r.range(4, 22); let top = 0; for (let b = -18; b <= 22; b += 2) top = Math.max(top, this.rise(from + way * b, 1));
+      if (top > 0.17) { this.due = t + 2; return; } // over the ridge they'd be up behind the mirror
+      this.flock = { t, off: t + FLIGHT, way, from, up: top + r.range(0.045, 0.075), all: Array.from({ length: r.int(4, 7) }, (_, i) => ({ back: i * 2.7 + r.range(-0.6, 0.6), up: r.range(-0.02, 0.02), big: r.range(0.85, 1.15), beat: r.range(0, 6) })) }; this.due = t + r.range(25, 45);
+    }
+    const f = this.flock, gone = still ? FLIGHT / 2 : t - f.t; if (this.read) f.off = Math.min(f.off, t + 0.5);
+    c.strokeStyle = css(mix(L.low, [52, 58, 70], 0.8), 0.85 * Math.min(1, (t - f.t) / 1.2, (f.off - t) / 1.2)); c.lineWidth = Math.max(1, H * 0.005); c.lineCap = 'round'; c.beginPath();
+    for (const b of f.all) {
+      const x = this.across(f.from + f.way * (gone * 1.8 - b.back)); if (x === null) continue;
+      const s = H * 0.024 * b.big, flap = still ? Math.sin(b.beat) * 0.5 : Math.sin(t * 9 + b.beat) * (0.55 + 0.45 * Math.sin(t * 1.4 + b.beat)), y = hor - H * (f.up + b.up), tip = y - s * (0.3 + flap * 0.45), bend = y - s * (0.55 + flap * 0.2);
+      c.moveTo(x - s, tip); c.quadraticCurveTo(x - s * 0.45, bend, x, y); c.quadraticCurveTo(x + s * 0.45, bend, x + s, tip);
+    }
+    c.stroke(); c.lineCap = 'butt';
   }
   ground() {
     const { c, W, H, L, hor } = this;

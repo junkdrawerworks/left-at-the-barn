@@ -168,7 +168,7 @@ function calls() {
 export function pace(p) { if (phase === 'there') return; nevermind(); trip.setPace(p); if (p === 'easy' && spoke?.tip === 'tracks') hush(); if (p === 'step' && phase === 'drive' && trip.state === 'drive' && once('step') && free()) say(line(LINES.step)); paces(); sound.tick(false); }
 function paces() { for (const b of $('pace').children) b.setAttribute('aria-pressed', trip.pace === b.dataset.pace); }
 export function over() { if (phase !== 'drive') return; nevermind(); if (trip.state === 'over') { trip.go(); if (!unread()) hush(); } else { trip.pullOver(); if (!unread()) say(line(kept.relaxed ? LINES.overRelaxed : LINES.over)); } calls(); }
-export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) cars = []; else tell(line(LINES.cantturn)); // whoever was coming is behind you now
+export function round() { if (phase !== 'drive' || trip.spin) return; nevermind(); if (trip.uturn()) { cars = []; sound.scrub(trip.rough); } else tell(line(LINES.cantturn)); // whoever was coming is behind you now
   $('calls').classList.remove('asking'); calls(); turnable(); }
 const mark = (id, k, v) => { if ($(id).getAttribute(k) !== v) $(id).setAttribute(k, v); }; // only when it's changed
 function turnable() { mark('round', 'aria-disabled', `${!trip.canTurn()}`); } // greyed out when there's no room, and not disabled, which would drop a keyboard that's on it
@@ -261,14 +261,14 @@ function draw() {
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
   const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
-  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
+  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
   const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 16 ? 'nearly awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
   drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, bump: shake * 0.45, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
 }
 function traffic(dt) { // somebody coming the other way
-  for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } place(o); }
+  for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } if (!o.by && o.u < 5) { o.by = true; sound.pass(under); } place(o); }
   cars = cars.filter(o => !o.gone && o.u > -12);
   if ((carAt -= dt) > 0) return; carAt = 7 + Math.random() * 14;
   if (trip.e.cls === 'gravel' || trip.left < 150 || trip.v < 5 || cars.length) return;

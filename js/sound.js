@@ -27,8 +27,8 @@ function tone(f, vol, len, { type = 'sine', to = 0, at = 0, wob = 0 } = {}) {
   if (wob) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 7; lg.gain.value = wob; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + len); }
   g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.02, len / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
 }
-function puff(f, vol, len, { type = 'bandpass', q = 1, at = 0, to = 0 } = {}) {
-  const t = ac.currentTime + at, s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = bed.b; s.loop = true; l.type = type; l.frequency.setValueAtTime(f, t); if (to) l.frequency.exponentialRampToValueAtTime(to, t + len); l.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.03, len / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(l).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + 0.02);
+function puff(f, vol, len, { type = 'bandpass', q = 1, at = 0, to = 0, up = 0.03 } = {}) { // `up` is how long it takes to come up
+  const t = ac.currentTime + at, s = ac.createBufferSource(), l = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = bed.b; s.loop = true; l.type = type; l.frequency.setValueAtTime(f, t); if (to) l.frequency.exponentialRampToValueAtTime(to, t + len); l.Q.value = q; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(up, len / 3)); g.gain.exponentialRampToValueAtTime(0.0001, t + len); s.connect(l).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + len + 0.02);
 }
 const say = fn => (...a) => { if (ac && on && ac.state === 'running') fn(...a); };
 export const tick = say(hi => puff(hi ? 2600 : 1900, 0.16, 0.035, { q: 3 }));
@@ -42,6 +42,8 @@ export const stamp = say(i => { tone(150, 0.32, 0.12, { to: 60 }); puff(900, 0.2
 export const chime = say(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.075, 0.7, { type: 'triangle', at: i * 0.1 })));
 export const door = say(() => { tone(110, 0.35, 0.14, { to: 50 }); puff(700, 0.25, 0.1); });
 export const breath = say((who, k = 1) => { if (who === 'grandpa') { puff(340, 0.4 * k, 1, { q: 5, to: 230 }); puff(620, 0.14 * k, 0.8, { at: 1.15, to: 400 }); } else { puff(680, 0.09 * k, 0.9, { to: 460 }); puff(560, 0.065 * k, 0.9, { at: 1.1, to: 360 }); } });
+export const scrub = say(stones => { if (stones) for (let i = 0; i < 8; i++) puff(1300 + Math.random() * 900, 0.2 - i * 0.015, 0.09, { q: 1.2, at: i * 0.065 + Math.random() * 0.02 }); else puff(900, 0.21, 0.5, { q: 1.6, to: 500, up: 0.12 }); }); // the tyres, turning round
+export const pass = say(under => puff(under ? 420 : 700, under ? 0.34 : 0.23, 0.45, { q: 0.8, to: under ? 210 : 350, up: 0.15 })); // somebody going the other way
 export const wipe = say(() => puff(1300, 0.16, 0.34, { q: 0.7, to: 620 }));
 export const upset = say(who => {
   if (who === 'baby') for (const at of [0, 0.62]) { tone(430, 0.1, 0.52, { type: 'sawtooth', to: 360, wob: 26, at }); tone(860, 0.045, 0.5, { type: 'triangle', to: 700, wob: 40, at }); }

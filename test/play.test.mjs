@@ -300,14 +300,15 @@ for (const what of ['#over', '[data-way=left]', '#round']) {
 }
 // Asleep they can be heard breathing, and when they're about to wake it stops. In the rain the wipers can be heard, as often as they're seen to turn.
 {
+  await page.evaluate(() => { Math.random = () => 0.9; }); // nobody's coming the other way yet
   await page.evaluate(() => { const make = AudioContext.prototype.createBufferSource; AudioContext.prototype.createBufferSource = function () { window.noises++; return make.call(this); }; });
   const noises = async id => { await page.evaluate(id => barn.go(id), id); await page.tap('#go'); const n = await page.evaluate(() => { const { car } = barn, t = car.inside.trip; car.inside.stop(); return [90, 38, 90].map(nap => { window.noises = 0; const until = t.t + 2 * Math.PI / 2.6 * 1.5; while (t.t < until) { t.nap = nap; car.tick(1 / 30); } return window.noises; }); }); await out(); return n; };
   const dry = await noises('barlow-2'), wet = await noises('lakes-3'); assert.ok(dry[0] > 0 && dry[1] === 0 && dry[2] > 0, `breathing: ${dry}`); assert.equal(wet[1], 3, `wipers: ${wet}`);
 }
-// Whatever was going on when a trip was left, the next one starts clean: every control, every label, every noise, and the car as far as the first junction.
+// Whatever was going on when a trip was left, the next one starts clean: every control, every label, every noise, and the car as far as the first junction. The dice are loaded, so anybody coming the other way comes at the same moment each time.
 {
   await page.goto('about:blank'); await page.goto(base); await page.waitForFunction(() => window.barn);
-  await page.evaluate(() => { const make = AudioContext.prototype.createBufferSource; AudioContext.prototype.createBufferSource = function () { window.noises++; return make.call(this); }; });
+  await page.evaluate(() => { Math.random = () => 0.5; const make = AudioContext.prototype.createBufferSource; AudioContext.prototype.createBufferSource = function () { window.noises++; return make.call(this); }; });
   const look = () => page.evaluate(() => {
     const car = document.getElementById('car'), { trip } = barn.car.inside, parts = [...car.querySelectorAll('button, #sign, #bubble, #note, #end, #calls, #gears, #after, #clock, #miles, #due')].filter(b => !b.closest('#after button, #end button'));
     return { car: [{ ...car.dataset }, car.className, car.getAttribute('style')], at: trip.spot(0), trip: Object.fromEntries(Object.entries(trip).filter(([, v]) => typeof v !== 'object')), parts: parts.map(b => [b.id || Object.values(b.dataset)[0], b.hidden, b.disabled, b.className, b.getAttribute('aria-pressed'), b.id === 'bubble' || b.closest('[hidden]') ? '' : b.textContent.replace(/\s+/g, ' ')]) };

@@ -511,6 +511,21 @@ test('what’s nearest is what you see: no holes in a building, and nothing show
     assert.ok(hit > 60 && bad <= hit * 0.01, `${kind + v} from ${az} degrees: ${bad} of ${hit} are wrong`);
   }
 });
+test('a few birds go over on a dry day with some light in it, above the hills, and never by a signpost', () => {
+  const w = makeWorld(MAPS[0].world), pose = { x: 100, y: 100, h: w.ridge * 90 + 180 };
+  const flown = (look, o = {}, secs = 300) => { // where each one is, twice a second
+    const s = eye(w, look), birds = s.birds, all = []; let at = null; s.pen.quadraticCurveTo = (a, b, x, y) => { at?.push([x, y]); }; s.birds = function (o) { at = []; birds.call(this, o); all.push({ t: this.t, flock: this.flock, at: at.filter((_, i) => i % 2 === 0) }); at = null; };
+    for (let t = 0; t < secs; t += 0.5) s.render(pose, { t, clear: 60, ...o }); return { s, all, flocks: new Set(all.map(f => f.flock).filter(Boolean)) };
+  };
+  for (const [look, L] of Object.entries(LOOKS)) {
+    const { s, all, flocks } = flown(look), some = ['clear', 'morning', 'gold', 'dusk'].includes(look); assert.equal(!!L.birds, some); if (!some) { assert.equal(flocks.size, 0, look); continue; }
+    assert.ok(flocks.size >= 5 && flocks.size <= 11, `${look}: ${flocks.size} flocks in five minutes`); for (const f of flocks) assert.ok(f.all.length >= 4 && f.all.length <= 7);
+    assert.ok(all.filter(f => f.at.length > 3).length > 40, 'and they’re in view'); for (const f of all) for (const [x, y] of f.at) if (x >= 0 && x <= 390) { const hills = s.hor - s.H * s.rise(s.h + Math.atan((x - 195) / s.f) * 180 / Math.PI, 1); assert.ok(y < hills - 2 && y > 0, `${look}: a bird at ${y.toFixed(0)}, and the hills at ${hills.toFixed(0)}`); }
+  }
+  assert.equal(flown('clear', { clear: 6 }).flocks.size, 0, 'a junction coming up'); assert.equal(flown('clear', { clear: NaN }).flocks.size, 0, 'stopped at one'); assert.equal(flown('clear', { read: 'a sign' }).flocks.size, 0, 'a sign to read');
+  { const { s, all } = flown('clear', {}, 60), f = all.find(f => f.at.length)?.flock; s.flock = f; s.render(pose, { t: f.t + 4, read: 'a sign' }); s.render(pose, { t: f.t + 4.6, read: 'a sign' }); assert.equal(s.flock, null, 'a sign comes up, and they’re gone'); }
+  const held = flown('clear', { still: true }).all.filter(f => f.at.length), of = new Map(); for (const f of held) { const was = of.get(f.flock); if (was) assert.deepEqual(f.at, was, 'they hang there, for anybody who’d rather things didn’t move'); else of.set(f.flock, f.at); } assert.ok(of.size > 2);
+});
 // Every corner of what `part` (guard, wire...) puts on the glass from here, a shape at a time.
 const inked = (s, part, pose) => {
   const all = [], was = s[part]; let at = null; s.pen.moveTo = (x, y) => { at?.push(x, y); }; s.pen.lineTo = s.pen.moveTo; s.pen.closePath = () => { if (at) { all.push(at); at = []; } };
