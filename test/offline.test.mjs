@@ -21,6 +21,9 @@ page.setDefaultTimeout(30000); // a busy computer can take its time over keeping
 
 // It can be installed.
 assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors.filter(e => e.errorId !== 'in-incognito'), []);
+// The worker's there before the page is opened again. One that arrives while a page is on its way in doesn't take that page over, only the next, and
+// this waited for ever for it, one time in twenty on a busy computer. (Somebody who stays on the first page they opened is further down.)
+await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
 await page.goto(base);
 
 // A link to it shows its picture, from its own address, and each picture is the size it's said to be.
