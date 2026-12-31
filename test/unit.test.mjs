@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeWorld, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
-import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH } from '../js/trip.js';
+import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, NEWER, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { rng } from '../js/rng.js';
@@ -303,6 +303,15 @@ test('the card says what lost the stamp', () => {
 test('no hurry: the clock waits, and nobody honks', () => {
   const { t } = start({ relaxed: true }); until(t, t => t.waited > 1); const clock = t.clock, nap = t.nap; for (let i = 0; i < 30 * 60; i++) t.tick(1 / 30);
   assert.equal(t.clock, clock); assert.equal(t.nap, nap); assert.equal(t.call, null); assert.ok(!t.take().some(e => e.type === 'honk'));
+});
+test('with no hurry, somebody who goes Easy the whole way can still have all three stamps, and without it nothing’s any different', () => {
+  const easy = (b, relaxed) => { const t = new Trip(b.w, { ...b.setup, relaxed }); t.setPace('easy'); t.go(); until(t, t => { if (t.ready && !t.call && t.node !== t.to) t.say(follow(b, t)); return t.state === 'arrived'; }, 900); return t; };
+  let late = 0; for (const b of [...sets, ...days('2026-12-29', 28).map(daySpec), ...any(2, 20)].map(trip)) {
+    const t = easy(b, true), was = easy(b, false); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, `${b.id}: ${t.spare}`); assert.equal(t.t, was.t, 'it’s only the clock'); late += was.spare < 0;
+    assert.ok(Math.abs(was.clock - was.start - was.t * MINUTES) < 1e-6 && Math.abs(t.clock - t.start - was.t * MINUTES * PACE.easy) < 0.02, `${b.id}: ${t.clock - t.start} minutes, and ${was.clock - was.start}`); // give or take the moment before they set off
+    for (const pace of ['cruise', 'step']) { const [a, c] = [true, false].map(relaxed => { const t = new Trip(b.w, { ...b.setup, relaxed }); t.setPace(pace); t.go(); for (let i = 0; i < 300; i++) t.tick(1 / 30); return t; }); assert.ok(Math.abs(a.clock - c.clock) < 0.02, `${b.id}: at ${pace} the clock’s the clock`); }
+  }
+  assert.ok(late > 40, `${late} would’ve been late`);
 });
 test('a call made early holds until the junction', () => {
   const { b, t } = start(), way = follow(b, t); t.say(way); const seen = until(t, (t, s) => s.some(e => e.type === 'turned')); assert.ok(seen.some(e => e.type === 'confirm' && e.way === way)); assert.equal(t.e.id, b.par.path[1]); assert.equal(t.call, null);

@@ -23,7 +23,7 @@
 - **Today's trip** is the same for everyone, with an errand to suit the hour and the weather. **Any road** makes up a new county every time. A link to an old day's trip still opens it, and offers you today's at the end.
 - **The map is paper.** Drag it, pinch it or tap the magnifying glass to look closer, turn it round to face the way you're going, draw on it, or put a penny where you think you are and slide it along as you go. Tap the penny to pick it up.
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
-- **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
+- **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you, and slows it down at Easy, so going gently won't make you late. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
 - On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and - go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu. Tab to the map, and Enter puts a penny down where the cross is.
 - No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
 

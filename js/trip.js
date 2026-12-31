@@ -115,7 +115,7 @@ export class Trip {
   }
   tick(dt) {
     if (this.state === 'parked' || this.state === 'arrived') return;
-    this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) this.clock += dt * MINUTES; // nobody's in a hurry
+    this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) this.clock += dt * MINUTES * (this.relaxed && this.pace === 'easy' ? PACE.easy : 1); // nobody's in a hurry, so a mile at Easy takes no longer by the clock than one at Cruise
     if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt / 2.4); return; }
     this.veer = Math.sign(this.veer) * Math.max(0, Math.abs(this.veer) - 90 * dt);
     const n = this.w.nodes[this.node], arrive = this.node === this.to, next = this.next(), d = this.left;
