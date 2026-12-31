@@ -107,7 +107,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #over, #round { max-width: 58px; } #gears > #ask { width: 70px; padding-inline: 3px; } /* room for “Asking…”, so the rest stay where they are */
 #pace { display: grid; grid-template-columns: 1fr 1.14fr 1.1fr; border-radius: 9px; background: #171514; padding: 3px; gap: 2px; } #pace button { min-height: 38px; padding: 3px 2px 0; background: none; box-shadow: none; border-radius: 7px; font-size: 13.5px; } #pace [aria-pressed=true] { background: #5d554e; color: #fff8e2; }
 #go, .big { min-height: 60px; padding: 4px 18px 0; border: 0; border-radius: 11px; background: var(--yellow); color: var(--ink); font-size: 20px; font-weight: 800; box-shadow: var(--ring), inset 0 0 0 2px var(--yellow), inset 0 0 0 3.5px var(--ink), 0 var(--lip) 0 #8a6a0c; }
-:is(#gears button, .plain, .dial, .knob, #tools button, #fold):is(:active, .down) { filter: brightness(.72); }
+:is(#gears button, .plain, .dial, .knob, #tools button, #fold, #ring):is(:active, .down) { filter: brightness(.72); }
 #go { min-height: 88px; font-size: 23px; }
 #after { display: grid; grid-template-columns: 1.7fr 1fr 1fr; gap: 8px; } #after button { min-height: 60px; } #after .big { padding-inline: 5px; } #after .plain, .plain { border: 0; border-radius: 11px; background: var(--vinyl-2); color: #efe5d0; font-weight: 700; font-size: 16px; padding-top: 3px; box-shadow: var(--ring); }
 
@@ -119,6 +119,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #note h2, #end h2 { margin: 0; font: 400 23px/24px var(--hand); color: var(--red); } #note p, #end p { margin: 0; } #note .by { color: #24539c; } #note b { font-weight: 400; color: var(--red); }
 #note { cursor: pointer; } #note h2 { padding-right: 30px; }
 #fold { position: absolute; right: 0; top: 0; width: 46px; height: 44px; padding: 0 0 0 4px; border: 0; background: none; color: #8a9daa; font: inherit; cursor: pointer; } #fold svg { width: 24px; height: 24px; vertical-align: middle; } #fold span { position: absolute; clip-path: inset(50%); }
+#ring { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 44px; margin: 3px -5px 0; padding: 3px 5px; border: 0; background: none; color: #24539c; font: inherit; text-align: left; cursor: pointer; } #note #ring b { padding: 3px 11px 1px; border: 2px solid; border-radius: 48% 52% 55% 45% / 58% 47% 60% 45%; transform: rotate(-1.2deg); } #ring small { font-size: .88em; } #ring i { font-style: normal; } #note .by { text-wrap: pretty; } /* ringed, the way it'll be on the map */
 #note.folded { left: var(--in); transform: rotate(-1.6deg); width: auto; padding: 0; } #note.folded > :not(#fold) { display: none; } #note.folded #fold { position: static; width: auto; padding: 5px 13px 0; color: var(--red); font-size: 20px; } #note.folded svg { width: 18px; height: 18px; margin-left: 7px; transform: rotate(180deg); vertical-align: -3px; } #note.folded #fold span { position: static; clip-path: none; }
 #end { background: linear-gradient(rgba(251, 245, 228, 0), var(--paper-2) 60%) bottom / 100% 34px no-repeat local, linear-gradient(rgba(70, 48, 10, 0), rgba(70, 48, 10, .34)) bottom / 100% 14px no-repeat scroll, var(--paper-2); font: 500 15.5px/1.35 Overpass, sans-serif; transform: translateX(-50%); border-radius: 7px; } #end h2 { font: 800 21px/1.15 Overpass, sans-serif; color: var(--ink); }
 .book { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 5px; margin: 9px 0 7px; } .book div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; font-size: 13px; line-height: 1.18; font-weight: 600; } .book svg { width: 50px; height: 50px; } .book .has svg { animation: stamp .3s cubic-bezier(.3, 1.5, .5, 1) backwards; animation-delay: var(--at); } .book .before svg { opacity: .45; } @keyframes stamp { from { transform: scale(2.1) rotate(9deg); opacity: 0; } } /* the middle one has the most to say, and three lines to say it in on the narrowest phone */
@@ -130,7 +131,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 #page textarea { width: 100%; font: inherit; padding: 9px; margin-bottom: 10px; }
 #page { width: min(100%, 440px); max-height: 100%; overflow: auto; padding: 18px 20px 20px; background: linear-gradient(rgba(251, 245, 228, 0), var(--paper-2) 60%) bottom / 100% 60px no-repeat local, linear-gradient(rgba(70, 48, 10, 0), rgba(70, 48, 10, .34)) bottom / 100% 26px no-repeat scroll, var(--paper-2); border-radius: 12px; box-shadow: 0 14px 44px rgba(0, 0, 0, .5); }
 @media (min-width: 700px) { #page:has(ul) { width: 560px; } } /* there's a lot to read in that one */
-#page h2 { margin: 0 0 10px; } #page p { margin: 0 0 10px; } #page .list { display: grid; gap: 8px; } #page .list button { min-height: 50px; padding: 5px 16px 2px; border: 0; border-radius: 9px; background: var(--sign); color: var(--cream); font-weight: 800; font-size: 17px; text-align: left; } #page .list button.quiet { background: #e9dcb9; color: var(--ink); }
+#page h2 { margin: 0 0 10px; } #page p { margin: 0 0 10px; } #page .list { display: grid; gap: 8px; } #page .list button { min-height: 50px; padding: 5px 16px 2px; border: 0; border-radius: 9px; background: var(--sign); color: var(--cream); font-weight: 800; font-size: 17px; text-align: left; } #page .list button.quiet { background: #e9dcb9; color: var(--ink); } #page .list small { display: block; font-size: 14px; font-weight: 500; color: var(--soft); }
 #page label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 2px; border-top: 1px solid rgba(120, 90, 40, .22); font-weight: 700; } #page label small { display: block; font-weight: 500; font-size: 14px; line-height: 1.28; color: var(--soft); } #page input { width: 24px; height: 24px; accent-color: var(--sign); flex: none; }
 #page .list + label { margin-top: 10px; border: 0; } #page label + .list { margin-top: 8px; } #page .byhand { margin: 8px 0 14px; }
 #page .said { padding: 7px 13px 5px; border-radius: 13px 13px 13px 3px; background: #fffdf5; box-shadow: 0 0 0 1px var(--edge); font-weight: 600; line-height: 1.28; } .said small { display: block; font-size: 13px; font-weight: 500; color: var(--soft); }
@@ -154,10 +155,12 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 @media (max-aspect-ratio: 1/1) and (max-height: 740px) {
   #car { grid-template-rows: minmax(calc(218px + var(--top)), 36fr) minmax(0, 52fr) auto; } #car.done { grid-template-rows: minmax(min(var(--card, 210px) + 74px + var(--top), 62%), 36fr) minmax(0, 52fr) auto; }
   #note { font-size: 17px; line-height: 21px; background-image: repeating-linear-gradient(transparent 0 20px, rgba(80, 130, 170, .2) 20px 21px); } #note h2 { font-size: 21px; line-height: 21px; } #go { min-height: 70px; }
-  #end { bottom: 8px; max-height: calc(100% - 66px - var(--top)); padding: 9px 14px 8px; } #end h2 { font-size: 19px; } .book { margin: 7px 0 5px; } .book svg { width: 42px; height: 42px; } #end .key { font-size: 13px; gap: 1px 10px; }
+  #end { bottom: 8px; max-height: calc(100% - 66px - var(--top)); padding: 9px 14px 8px; }
+  #car.plan.seek { grid-template-rows: minmax(min(var(--card, 210px) + 74px + var(--top), 62%), 36fr) minmax(0, 52fr) auto; } .seek #note:not(.folded) { bottom: 8px; max-height: calc(100% - 66px - var(--top)); } /* a place takes some describing, and you need the map to look for it on, so the note goes over the dash */
+  #end h2 { font-size: 19px; } .book { margin: 7px 0 5px; } .book svg { width: 42px; height: 42px; } #end .key { font-size: 13px; gap: 1px 10px; }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) {
-  #tools { gap: 3px; bottom: 5px; } #tools [data-tool=rub] { top: 94px; }
+  #tools { gap: 3px; bottom: 5px; } #tools [data-tool=rub] { top: 94px; } .seek #note { font-size: 16px; line-height: 19px; background-image: repeating-linear-gradient(transparent 0 18px, rgba(80, 130, 170, .2) 18px 19px); }
   #car { grid-template-rows: minmax(calc(200px + var(--top)), 36fr) minmax(0, 52fr) auto; } #calls button { height: 52px; } #go { min-height: 60px; } #controls { gap: 7px; }
   #sign { top: calc(57px + var(--top)); padding: 5px 10px 2px 8px; font-size: 14px; } #sign div { min-height: 20px; } #sign svg.r { width: 20px; height: 18px; }
 }
@@ -166,6 +169,7 @@ h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.0
 }
 @media (max-width: 379px) { #chip { right: calc(50% + 71px); padding-inline: 7px; font-size: 12.5px; } }
 @media (max-width: 359px), (min-aspect-ratio: 1/1) and (max-width: 649px) { #bubble:not([hidden], .tucked) + #chip { display: none; } #chip { left: 12px; right: auto; top: calc(57px + var(--top)); width: auto; border-radius: 11px 11px 11px 3px; } } /* no room beside the mirror */
+@media (max-width: 359px) { #ring i { display: none; } } /* and the ring and what it costs stay on one line */
 @media (max-width: 359px) { .keys { gap: 4px 6px; font-size: 13.5px; } .keys div { gap: 6px; } .keys canvas { width: 34px; height: 29px; } }
 @media (max-width: 359px) { #sign { max-width: 58%; font-size: 13.5px; } #sign div { gap: 4px; } #sign .h { font-size: .9em; } #sign .m, #sign.tight .m { padding-left: 2px; } }
 /* The buttons and the dials go by how wide the road is: all of a phone that's upright, and a bit over half of one on its side. (Going by the width of #controls itself would say it better, but phones that can't have a newer iOS than 15 don't know how.) */

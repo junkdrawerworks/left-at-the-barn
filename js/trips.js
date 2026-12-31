@@ -1,6 +1,7 @@
 // The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
 import { makeWorld, KINDS, other, ways, hears, norm, compass, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
+import { describe } from './paper.js';
 import { rng } from './rng.js';
 import { TOWNS } from './names.js';
 
@@ -104,7 +105,7 @@ function circled(w, t) {
 export const fits = (w, line) => w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(w, { from: n.id, first: a.edge }, true) === line)).length;
 
 // Builds a whole trip from a short description of it.
-// spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, from, first, to, due, title, note, circle, sleeper, compass }
+// spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, find, from, first, to, due, title, note, circle, sleeper, compass }
 export function buildTrip(spec) {
   for (let k = 0; ; k++) { // a county laid out from a seed may have no good trip in it, so then it's the next county along
     try { return build(k ? { ...spec, world: { ...spec.world, seed: spec.world.seed + '~' + k } } : spec, k > 7); } catch (err) { if (k > 7 || spec.from !== undefined) throw err; }
@@ -134,15 +135,17 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   if (spec.from === undefined) spec = { ...spec, ...instead(w, spec, setup.to) };
   const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
-  const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: mine[0], start: mine[1] ?? null, circles, wear: wearFor(w, r, p.path, setup, spec.wear) };
+  const wear = wearFor(w, r, p.path, setup, spec.wear), where = spec.find ? describe(w, setup.to, rng('find' + spec.id), wear, spec.nod ? null : setup.from) : null; // on Good luck, how to find where you're going, if there's a way to say it
+  const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: mine[0], start: mine[1] ?? null, circles, wear };
   return { ...spec, w, setup, par: p, copy, nod: !!spec.nod, look: spec.look ?? 'clear', sleeper: spec.sleeper ?? 'baby', compass: spec.compass !== false,
-    place: placeName(w, setup.to) ?? 'the crossroads', leaving: line };
+    place: placeName(w, setup.to) ?? 'the crossroads', where, leaving: line };
 }
 function wearFor(w, r, path, s, kind) {
   if (!kind) return null;
   // Whatever's happened to the map has happened to the part you need.
   const mids = []; let n = s.from; for (const e of path) { n = other(w.edges[e], n); if (n !== s.to && w.nodes[n].arms.length > 2) mids.push(w.nodes[n]); }
-  const spot = mids[Math.floor(mids.length / 2)] ?? w.nodes[Math.floor(w.nodes.length / 2)], out = {};
+  const spot = mids[Math.floor(mids.length / 2)] ?? w.nodes[Math.floor(w.nodes.length / 2)], out = {}, gone = kind.includes('torn') ? 0.72 : kind.includes('coffee') ? 0.57 : 0;
+  if (gone) out.spot = { x: spot.x, y: spot.y, r: gone }; // and how far round it there's nothing left to read
   if (kind.includes('coffee')) {
     const R = 1.3, a = r.range(0, 6.28), ox = R * 0.86, oy = 0.1; out.coffee = [{ x: spot.x - (Math.cos(a) * ox - Math.sin(a) * oy), y: spot.y - 0.96 * (Math.sin(a) * ox + Math.cos(a) * oy), r: R, a, spill: 0.38 }];
     out.coffee.push({ x: r.range(1.5, w.W - 1.5), y: r.range(1.5, w.H - 1.5), r: 1.3, a: r.range(0, 6) });
@@ -290,7 +293,7 @@ export function randomSpec(seed, level) {
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
   const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
-  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 11 ? 'own' : seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, find: level === 2 && seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 11 ? 'own' : seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
 }
 // The roads anybody had shared before counties were mixed have six letters or fewer after the number. After that they had eight, and new ones have twelve, and a mix of their own.
 function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }

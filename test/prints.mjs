@@ -9,7 +9,7 @@ export const specs = () => [
   ...Array.from({ length: 60 }, (_, i) => daySpec(new Date(Date.parse(DAY_ONE + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10))),
   ...[0, 1, 2].flatMap(level => ['road', 'longroad', 'twelveroads'].flatMap(name => Array.from({ length: 10 }, (_, i) => randomSpec(name + i, level)))),
 ];
-export const print = ({ id, w, setup, look, wear, signs, nod, sleeper, note, circle, copy }) =>
-  `${id} ${hash(JSON.stringify([w.seed, w.go, setup.from, setup.first, setup.to, setup.start, setup.due, look, wear, signs, nod, sleeper, note, circle, copy.title])).toString(16).padStart(8, '0')}`;
+export const print = ({ id, w, setup, look, wear, signs, nod, sleeper, note, circle, copy, where }) =>
+  `${id} ${hash(JSON.stringify([w.seed, w.go, setup.from, setup.first, setup.to, setup.start, setup.due, look, wear, signs, nod, sleeper, note, circle, copy.title, ...(where ? [where] : [])])).toString(16).padStart(8, '0')}`;
 
 if (globalThis.process?.argv[1]?.endsWith('prints.mjs')) (await import('node:fs')).writeFileSync(new URL('trips.txt', import.meta.url), specs().map(s => print(buildTrip(s)) + '\n').join(''));

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { reads } from './reads.mjs';
 import { makeWorld, ownMix, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, NEWER, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
@@ -161,6 +162,24 @@ test('every county from then on has a mix of its own: three or four kinds of lan
   assert.ok(own.filter(b => Object.values(count(b)).some(l => l.length === 4)).length > 250, 'most have four of something'); assert.ok(own.every((b, i) => !i || Object.keys(count(b)).sort().join() !== Object.keys(count(own[i - 1])).sort().join()), 'and none’s like the day before');
   // Nothing anybody has already is any different: the maps in the glovebox, the days till then, and the roads people have shared.
   assert.ok(sets.every(s => !s.world.mix)); assert.ok(till.every(d => daySpec(d).world.mix === (d >= MIXED ? true : undefined))); assert.deepEqual(['sixsix', 'eightlet', 'elevenlette', 'twelveletter'].flatMap(seed => [0, 1, 2].map(level => randomSpec(seed, level).world.mix)), [undefined, undefined, undefined, true, true, true, true, true, true, 'own', 'own', 'own']);
+});
+test('on a new Good luck road the note says how to find the place, and there’s one place on the map it could mean', () => {
+  const all = fresh(2, 300).map(trip), told = all.filter(b => b.where); assert.ok(told.length > all.length * 0.94, `${told.length} of ${all.length}`); let two = 0;
+  for (const b of told) {
+    const { w, setup } = b, at = `${b.id}: ${b.where}`, { parts, places } = reads(w, b.where), names = w.towns.map(n => w.nodes[n]).filter(n => new RegExp(`road from ${n.town.name}(?! \\p{Lu})`, 'u').test(b.where)), home = w.nodes[setup.to]; two += parts.length === 2;
+    assert.deepEqual(places, [setup.to], at); assert.ok(parts.length < 4 && b.where.length < 115, at); assert.equal(b.where.startsWith('the town where '), !!home.town, at); assert.ok(!home.town || !b.where.includes(home.town.name), at + ', and that’s it by name');
+    assert.ok(b.nod || !names.some(n => n.id === setup.from), at + ', where they are already'); assert.ok(b.copy.circle && b.copy.circles[0][0] === b.copy.circle, 'it can still be circled');
+    // Nothing it goes by is where the map's been torn, drowned or rubbed away.
+    const { hole, coffee, worn } = b.copy.wear ?? {}, clear = (x, y, room) => (hole?.pts ?? []).every(([a, c]) => Math.hypot(x - a, y - c) > room) && (!coffee || Math.hypot(x - spilt(coffee[0])[0], y - spilt(coffee[0])[1]) > 0.5 + room) && (!worn || Math.abs(y - (w.H + 0.63) / 2) > 0.3 + room / 3);
+    for (const n of names) assert.ok(clear(n.x, n.y, 0.9), `${at}, and there’s no reading ${n.town.name}`); assert.ok(clear(home.x, home.y, 0) || worn, at + ', and it’s in the hole');
+    const kind = b.where.match(/there’s an? (.+) on the corner/)?.[1], m = kind && w.marks.find(m => m.node === setup.to && !m.fresh && KINDS[m.kind].name === kind); if (m) assert.ok(clear(m.mx, m.my, 0.25), `${at}, and there’s no seeing it`);
+  }
+  assert.ok(two > told.length / 2, 'most take two things to go by, and the rest one or three');
+  const other = [...sets, ...days(NEWER, 60).map(daySpec), ...any(2, 60), ...Array.from({ length: 30 }, (_, i) => randomSpec('longroad' + i, 2)), ...fresh(0, 30), ...fresh(1, 30)].map(trip); assert.ok(other.every(b => b.where === null), 'everywhere else it’s circled, on the roads people have shared already too');
+});
+const spilt = ({ x, y, r, a }) => [x + Math.cos(a) * r * 0.86 - Math.sin(a) * 0.1, y + 0.96 * (Math.sin(a) * r * 0.86 + Math.cos(a) * 0.1)]; // where the coffee went, and not only the ring
+test('having the place circled costs the never lost stamp, and nothing else', () => {
+  const b = trip(fresh(2, 1)[0]), t = new Trip(b.w, b.setup), was = t.stamps; assert.ok(b.where); t.circled = true; assert.deepEqual([was.way, t.stamps], [true, { ...was, way: false }]); assert.equal(t.clock, b.setup.start);
 });
 test('no trip’s much shorter than its day asks for, or straight on all the way', () => {
   for (const b of [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => Array.from({ length: 100 }, (_, i) => randomSpec('longroad' + i, level)))].map(trip)) assert.ok(b.par.calls >= b.want.calls - 1 && b.par.turns >= 2, `${b.id}: ${b.par.calls} junctions of ${b.want.calls}, ${b.par.turns} turns`);
@@ -346,6 +365,7 @@ test('a junction the driver has to pick at costs the never lost stamp, and one y
 });
 test('the card says what lost the stamp', () => {
   const say = (uturns, asks, picks) => lost({ uturns, asks, picks }); assert.equal(say(0, 0, 1), 'The driver picked, once'); assert.equal(say(0, 0, 3), 'The driver picked, 3 times'); assert.equal(say(1, 2, 0), 'Turned round once, asked twice'); assert.equal(say(0, 1, 0), 'Asked once'); assert.equal(say(2, 0, 1), 'Turned round, driver picked'); assert.equal(say(0, 1, 2), 'Asked, driver picked'); assert.equal(say(4, 1, 2), 'Turned round, asked, driver picked'); assert.equal(say(0, 0, 0), 'Went past the same corner twice');
+  assert.equal(lost({ circled: true }), 'Had it circled'); for (const also of ['uturns', 'asks', 'picks', 'repeat']) assert.equal(lost({ circled: true, [also]: 1 }), 'Had it circled, and got lost');
 });
 test('no hurry: the clock waits, and nobody honks', () => {
   const { t } = start({ relaxed: true }); until(t, t => t.waited > 1); const clock = t.clock, nap = t.nap; for (let i = 0; i < 30 * 60; i++) t.tick(1 / 30);

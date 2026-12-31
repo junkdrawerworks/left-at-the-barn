@@ -140,5 +140,32 @@ const print = page => page.evaluate(() => document.getElementById('map').toDataU
   assert.deepEqual(await kept(), was); const now = await labels(); assert.notEqual(now, before, 'the names are placed again'); await again(page); assert.equal(now, await labels(), 'by the right widths'); await page.context().close();
 }
 
+// ---- Finding the place yourself ----
+{ // On a new Good luck road the note says how to find where you're going. Nothing's circled, and the map doesn't open any differently for it
+  const page = await open('#any-2-freshroad036', PHONE), rings = () => page.evaluate(() => { const { map, trip, built } = barn.car.inside; return [!!map.copy.circle, trip.stamps.way, map.copy.see.map(n => n.id).join() === built.setup.from + '']; }), note = () => page.innerText('#note .by'), said = () => page.textContent('#heard'); await settled(page);
+  const told = 'To the town where the road from Saffron comes in and one of the roads is gravel. Be there by 9:45.'; assert.equal(await note(), told); assert.deepEqual(await rings(), [false, true, true]); assert.doesNotMatch(await page.innerText('body'), /Quill/, 'nothing says which town'); const bare = await print(page);
+  // Anywhere else on the note still folds it, and that doesn't cost anything.
+  await page.tap('#note .by'); assert.equal(await page.isVisible('#ring'), false); await page.tap('#fold'); assert.deepEqual(await rings(), [false, true, true]); assert.equal(await page.innerText('#ring'), 'Circle it for me\nIt costs the never lost stamp.');
+  await page.tap('#ring'); await settled(page); assert.deepEqual(await rings(), [true, false, false]); assert.equal(await note(), 'To Quill, by 9:45.'); assert.equal(await page.locator('#ring').count(), 0); assert.equal(await said(), 'Circled on the map: Quill.'); assert.equal(await page.evaluate(() => document.getElementById('note').classList.contains('folded')), false); assert.deepEqual({ ...(await lies(page)), zoom: 0 }, { zoom: 0, rot: 0, from: true, to: true }); assert.notEqual(await print(page), bare);
+  await page.tap('#menu'); assert.doesNotMatch(await page.innerText('#page'), /Circle it|The note says/); await page.keyboard.press('Escape');
+  // Again, and it's to be found again. On the way it's in the menu, with what the note said.
+  await page.evaluate(() => barn.car.again()); await settled(page); assert.equal(await note(), told); assert.deepEqual(await rings(), [false, true, true]); assert.equal(await print(page), bare); await page.tap('#go'); await driveOn(page, 3, false); await page.tap('#menu'); assert.match(await page.innerText('#page'), new RegExp(`The note says\\s+${told}`));
+  await page.locator('#page button', { hasText: 'Circle it for me' }).tap(); await page.waitForFunction(() => document.getElementById('sheet').hidden && barn.car.inside.map.copy.circle); assert.deepEqual(await rings(), [true, false, false]); assert.equal(await page.evaluate(() => barn.car.inside.trip.asks), 0);
+  await driveOn(page, 600); await settled(page); assert.match(await page.innerText('#end'), /Had it circled/); await page.context().close();
+}
+{ // Found without it, it's circled when you get there, and all three stamps are yours
+  const page = await open('#any-2-freshroad036', { viewport: { width: 1280, height: 800 } }); await settled(page); await page.focus('#ring'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => document.activeElement.id), 'go', 'and a keyboard’s on to the next thing'); await page.evaluate(() => barn.car.again()); await settled(page);
+  await page.click('#go'); await driveOn(page, 600); await settled(page); assert.match(await page.innerText('#end'), /Not a wrong turn, not a peep/); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.circle?.note), await page.evaluate(() => barn.car.inside.built.circle)); await page.context().close();
+}
+{ // A road somebody shared before then is circled, as it always was
+  const page = await open('#any-2-longroad1', PHONE); await settled(page); assert.deepEqual(await page.evaluate(() => [!!barn.car.inside.map.copy.circle, document.getElementById('ring')]), [true, null]); await page.context().close();
+}
+{ // However long it takes to say, on a small phone it's all there, clear of the buttons, and there's map enough to look for it on
+  for (const [width, height] of [[320, 568], [360, 640], [390, 844], [667, 375], [1280, 800]]) for (const id of ['any-2-findlong1346', 'any-2-findlong0644']) {
+    const page = await open('#' + id, { viewport: { width, height } }); await settled(page); const got = await page.evaluate(() => { const box = id => document.getElementById(id).getBoundingClientRect(), n = document.getElementById('note'), r = box('ring'); return { fits: n.scrollHeight <= n.clientHeight + 1, over: ['menu', 'sound'].filter(id => box(id).bottom > box('note').top + 4 && innerWidth < innerHeight), tap: r.height >= 44 && r.width > 100, map: box('lap').height > 150, long: document.querySelector('#note .by').textContent.length > 110 }; });
+    assert.deepEqual(got, { fits: true, over: [], tap: true, map: true, long: true }, `${id} at ${width}x${height}`); await page.context().close();
+  }
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');
 await done();

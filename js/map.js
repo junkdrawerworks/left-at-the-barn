@@ -2,8 +2,8 @@
 import { along, dirOf, KINDS } from './world.js';
 import { drawIcon, shield } from './icons.js';
 import { rng } from './rng.js';
+import { PAPER, folds } from './paper.js';
 
-const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
 const C = { paper: '#f5ecd4', edge: '#e6d9b8', land: '#f8f1dd', woods: '#cbd9a4', water: '#a5cfd3', shore: '#5b98a4', hwy: '#d2392a', dark: '#3a332d', road: '#4a4038', gravel: '#7d6f60', ink: '#2f2a26', pencil: '#3d3a44', red: '#c8261c', blue: '#24539c' };
 
 const READS = 40; // screen pixels to a mile: the names are as big as they need to be
@@ -93,6 +93,7 @@ export class PaperMap {
     this.dry(); const v = this.going ?? this.view, open = near(v.k, this.openK); if (!this.lying && near(v.k, this.fitK)) this.lying = 'flat';
     this.move({ ...v, rot: Math.round((v.rot + by) / 90) * 90 }, open);
   }
+  open() { this.lying = 'open'; this.move({ rot: this.view.rot }); } // back to how it opens, whichever way up it's been turned
   flat() { this.lying = 'flat'; this.move({ rot: Math.round(this.view.rot / 360) * 360 }); } // the whole sheet, the right way up
   zoomTo(x, y, k) { this.lying = null; this.move({ x, y, k }); }
   // Closer, or further off, with `at` in the middle or else whatever's there now. As far off as it goes is the whole sheet, whichever way up it is.
@@ -380,7 +381,7 @@ export function penny(c, x, y, r) {
 
 // Folds always; then whatever's happened to this copy.
 function wear(c, w, p, kind, u) {
-  const fx = [1 / 3, 2 / 3].map(t => p.x + p.w * t), fy = [p.y + p.h / 2];
+  const { x: fx, y: fy } = folds(w);
   c.lineCap = 'butt';
   const crease = (x0, y0, x1, y1) => {
     const up = x0 === x1, wide = 0.16, g = up ? c.createLinearGradient(x0 - wide, 0, x0 + wide, 0) : c.createLinearGradient(0, y0 - wide, 0, y0 + wide);

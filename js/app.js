@@ -59,7 +59,7 @@ function home() {
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
-  LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions. Some signs only give a route number.', 'Might be fog, might be an old map. Don’t count on signs.'][i])); L.append(b); });
+  LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions. Some signs only give a route number.', 'Might be fog, might be an old map. Don’t count on signs, or on the place being circled.'][i])); L.append(b); });
 }
 $('today').addEventListener('click', e => pick(e, 'day-' + today()));
 function redraw() { // with whatever was picked out in it still picked out
@@ -140,7 +140,7 @@ addEventListener('popstate', e => {
   else { const h = inHash(), to = s.trip ?? specFor(h)?.id ?? h; if (to) { if (id !== to) enter(to); } else if (id) leave(); }
   if (ours?.then) setTimeout(ours.then);
 });
-$('note').addEventListener('click', () => { if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere on it
+$('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
 
 // ---- Sheets ----
@@ -160,14 +160,16 @@ function menu() {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
     list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again())), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome)));
-    p.append(title(b.title)); if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
+    if (car.canRing()) { const r = button('Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
+    p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
+    if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
     p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn));
   });
 }
 function how() {
   open('how', p => {
-    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction. With nothing dead ahead, Straight takes a road that only bends a little.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it, and slide it along as you go. The pencil draws. Look closer, or turn it any way up you like.']) u.append(el('li', '', t));
-    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost. You don’t have to get all three at once.'), noHurry(' This is in the menu as well.'));
+    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. On Good luck there isn’t one, and the note says how to find the place. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction. With nothing dead ahead, Straight takes a road that only bends a little.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it, and slide it along as you go. The pencil draws. Look closer, or turn it any way up you like.']) u.append(el('li', '', t));
+    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost, and so does having the place circled for you on Good luck. You don’t have to get all three at once.'), noHurry(' This is in the menu as well.'));
     if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.'));
     p.append(l);
   });

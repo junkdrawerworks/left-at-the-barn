@@ -34,7 +34,9 @@ export function openTrip(b, opts = {}) {
   resize(); start();
   sound.paper();
 }
-const copy = (strokes = []) => ({ ...built.copy, strokes, see: [...(built.nod ? [] : [built.setup.from]), built.setup.to].map(n => built.w.nodes[n]) }); // this trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going
+// This trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going. If the note says how to find that, there's no circle and it's opened no differently for it.
+const ends = found => [...(built.nod ? [] : [built.setup.from]), ...(found ? [built.setup.to] : [])].map(n => built.w.nodes[n]);
+const copy = (strokes = []) => ({ ...built.copy, strokes, see: ends(!built.where), ...(built.where && { circle: null }) });
 export function again() { const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
@@ -45,12 +47,22 @@ function setup() {
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
-  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>`;
+  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>${built.where ? '<button id="ring" type="button"><b>Circle it for me</b> <small>It costs <i>the</i> never lost<i> stamp</i>.</small></button>' : ''}`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
   $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
-  $('note').querySelector('.by span').textContent = `${built.place}, by ${due}.${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`;
+  going();
   $('due').textContent = 'there by ' + due; $('ball').classList.toggle('none', !built.compass);
   dials(true); calls(); paces();
+}
+const seeking = () => !!built.where && !trip.circled; // it hasn't been circled, so there's only what the note says
+export const bound = () => (seeking() ? `${built.where}. Be there by ${clockText(built.setup.due)}.` : `${built.place}, by ${clockText(built.setup.due)}.`);
+function going() { car.classList.toggle('seek', seeking()); $('note').querySelector('.by span').textContent = `${bound()}${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`; }
+// Somebody circles it for you after all, before you go or on the way, and then the note's like any other.
+export const canRing = () => seeking() && (phase === 'plan' || phase === 'drive');
+export function ring() {
+  if (!canRing()) return; nevermind(); trip.circled = true; sound.pencil(); map.copy.circle = built.copy.circle; map.copy.see = ends(true);
+  if (phase === 'plan') { going(); $('ring').remove(); resize(); $('go').focus({ preventScroll: true }); }
+  map.open(); aloud(`Circled on the map: ${built.place}.`);
 }
 export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
 export function setOff() {
@@ -356,7 +368,7 @@ export function card() { // how it went
   $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
-  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.penny = null;
+  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.circle = built.copy.circle; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); map.ink('best', 0.8); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
   on.card?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });

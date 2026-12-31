@@ -14,10 +14,10 @@
 
 ## How it plays
 
-- **Read the note, then the map.** It says where you're going and when you're due. Where you're headed is circled. On the easy ones, so is where you start. Tap the note to fold it away and see the road.
+- **Read the note, then the map.** It says where you're going and when you're due. Where you're headed is circled. On the easy ones, so is where you start. On Good luck you find it yourself: the note describes it, like "where the road from Ember comes in and there's a church on the corner". You can still have it circled, for the never lost stamp. Tap the note to fold it away and see the road.
 - **Call the turns.** Say left, straight or right any time before the junction. With nothing dead ahead, straight takes a road that only bends a little. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
 - **Barns, churches, grain elevators, rivers, tracks and bridges are all where the map says.** So are the curves. A water tower has its town's name on it, and the dash has a compass and the miles since the last junction. Tap the miles to count from where you are. Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.
-- **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking, no leaving the driver to pick, no passing the same corner twice). They don't have to come from the same drive. One you've earned before is still on the card at the end, faded.
+- **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking, no leaving the driver to pick, no passing the same corner twice, and on Good luck no having the place circled). They don't have to come from the same drive. One you've earned before is still on the card at the end, faded.
 - **What wakes them:** gravel, railroad tracks taken fast, turning round, asking, being honked at, and sitting still too long. Go easy on the gravel and over the tracks. If they do wake, the driver says what did it, and so does the card. They settle again on a smooth road.
 - **Six maps, four trips each.** One's in the rain, one's in the fog (the driver goes slower, and asks later), one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to.
 - **Today's trip** is the same for everyone. It's easy on Monday and harder every day until Sunday, with an errand to suit the hour and the weather. About one week in three it's fog on Tuesday and not rain, a hole in the map on Thursday and not coffee, dusk on Saturday or a wet Sunday. **Any road** makes up a new county every time, and each has its own mix of landmarks: one might have four windmills and no church. A link to an old day's trip still opens it, and offers you today's at the end.
@@ -51,14 +51,14 @@ To put it online with GitHub Pages: **Settings → Pages → Build and deploymen
 
 The same seed has to make the same county on every phone, or today's trip wouldn't be everyone's. Browsers don't agree on the last digit of a sine, so `js/steady.js` works out its own from sums they all round the same way. `test/worlds.txt` is a fingerprint of thirty-six counties, and `test/trips.txt` of the trips in some: the 24 in the glovebox, sixty days and ninety random roads. If a change alters either, two people on the same day, or at the two ends of a shared link, can be on different trips until they both have it.
 
-Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. On an old map there's time to be surprised by a closed road as well. A daily or random trip is passed over if the same word at every junction would do it. The tests check all this on every set trip, a year of daily ones and a few dozen random ones.
+Before a trip is offered, `par()` in `js/trip.js` drives every sensible way there and keeps the quickest one that doesn't wake anybody. The time you're due comes from that, so all three stamps can always be earned. On an old map there's time to be surprised by a closed road as well. A daily or random trip is passed over if the same word at every junction would do it. On Good luck the note only goes by what's printed and can still be read, and it has to fit one place on the map and no other. About three times in a hundred nothing does, and the place is circled as usual. The tests check all this on every set trip, a year of daily ones and a few dozen random ones.
 
 ### Files
 
 - `js/world.js`: a county, and the sums for getting around in it. `js/names.js` has the towns and rivers. `js/rng.js` has the random numbers, the same ones on every phone.
 - `js/trip.js`: the car, the clock, the sleeper and the stamps, with nothing to do with the screen.
 - `js/trips.js`: the six maps and their trips, today's trip and the random ones.
-- `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it.
+- `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it. `js/paper.js` reads it, to say how to find a place on it.
 - `js/scene.js`: the view through the windshield. `js/things.js` has everything that stands beside the road.
 - `js/mirror.js`: who's in the back.
 - `js/car.js`: the screen you play on. `js/app.js`: the glovebox, the menu, links and the Back button.

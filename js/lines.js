@@ -50,8 +50,10 @@ const times = n => ['', 'once', 'twice'][n] ?? n + ' times';
 // The card's word on it: how often they woke up, and at what. If it wasn't the same thing every time, it's what did it last.
 const AT = { tracks: 'at the tracks', gravel: 'on the gravel', honk: 'at the honking', turn: 'at the U-turn', ask: 'while you asked', still: 'while stopped' };
 export const wokeUp = (awake, { woke, woken }) => `${awake} ${times(woke)}${AT[woken.at(-1)] ? `, ${new Set(woken).size > 1 ? 'last ' : ''}${AT[woken.at(-1)]}` : ''}`;
-// And what lost the never lost stamp. There are three short lines to say it in, so with the driver picking as well it isn't said how often.
-export const lost = ({ uturns, asks, picks }) => {
+// And what lost the never lost stamp. There are three short lines to say it in, so with the driver picking as well it isn't said how often. Having the
+// place circled is only ever asked for, on Good luck, so that's said first, and whatever else there was is all one.
+export const lost = ({ uturns, asks, picks, circled, repeat }) => {
+  if (circled) return uturns || asks || picks || repeat ? 'Had it circled, and got lost' : 'Had it circled';
   const did = [uturns && 'turned round', asks && 'asked', picks && 'driver picked'].filter(Boolean), often = [uturns, asks].filter(Boolean); if (picks && !often.length) return `The driver picked, ${times(picks)}`;
   const said = did.map((what, i) => (picks ? what : `${what} ${times(often[i])}`)).join(', '); return said ? said[0].toUpperCase() + said.slice(1) : 'Went past the same corner twice';
 };
