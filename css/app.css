@@ -20,7 +20,7 @@ button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulat
 canvas { display: block; }
 /* Pressed: a shade darker, and what stands up goes down. `down` is the same thing by hand, for phones that are slow to say so, and it stays on while a trip's worked out. */
 button:is(:active, .down) { filter: brightness(.88); }
-@media (prefers-reduced-motion: no-preference) { :is(#today, #levels button, #calls button, #go, .big):is(:active, .down) { --lip: 1px; transform: translateY(2px); } :is(.knob, #tools button):is(:active, .down) { transform: scale(.92); } }
+@media (prefers-reduced-motion: no-preference) { :is(#today, #first, #levels button, #calls button, #go, .big):is(:active, .down) { --lip: 1px; transform: translateY(2px); } :is(.knob, #tools button):is(:active, .down) { transform: scale(.92); } }
 .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- The glovebox ---- */
@@ -35,9 +35,11 @@ main { max-width: 1060px; margin: 0 auto; padding: 20px max(18px, env(safe-area-
 h2 { margin: 30px 0 10px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
 .small { margin: -6px 0 12px; color: var(--soft); }
 #lost { margin: 0 auto 12px; text-align: center; font-weight: 700; }
-#today { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; width: 100%; max-width: 560px; margin: 0 auto; padding: 13px 18px 12px 14px; text-align: left; background: var(--yellow); border: 0; border-radius: 12px; box-shadow: inset 0 0 0 3px var(--yellow), inset 0 0 0 5px var(--ink), 0 var(--lip) 0 rgba(47, 42, 38, .25); }
-#today svg { width: 46px; height: 46px; grid-row: span 2; }
-#today b { font-size: 20px; font-weight: 800; line-height: 1.15; } #today span { grid-column: 2; font-size: 15px; line-height: 20px; text-wrap: balance; }
+#today, #first { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 14px; align-items: center; width: 100%; max-width: 560px; margin: 0 auto; padding: 13px 18px 12px 14px; text-align: left; background: var(--yellow); border: 0; border-radius: 12px; box-shadow: inset 0 0 0 3px var(--yellow), inset 0 0 0 5px var(--ink), 0 var(--lip) 0 rgba(47, 42, 38, .25); }
+:is(#today, #first) svg { width: 46px; height: 46px; grid-row: span 2; }
+:is(#today, #first) b { font-size: 20px; font-weight: 800; line-height: 1.15; } :is(#today, #first) > span { grid-column: 2; font-size: 15px; line-height: 20px; text-wrap: balance; }
+#first i { font-style: normal; white-space: nowrap; } /* on a phone the name of it has a line to itself */
+#first:not([hidden]) + #today { margin-top: 13px; background: var(--paper-2); box-shadow: inset 0 0 0 1.5px var(--edge), 0 var(--lip) 0 rgba(47, 42, 38, .16); } /* one big button at a time */
 #today .got { grid-row: 1 / span 2; grid-column: 3; }
 @media (max-width: 439px) { #today { grid-template-columns: auto 1fr; } #today svg { grid-row: 1 / span 3; } #today .got { grid-row: 3; grid-column: 2; margin-top: 3px; } } /* beside it on a phone, they'd put the day on a line of its own */
 #days { display: flex; justify-content: center; gap: 7px; max-width: 560px; margin: 12px auto 0; }

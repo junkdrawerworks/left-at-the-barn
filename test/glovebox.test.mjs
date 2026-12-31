@@ -46,6 +46,18 @@ const lines = (page, id) => page.evaluate(id => [...document.querySelectorAll('.
   assert.equal(await page.locator('[data-id$=-home]').count(), 0); assert.equal(await tagged(page), 'barlow-2'); await page.context().close();
 }
 
+// ---- Where to start ----
+{ // Somebody who's never finished a trip is offered the first one, above today's. It goes once they've finished anything, and the page is as it always was
+  const see = page => page.evaluate(() => { const f = document.getElementById('first').getBoundingClientRect(), t = document.getElementById('today').getBoundingClientRect(); return [f.height > 60 && f.bottom < t.top, getComputedStyle(document.getElementById('today')).backgroundColor]; }), AS_WAS = [false, 'rgb(242, 194, 48)'], NEW = [true, 'rgb(251, 245, 228)'];
+  const page = await open('', PHONE); assert.deepEqual(await see(page), NEW); assert.equal(await page.getByRole('button', { name: 'First trip: You have the rings Nice day, dry roads, and signs at every junction.', exact: true }).count(), 1); assert.equal(await page.locator('#days').isVisible(), false);
+  // Got out of halfway it's still there, and that's where you're put back
+  await page.tap('#first'); await page.waitForFunction(() => barn.car.inside.built?.id === 'barlow-1'); await settled(page); await page.goBack(); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.deepEqual([await see(page), await page.evaluate(() => document.activeElement.id)], [NEW, 'first']);
+  await page.tap('#first'); await page.waitForFunction(() => barn.car.inside.built?.id === 'barlow-1'); await settled(page); await page.tap('#go'); await driveOn(page, 600); await page.goBack(); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.deepEqual([await see(page), await page.evaluate(() => document.activeElement.dataset.id)], [AS_WAS, 'barlow-1']); await page.context().close();
+  // Any trip will do, and so will one from before trips were counted. If it's finished in another tab while they're on the button, they're at today's
+  for (const kept of [{ days: { '2026-12-30': 0 } }, { done: { 'vesper-1': 0 } }, { drove: 1 }]) { const page = await open('', having({ drove: 0, ...kept })); assert.deepEqual(await see(page), AS_WAS, JSON.stringify(kept)); await page.context().close(); }
+  const other = await open('', having({ drove: 0, done: {} })); assert.deepEqual(await see(other), NEW); await other.focus('#first'); await earn(other, { 'barlow-1': 1 }); assert.deepEqual([await see(other), await other.evaluate(() => document.activeElement.id)], [AS_WAS, 'today']); await other.context().close();
+}
+
 // ---- The last few days ----
 const days = page => page.evaluate(() => (document.getElementById('days').hidden ? null : [...document.querySelectorAll('#days button')].map(b => `${b.innerText.split('\n')[0]} ${b.classList.contains('missed') ? '-' : b.querySelectorAll('.has').length}`)));
 { // Five of them, up to yesterday, each with its own stamps. A day that was missed is blank, and it's still there to be driven

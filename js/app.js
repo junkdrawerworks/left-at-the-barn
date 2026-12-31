@@ -51,14 +51,18 @@ function nextTrip(just) {
 // ---- The first screen ----
 const TODAY = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2.500L45.500 24 24 45.500 2.500 24z" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linejoin="round"/><path d="M19 35V25a5 5 0 0 1 5-5h4" fill="none" stroke="currentColor" stroke-width="4.200"/><path d="M27 13.500v13l8-6.500z" fill="currentColor"/></svg>'.replace(/(\.\d)00/g, '$1');
 const LEDE = $('lede').textContent, ALL = 'That’s every map driven. For somewhere you’ve never been, there’s Any road, down at the bottom.';
+const RINGS = '<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"><circle cx="17" cy="29" r="12.5"/><path d="M25.5 19.8a12.5 12.5 0 1 1-1 17.6"/><path d="M17 16l-6-6.5 3-4h6l3 4z"/></g></svg>';
+const begun = () => kept.drove || Object.keys({ ...kept.done, ...kept.days }).length; // they've got to the end of something
 let shown = null; // the day the glovebox was laid out for
 function home() {
   const t = shown = today(), went = kept.days[t], T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(went ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = went === undefined ? daySpec(t).line : `${['You got there.', 'One out of three.', 'Two out of three.', 'All three.'][count(went)]} Tomorrow: ${daySpec(dayOn(t, 1)).next}`; // once it's been driven, how that went, and something to come back for
+  // For somebody who's never finished one, there's one to start with above it, and that's the big button.
+  const F = $('first'), one = MAPS[0]; F.hidden = !!begun(); F.innerHTML = `${RINGS}<b>First trip: <i></i></b><span></span>`; F.querySelector('i').textContent = one.trips[0].title; F.querySelector('span').textContent = one.blurb;
   // And the last five, for one that got away: not till they've driven something, or it's a row of blanks to somebody who's just arrived. There's nothing
   // from before the first day there was, so for the first few there are fewer.
-  const D = $('days'), days = [5, 4, 3, 2, 1].map(n => dayOn(t, -n)).filter(k => k >= DAY_ONE); D.replaceChildren(); D.hidden = !days.length || !kept.drove && !Object.keys({ ...kept.done, ...kept.days }).length;
+  const D = $('days'), days = [5, 4, 3, 2, 1].map(n => dayOn(t, -n)).filter(k => k >= DAY_ONE); D.replaceChildren(); D.hidden = !days.length || !begun();
   for (const k of days) { const mask = kept.days[k], b = button('', mask === undefined ? 'missed' : '', e => pick(e, 'day-' + k)), name = el('b'); b.dataset.id = 'day-' + k; name.innerHTML = `<span aria-hidden="true">${dayText(k, { weekday: 'short' })}</span><span class="unseen">${dayTitle(k)}</span>`; b.append(name); b.insertAdjacentHTML('beforeend', mask === undefined ? '<span class="got" role="img" aria-label="Not driven yet"></span>' : row(mask)); D.append(b); }
   $('unkept').hidden = keeping(); $('lede').textContent = MAPS.every(driven) ? ALL : LEDE;
   const next = nextTrip(), box = $('maps'); box.replaceChildren();
@@ -71,12 +75,13 @@ function home() {
   const L = $('levels'); L.replaceChildren();
   LEVELS.forEach((name, i) => { const b = button('', '', e => pick(e, `any-${i}-${newSeed()}`)); b.dataset.id = 'any-' + i; b.append(el('b', '', name), el('span', '', ['A small county with signs at every junction.', 'More gravel, more junctions. Some signs only give a route number.', 'Might be fog, might be an old map. Don’t count on signs, or on the place being circled.'][i])); L.append(b); });
 }
-$('today').addEventListener('click', e => pick(e, 'day-' + today()));
+$('today').addEventListener('click', e => pick(e, 'day-' + today())); $('first').addEventListener('click', e => pick(e, order[0]));
+const at = id => $('home').querySelector(`[data-id="${id}"]:not([hidden])`) ?? $('today'); // the button for a trip, or today's: a day that's no longer one of the last five has gone, and so's the first trip once it's been driven
 function redraw() { // with whatever was picked out in it still picked out
   if ($('home').hidden) return;
   const on = document.activeElement?.dataset.id, top = () => $('maps').getBoundingClientRect().top, was = top(); home();
   if (scrollY && was < innerHeight / 2) scrollBy(0, top() - was); // what's above the maps can come out taller or shorter. If it's the maps you're looking at, they stay where they were
-  if (on) ($('home').querySelector(`[data-id="${on}"]`) ?? $('today')).focus({ preventScroll: true }); // a day that's no longer one of the last five has gone
+  if (on) at(on).focus({ preventScroll: true });
 }
 const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
 addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
@@ -133,7 +138,7 @@ function enter(id) {
 }
 function leave() { // and you're at the trip you've come back from, or today's
   const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
-  const b = $('home').querySelector(`[data-id="${id}"]`) ?? $('today'); b.focus({ preventScroll: true });
+  const b = id === order[0] && !begun() ? $('first') : at(id); b.focus({ preventScroll: true });
   if (document.documentElement.classList.contains('keyboard')) setTimeout(() => { if (document.activeElement === b) b.scrollIntoView({ block: 'nearest' }); }, 60); // once the page is back where it was scrolled to
 }
 function nowhere(id) { // a link to nothing: say so, once, and take it out of the address
