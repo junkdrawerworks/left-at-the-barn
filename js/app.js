@@ -283,7 +283,7 @@ addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStar
 const dayOf = b => (b.id.startsWith('day-') ? b.id.slice(4) : null);
 car.setHandlers({
   arrived(b, mask, spare) { // the moment they pull up, with this long to spare, or null if No hurry was on for any of it
-    if (history.state?.on) back(); // from here it's one Back to the glovebox again
+    after(() => { if (history.state?.on) back(); }); // from here it's one Back to the glovebox again. A menu they'd only just put away may still be on its way out
     const day = dayOf(b); if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(b.id.startsWith('any-') ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask }, ...(mask === 7 && spare !== null && { best: { [b.id]: spare } }) }) });
   },
   card(b, mask, why) { // and the buttons that come with the card, by what's kept now

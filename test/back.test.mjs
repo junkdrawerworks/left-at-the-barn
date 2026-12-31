@@ -30,6 +30,9 @@ for (const by of ['Back', 'hand']) {
 }
 // Once they're there it's one Back again, from the look round and from the card, and from the next trip.
 for (const secs of [0.3, 3]) { await start(); await driveOn(page, 300); if (secs > 1) await wait(300); await go('Back', HOME, 'there'); }
+// However near it was: with the last of the road to go they put the menu away, and they're there before its own Back has landed.
+await start(); for (let i = 0; i < 600 && !await page.evaluate(() => { const { trip } = barn.car.inside; return trip.node === trip.to && trip.left < 40; }); i++) await driveOn(page, 0.5); assert.equal((await at(page)).phase, 'drive'); await page.tap('#menu'); await wait(200);
+await page.evaluate(() => { document.querySelector('#page .list button').click(); for (let i = 0; i < 600 && barn.car.inside.phase === 'drive'; i++) barn.car.tick(1 / 30); }); await wait(300); { const { home, phase, sheet } = await at(page); assert.deepEqual([home, /there|end/.test(phase), sheet], [false, true, false], 'there, just after the menu'); } await go('Back', HOME);
 await start(); await driveOn(page, 300); await wait(500); await page.tap('#after .big'); await wait(150); assert.equal((await at(page)).id, 'barlow-2'); await go('Back', HOME, 'from the next trip'); await page.goBack(); assert.equal(page.url(), 'about:blank');
 
 // A link, opened with a page behind it: the first Back is the menu, and the next is the page.
