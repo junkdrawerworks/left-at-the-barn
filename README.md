@@ -32,6 +32,7 @@
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
 - **One stray Back doesn't lose the drive.** While you're driving, the first one opens the menu and the second one leaves. If the page loads again halfway, you're back where you were, stopped, with your pencil lines and your penny.
 - **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you, and slows it down at Easy, so going gently won't make you late. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
+- **The road in words**, in the menu and in How it works. A line under the windshield says each thing as you go by it: "A red barn on the left." "Over the tracks." "The road bends right." The key to the map gets a page of every junction, by its square, with each road out of it and what's beside it in order. A screen reader reads both out. Neither says where you are, and what the coffee, the folds or an old map don't show isn't in there. It's for anybody who can't see the road or the map, or can't look from one to the other in time. Nobody who uses a screen reader has tried it yet.
 - **Buzz**, in the menu on an Android phone. Two knocks at the tracks, harder the faster you take them and none at Easy, a patter over a plank bridge, a long buzz if somebody honks, and a tap as each stamp lands. Chrome can do it. An iPhone can't, and Firefox has it switched off, so there's no switch on those. It won't while the phone's on silent, and it starts off if the phone's been asked for less motion.
 - On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and - go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu. Tab to the map, and Enter puts a penny down where the cross is.
 - No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
@@ -69,6 +70,7 @@ Before a trip is offered, `par()` in `js/trip.js` drives every sensible way ther
 - `js/train.js`: when a freight train goes over, and what's in it.
 - `js/trips.js`: the six maps and their trips, today's trip and the random ones.
 - `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it. `js/paper.js` reads it, to say how to find a place on it.
+- `js/words.js`: the road in words: what to say as things go by, and every junction on the map.
 - `js/key.js`: the key to the map. `js/print.js`: the note, the map and the key on a page of real paper.
 - `js/scene.js`: the view through the windshield. `js/things.js` has everything that stands beside the road.
 - `js/mirror.js`: who's in the back.

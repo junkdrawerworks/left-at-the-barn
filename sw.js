@@ -8,12 +8,12 @@
 // fingerprint of every file in SHELL: change any of them and test/offline.test.mjs fails until FILES is changed to match (it
 // says what to), which changes this file, so every copy is made whole again at once.
 const CACHE = 'left-at-the-barn-v2'; // bump the number when the file list changes
-const FILES = '00d8ff1e'; // test/offline.test.mjs checks this
+const FILES = 'e8cbb077'; // test/offline.test.mjs checks this
 const SHELL = [
   './', 'index.html', 'icon.svg', 'manifest.webmanifest',
   'css/app.css',
   'js/app.js', 'js/car.js', 'js/store.js', 'js/trip.js', 'js/trips.js', 'js/train.js', 'js/world.js', 'js/steady.js', 'js/rng.js', 'js/names.js',
-  'js/map.js', 'js/paper.js', 'js/key.js', 'js/print.js', 'js/icons.js', 'js/scene.js', 'js/things.js', 'js/mirror.js', 'js/lines.js', 'js/sound.js', 'js/buzz.js', 'js/edge-guard.js',
+  'js/map.js', 'js/paper.js', 'js/key.js', 'js/words.js', 'js/print.js', 'js/icons.js', 'js/scene.js', 'js/things.js', 'js/mirror.js', 'js/lines.js', 'js/sound.js', 'js/buzz.js', 'js/edge-guard.js',
   'fonts/overpass.woff2', 'fonts/patrick-hand.woff2', 'fonts/gelasio-italic.woff2',
   'covers/barlow.webp', 'covers/lakes.webp', 'covers/ridge.webp', 'covers/pickett.webp', 'covers/percolator.webp', 'covers/vesper.webp',
 ];

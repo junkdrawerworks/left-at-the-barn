@@ -2,7 +2,7 @@
 // driven, and your settings. By itself, under a name of its own, there's the drive you're in the middle of.
 const KEY = 'left-at-the-barn.v1';
 const blank = () => ({ done: {}, days: {}, best: {}, sound: true, relaxed: false, honked: false, last: null, drove: 0 });
-// There's a `buzz` as well once they've switched it on or off. Till then it goes by the phone (see js/buzz.js).
+// There's a `buzz` as well once they've switched it on or off. Till then it goes by the phone (see js/buzz.js). And there's `words`, for the road in words, once they've had that on.
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 function read() {
   const s = blank();
@@ -10,7 +10,7 @@ function read() {
     const was = JSON.parse(localStorage.getItem(KEY)); if (!isObj(was)) return s;
     for (const k of ['done', 'days']) if (isObj(was[k])) for (const [id, v] of Object.entries(was[k])) if (Number.isInteger(v) && v >= 0 && v < 8) s[k][id] = v;
     if (isObj(was.best)) for (const [id, v] of Object.entries(was.best)) if (Number.isInteger(v) && v >= 0 && v < 1440) s.best[id] = v;
-    for (const k of ['sound', 'relaxed', 'honked', 'buzz']) if (typeof was[k] === 'boolean') s[k] = was[k];
+    for (const k of ['sound', 'relaxed', 'honked', 'buzz', 'words']) if (typeof was[k] === 'boolean') s[k] = was[k];
     if (typeof was.last === 'string') s.last = was.last;
     if (Number.isInteger(was.drove) && was.drove > 0) s.drove = was.drove;
   } catch { /* nothing kept, or not allowed to look */ }

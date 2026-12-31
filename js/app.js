@@ -5,6 +5,7 @@ import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld } from './world.js';
 import { key, towns } from './key.js';
+import { junctions } from './words.js';
 import { guardEdges } from './edge-guard.js';
 import * as car from './car.js';
 import * as sound from './sound.js';
@@ -180,7 +181,7 @@ $('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ri
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); after(hold); });
 
 // ---- Sheets ----
-const READING = ['how', 'key']; // these open at the top, and not at the button at the end
+const READING = ['how', 'key', 'junctions']; // these open at the top, and not at the button at the end
 function open(name, fill, bare = false) { // `bare` is the menu that Back opens: that's where they are, so it isn't one more to come back from
   unpick(); const p = $('page'), was = history.state; p.replaceChildren(); fill(p); if (!sheet) opener = document.activeElement;
   if (!bare) (sheet && was?.sheet ? swap : push)({ sheet: name, trip: car.inside.built?.id, ...(was?.on && { on: true }) });
@@ -194,22 +195,24 @@ function shut(then, out) { // and with `out`, to where they were before they set
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f, on = kept[key]) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
 const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map. At Easy the clock runs slower, so going gently won’t make you late.' + (Object.keys(kept.best).length ? ' A drive with it on doesn’t count towards your best time.' : '') + more, 'relaxed', car.setRelaxed);
+// It's for whoever can't see the road or the map, or can't look from one to the other in time. Nobody who'd need a screen reader has tried it yet, so it says what it does and no more.
+const roadInWords = (more = '') => toggle('The road in words', (car.inside.phase === 'map' ? 'The key to the map gets a page of every junction and the roads out of it. A screen reader reads it out.' : 'A line under the windshield says each thing as you go by it, and the key to the map gets a page of every junction and the roads out of it. A screen reader reads both out.') + more, 'words', car.setWords);
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu(bare) {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built, aloud = toggle('Sound', '', 'sound', soundOn), print = paper.can() ? [button('Print this map', 'quiet', printMap)] : [];
-    if (car.inside.phase === 'map') { list.append(button('Back to the map', '', () => shut()), button('How it works', 'quiet', how), ...print, button('Go to the glovebox', 'quiet', () => shut(toHome, true))); p.append(title(b.title), list, aloud); return; }
+    if (car.inside.phase === 'map') { list.append(button('Back to the map', '', () => shut()), button('How it works', 'quiet', how), ...print, button('Go to the glovebox', 'quiet', () => shut(toHome, true))); p.append(title(b.title), list, roadInWords(), aloud); return; }
     list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), ...(car.mapAway() ? [button('Somebody else has the map', 'quiet', two)] : []), ...print, button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
     if (car.canRing()) { const r = button(car.mapAway() ? 'Tell us the square' : 'Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
     p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
     if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
-    p.append(list, noHurry(), aloud); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
+    p.append(list, noHurry(), roadInWords(), aloud); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
   }, bare);
 }
 function how() {
   open('how', p => {
     const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. On Good luck there isn’t one, and the note says how to find the place. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction. With nothing dead ahead, Straight takes a road that only bends a little.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it, and slide it along as you go. The pencil draws. Look closer, or turn it any way up you like.', 'With two of you, one can have the road and the other the map. Tap Somebody else has the map, on the note, and send them the link.']) u.append(el('li', '', t));
-    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), only = car.inside.phase === 'map', l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost, and so does having the place circled for you on Good luck. You don’t have to get all three at once.'), ...(only ? [] : [noHurry(' This is in the menu as well.')]));
+    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), only = car.inside.phase === 'map', l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost, and so does having the place circled for you on Good luck. You don’t have to get all three at once.'), ...(only ? [roadInWords(' This is in the menu as well.')] : [noHurry(), roadInWords(' Both of these are in the menu as well.')]));
     if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', only ? 'On a keyboard, R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.' : 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.'));
     p.append(l);
   });
@@ -217,7 +220,20 @@ function how() {
 function mapKey() {
   open('key', p => {
     const g = el('div', 'keys'); g.append(...key(Math.min(3, devicePixelRatio || 1)));
-    const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), towns(car.inside.built.w), l);
+    const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), ...(kept.words ? [inList(button('Every junction, in words', 'quiet', everyJunction))] : []), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), towns(car.inside.built.w), l);
+  });
+}
+// Every junction on this copy, for looking up what's gone by. The headings are so a screen reader can go from one to the next.
+const inList = (...buttons) => { const l = el('div', 'list'); l.append(...buttons); return l; };
+function everyJunction() {
+  open('junctions', p => {
+    const { map } = car, l = inList(button('Back to the map', '', () => shut())); l.classList.add('foot');
+    p.append(title('Every junction'), el('p', '', 'They’re by the square they’re in: letters along the top, numbers down the side. Each road out goes as far as the next one, with what’s beside it in the order you’d come to it.'));
+    for (const j of junctions(map.w, map.copy, map.labels)) {
+      const u = el('ul', 'ways'); for (const r of j.roads) { const i = el('li'); i.append(el('b', '', r.way), `${r.by.length ? `: ${r.by.join(', ')}` : ''}. ${r.end}.`); u.append(i); }
+      p.append(el('h3', '', `${j.square}, ${j.name}`)); if (j.about.length) p.append(el('p', '', j.about.join(' '))); if (j.roads.length) p.append(u);
+    }
+    p.append(l);
   });
 }
 // Two in the car. The map goes, there and then, and here's what to do about it: a link to it, for another phone, or a page of real paper.
