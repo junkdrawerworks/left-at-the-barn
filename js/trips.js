@@ -17,79 +17,79 @@ export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep). `driven` is what its card says, in place of `blurb`, once they all have
-// their three stamps. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
+// their three stamps. `news` is what the card opens with: how the errand went, on time and late. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
 export const MAPS = [
   {
     id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.', driven: 'All twelve. You could do it without the map now.',
     world: { seed: 'barlow', cols: 4, rows: 4, routes: 2, towns: 5, gravel: 0.2, woods: 3, put: { 1: 'church', 14: 'barn' } },
     all: { signs: 2, look: 'clear', mark: true, sleeper: 'baby', due: 15 * 60 },
     trips: [
-      { title: 'You have the rings', note: 'The wedding can’t start without them.', circle: 'wedding', from: 14, first: 13, to: 1 },
-      { title: 'The yard sale', note: 'There’s a canoe, and it’s forty dollars.', circle: 'canoe!', from: 11, first: 14, to: 8, due: 14 * 60 },
-      { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15 },
-      { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60 },
+      { title: 'You have the rings', note: 'The wedding can’t start without them.', circle: 'wedding', from: 14, first: 13, to: 1, news: ['They’re all out on the steps. Go.', 'They’ve sung both hymns twice.'] },
+      { title: 'The yard sale', note: 'There’s a canoe, and it’s forty dollars.', circle: 'canoe!', from: 11, first: 14, to: 8, due: 14 * 60, news: ['It’s still there. It’s green.', 'Somebody’s carrying a canoe. It isn’t us.'] },
+      { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15, news: ['It’s on the sill. Mind, it’s hot.', 'One slice left, and they’re all looking at it.'] },
+      { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60, news: ['They made do with curtain rings. They’ll swap.', 'They’ve cut the cake, and you’ve still got the rings.'] },
     ],
-    home: { title: 'The drive home', note: 'The dog caught the bouquet. Nobody’s had the heart to take it off him.', circle: 'home', from: 1, first: 0, to: 7, look: 'gold', sleeper: 'dog', due: 19 * 60 + 15 },
+    home: { title: 'The drive home', note: 'The dog caught the bouquet. Nobody’s had the heart to take it off him.', circle: 'home', from: 1, first: 0, to: 7, look: 'gold', sleeper: 'dog', due: 19 * 60 + 15, news: ['Home. He’s carried the bouquet in himself.', 'Home. He’s eaten most of the bouquet.'] },
   },
   {
     id: 'lakes', title: 'Two Lakes', color: '#2b6f86', blurb: 'It’s raining, and nobody can see the lakes.', driven: 'All twelve. It’s stopped raining, and there are the lakes.',
     world: { seed: 'lakes', cols: 4, rows: 5, lake: 2, routes: 2, towns: 6, gravel: 0.2, ridge: 3, put: { 11: 'school' } },
     all: { signs: 2, look: 'rain', sleeper: 'dog', due: 11 * 60 },
     trips: [
-      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'fish fry', from: 9, first: 9, to: 7 },
-      { title: 'Late for your own talk', note: 'You’re the guest speaker. The subject is maps.', circle: 'your talk', from: 14, first: 14, to: 2, due: 10 * 60 },
-      { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60 },
-      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60 },
+      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'fish fry', from: 9, first: 9, to: 7, news: ['Five bags and a puddle. They’re delighted.', 'Six bags of water. They were very nice about it.'] },
+      { title: 'Late for your own talk', note: 'You’re the guest speaker. The subject is maps.', circle: 'your talk', from: 14, first: 14, to: 2, due: 10 * 60, news: ['It’s a full house. That’s both rows.', 'They’ve started without you. It’s going very well.'] },
+      { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60, news: ['It’s yours. It’s upstairs.', 'Somebody moved it.'] },
+      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60, news: ['It’s full of rain, and it isn’t leaking. Sold.', 'It’s gone, to a man who’d brought a trailer.'] },
     ],
-    home: { title: 'The drive home', note: 'You bought the boat. It stopped raining the minute you’d paid.', circle: 'home', from: 14, first: 24, to: 4, signs: 1, look: 'gold', sleeper: 'baby', due: 18 * 60 + 30 },
+    home: { title: 'The drive home', note: 'You bought the boat. It stopped raining the minute you’d paid.', circle: 'home', from: 14, first: 24, to: 4, signs: 1, look: 'gold', sleeper: 'baby', due: 18 * 60 + 30, news: ['Home. Now, where do you keep a boat?', 'Home late, with a boat. You can explain it.'] },
   },
   {
     id: 'ridge', title: 'Bobcat Ridge', color: '#7a4b2c', blurb: 'Fog and gravel. You can hear the lookout but you can’t see it.', driven: 'All twelve. The fog’s lifted, and there’s the lookout.',
     world: { seed: 'ridge', cols: 5, rows: 4, gravel: 0.32, woods: 8, ridge: 0, towns: 5, put: { 3: 'orchard', 14: 'lookout', 11: 'barn' } },
     all: { signs: 1, look: 'fog', sleeper: 'cat', due: 10 * 60 },
     trips: [
-      { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60 },
-      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 5, first: 9, to: 1 },
-      { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60 },
-      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60 },
+      { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60, news: ['He’s let a basket down on a rope. Send it up.', 'He’s let a basket down, with a note in it: “Lunch?”'] },
+      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 5, first: 9, to: 1, news: ['There are five, all in one boot. Pick one.', 'They’ve all gone. Would you like a rabbit?'] },
+      { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60, news: ['He’s open. He says take two.', 'Shut. He felt like it.'] },
+      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60, news: ['The key’s under the mat. We’ve even found the mat.', 'The stove’s gone out. It’s colder in than out.'] },
     ],
-    home: { title: 'The drive home', note: 'The fog’s lifted. The dog had most of the lunch.', circle: 'home', from: 14, first: 14, to: 3, look: 'gold', sleeper: 'dog', due: 18 * 60 + 45 },
+    home: { title: 'The drive home', note: 'The fog’s lifted. The dog had most of the lunch.', circle: 'home', from: 14, first: 14, to: 3, look: 'gold', sleeper: 'dog', due: 18 * 60 + 45, news: ['Home. He’d like his supper now.', 'Home. He says nobody’s fed him.'] },
   },
   {
     id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, they’ve built one, and not everything beside them is still standing.', driven: 'All twelve. You know the roads better than the map.',
     world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
     all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
-      { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7 },
-      { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 6, first: 3, to: 13, due: 17 * 60 },
-      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30 },
-      { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 11, first: 15, to: 23, nod: true, due: 19 * 60 },
+      { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7, news: ['They all told him he hasn’t changed. He has.', 'He missed the speeches. He says that’s how to do it.'] },
+      { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 6, first: 3, to: 13, due: 17 * 60, news: ['The tree’s still there. He’d like a minute.', 'The tree’s still there. It’s used to waiting.'] },
+      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30, news: ['He was right about the meatloaf. He’ll mention it.', 'They’re out of meatloaf. He’s gone very quiet.'] },
+      { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 11, first: 15, to: 23, nod: true, due: 19 * 60, news: ['Home. He says he wasn’t asleep.', 'Home. He’d have taken the old road.'] },
     ],
-    home: { title: 'The drive home', note: 'The tree’s still there, and he’s staying the night. His cat isn’t.', circle: 'your place', from: 13, first: 17, to: 6, look: 'dusk', sleeper: 'cat', due: 20 * 60 + 15 },
+    home: { title: 'The drive home', note: 'The tree’s still there, and he’s staying the night. His cat isn’t.', circle: 'your place', from: 13, first: 17, to: 6, look: 'dusk', sleeper: 'cat', due: 20 * 60 + 15, news: ['Your place, and she’s found the good chair.', 'Your place. The whole street knows she’s here.'] },
   },
   {
     id: 'percolator', title: 'Percolator County', color: '#5d6b2f', blurb: 'Early start. The coffee went on the map, right where you need it.', driven: 'All twelve. Have a coffee. Not over the map.',
     world: { seed: 'percolator', cols: 5, rows: 5, ridge: 0, towns: 6, gravel: 0.26, put: { 7: 'barn', 11: 'church', 14: 'pump', 16: 'gas' } },
     all: { signs: 1, look: 'morning', wear: 'coffee', sleeper: 'baby', due: 8 * 60 },
     trips: [
-      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bread', from: 11, first: 9, to: 15, due: 7 * 60 },
-      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 17, first: 25, to: 11, due: 7 * 60 + 30 },
-      { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60 },
-      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30 },
+      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bread', from: 11, first: 9, to: 15, due: 7 * 60, news: ['They were waiting at the door. One had brought butter.', 'They’ve had crackers. They were very brave about it.'] },
+      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 17, first: 25, to: 11, due: 7 * 60 + 30, news: ['The sermon’s still going. Slip in at the back.', 'They’re all out having coffee. Say you sat at the back.'] },
+      { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60, news: ['They’re lined up, with a gap the size of a tuba.', 'It’s gone by. Somebody had to say “oompah”.'] },
+      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30, news: ['Seven of them, and they’re all awake.', 'One left. He slept in as well.'] },
     ],
-    home: { title: 'The drive home', note: 'Grandpa played the tuba for the whole parade, and he’s worn out.', circle: 'home', from: 19, first: 19, to: 16, look: 'clear', sleeper: 'grandpa', due: 13 * 60 },
+    home: { title: 'The drive home', note: 'Grandpa played the tuba for the whole parade, and he’s worn out.', circle: 'home', from: 19, first: 19, to: 16, look: 'clear', sleeper: 'grandpa', due: 13 * 60, news: ['Home. Now he’d like to know where the tuba goes.', 'Home, and lunch is over. He’s still humming the march.'] },
   },
   {
     id: 'vesper', title: 'Vesper County', color: '#3a3f7a', blurb: 'After dark, on a map that’s coming apart at the folds. Hardly any signs.', driven: 'All twelve, and hardly a sign to go by.',
     world: { seed: 'vesper', cols: 5, rows: 5, ridge: 2, towns: 7, put: { 17: 'diner' } },
     all: { signs: 0, look: 'night', wear: 'worn', sleeper: 'dog', due: 21 * 60 },
     trips: [
-      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60 },
-      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17 },
-      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60 },
-      { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60 },
+      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60, news: ['Two on the end of row F, and the lights are going down.', 'They let the seats go. There’s room to stand.'] },
+      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17, news: ['He’s on. They’d got as far as a man with spoons.', 'They did a set with a cookie tin. It went over well.'] },
+      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60, news: ['There goes the first one.', 'That was the last one. They’re folding up the chairs.'] },
+      { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60, news: ['Home. That was the last mile.', 'Home. That was a long last mile.'] },
     ],
-    home: { title: 'The drive home', note: 'It was a double feature. The baby slept through both.', circle: 'bed', from: 23, first: 33, to: 6, sleeper: 'baby', due: 23 * 60 + 45 },
+    home: { title: 'The drive home', note: 'It was a double feature. The baby slept through both.', circle: 'bed', from: 23, first: 33, to: 6, sleeper: 'baby', due: 23 * 60 + 45, news: ['Home before midnight. Shoes off, everybody.', 'Home. Nobody tell the baby what time it is.'] },
   },
 ];
 
@@ -248,23 +248,45 @@ function kindOf(day) {
   return or && day >= daysTo(NEWER) && week % 3 === rng(`version${at}/${Math.floor(week / 3)}`).int(0, 2) ? { ...k, ...or } : k;
 }
 export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
-// What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast.
+// What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast. Then what the
+// news is when you get there, on time and late. It could be anywhere, and late can be a minute or an hour.
 const ERRANDS = [
-  ['There’s a pie cooling.', 'pie', 'clear rain fog gold'], ['The casserole’s in your lap. Mind the map.', 'supper', 'gold'], ['The birthday girl is eighty.', 'party', 'clear rain fog gold'],
-  ['Somebody’s selling a canoe.', 'canoe', 'morning clear rain fog'], ['The reunion started without you.', 'reunion', 'clear rain fog gold dusk'], ['They said to bring ice. It’s melting.', 'cookout', 'clear gold dusk'],
-  ['There’s a piano, and it’s free if you can move it.', 'piano', 'morning clear rain fog'], ['The yard sale shuts when it shuts.', 'yard sale', 'morning clear fog'], ['The band goes on whether you’re there or not.', 'dance', 'gold dusk night'],
-  ['Somebody has to feed the chickens.', 'chickens', 'morning clear rain fog gold'], ['The puppies are ready to go home.', 'puppies', 'morning clear rain fog gold'], ['It’s a christening, so the back seat had better stay clean.', 'christening', 'morning clear rain fog'],
-  ['The bake sale can’t open. You’ve got the brownies.', 'bake sale', 'morning clear rain fog'], ['The rooster got out. He’s been seen.', 'rooster', 'morning fog'], ['They’re pouring the coffee without you.', 'coffee', 'morning rain'],
-  ['There’s a wind up, and a kite in the trunk.', 'kite', 'clear'], ['You left your hat there last time. It’s a good hat.', 'your hat', 'morning clear rain fog gold'], ['They’ve got more apples than they know what to do with.', 'apples', 'clear rain fog gold'],
-  ['The roof’s leaking, and you’ve got the good bucket.', 'bucket', 'rain'], ['Somebody’s saving you a seat at bingo.', 'bingo', 'rain gold dusk'], ['It’s the seventh inning, and they’re out of shortstops.', 'ball game', 'clear gold'],
-  ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk'], ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night'], ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night'],
-  ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night'], ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night'], ['The night shift forgot their supper.', 'night shift', 'dusk night'],
+  ['There’s a pie cooling.', 'pie', 'clear rain fog gold', 'It’s cherry. Somebody find a fork.', 'There’s a plate with some crumbs on it.'],
+  ['The casserole’s in your lap. Mind the map.', 'supper', 'gold', 'They’ve made a space for it, by the six others.', 'They’d got as far as dessert. They made room.'],
+  ['The birthday girl is eighty.', 'party', 'clear rain fog gold', 'She hasn’t blown them out yet. She’s getting her breath.', 'You missed the candles. It took her two goes.'],
+  ['Somebody’s selling a canoe.', 'canoe', 'morning clear rain fog', 'It’s still here, and it comes with a paddle.', 'It’s sold. You can have the paddle.'],
+  ['The reunion started without you.', 'reunion', 'clear rain fog gold dusk', 'They’ve only got as far as the cousins.', 'They’ve taken the photograph. You aren’t in it.'],
+  ['They said to bring ice. It’s melting.', 'cookout', 'clear gold dusk', 'Most of it’s still ice.', 'The lemonade’s warm, and they know whose fault that is.'],
+  ['There’s a piano, and it’s free if you can move it.', 'piano', 'morning clear rain fog', 'It’s still here, and so’s the stool.', 'It’s gone. There are four dents in the floor.'],
+  ['The yard sale shuts when it shuts.', 'yard sale', 'morning clear fog', 'It hasn’t shut. There’s a lamp shaped like a duck.', 'It shut.'],
+  ['The band goes on whether you’re there or not.', 'dance', 'gold dusk night', 'They’re tuning up. Or that’s the first number.', 'It’s the last waltz. You’ve got half of it.'],
+  ['Somebody has to feed the chickens.', 'chickens', 'morning clear rain fog gold', 'They’ve lined up.', 'They’ve eaten the petunias.'],
+  ['The puppies are ready to go home.', 'puppies', 'morning clear rain fog gold', 'One of them’s got in the car already.', 'They’ve all gone home. You can meet the mother.'],
+  ['It’s a christening, so the back seat had better stay clean.', 'christening', 'morning clear rain fog', 'Second row, and not a crumb on anybody.', 'It’s done. He’s called Walter.'],
+  ['The bake sale can’t open. You’ve got the brownies.', 'bake sale', 'morning clear rain fog', 'There’s a line already, and it’s for the brownies.', 'They opened with one lemon cake. It didn’t last.'],
+  ['The rooster got out. He’s been seen.', 'rooster', 'morning fog', 'He’s on the roof. He’s been told.', 'He walked home by himself. He’s very pleased about it.'],
+  ['They’re pouring the coffee without you.', 'coffee', 'morning rain', 'There’s a cup with your name on it.', 'There’s half an inch left. It’s been there a while.'],
+  ['There’s a wind up, and a kite in the trunk.', 'kite', 'clear', 'It’s up. Hang on to the string.', 'The wind’s dropped. It’s a very nice kite, though.'],
+  ['You left your hat there last time. It’s a good hat.', 'your hat', 'morning clear rain fog gold', 'It’s on the peg. Everybody says it’s a good hat.', 'Somebody’s wearing it. It suits him.'],
+  ['They’ve got more apples than they know what to do with.', 'apples', 'clear rain fog gold', 'They filled the trunk. They’re still at it.', 'They worked out what to do with them. It was pie.'],
+  ['The roof’s leaking, and you’ve got the good bucket.', 'bucket', 'rain', 'It’s right under the drip. You can hear it working.', 'They’ve used the saucepans. All of them.'],
+  ['Somebody’s saving you a seat at bingo.', 'bingo', 'rain gold dusk', 'It’s the seat next to the woman who wins.', 'Somebody’s already shouted.'],
+  ['It’s the seventh inning, and they’re out of shortstops.', 'ball game', 'clear gold', 'You’re in. Have you ever played short?', 'They used somebody’s uncle. He was wonderful.'],
+  ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk', 'They kept you a chair. It’s the one that wobbles.', 'They found a fourth. She’s nine, and she’s winning.'],
+  ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night', 'It’s lit, and they’ve all got sticks.', 'It’s down to embers. That’s when it’s best.'],
+  ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night', 'You’re in time for the end of the bad one.', 'The good seats have gone. You’re behind the tall man.'],
+  ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night', 'No line for the wheel. Take the red one.', 'There’s a line for the wheel now. It goes round twice.'],
+  ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night', 'Lie down. That’s one already.', 'There was a big one. Everybody saw it but you.'],
+  ['The night shift forgot their supper.', 'night shift', 'dusk night', 'They’d got as far as sharing an apple.', 'They’ve been living off the vending machine.'],
 ];
 // An errand's given out before anybody knows where it ends. There's no birthday party at a cemetery, and a Ferris wheel's at the fairground or in a town, so there it's one of these instead.
-const FLOWERS = ['The flowers are in your lap. Keep them upright.', 'flowers'], ROSES = ['Somebody has to water the roses. It’s your week.', 'roses'], SLIDES = ['They’re showing their slides of the Grand Canyon. All of them.', 'slides'];
+const FLOWERS = ['The flowers are in your lap. Keep them upright.', 'flowers', '', 'Still upright. They look nice there.', 'Nobody here minds what time it is.'];
+const ROSES = ['Somebody has to water the roses. It’s your week.', 'roses', '', 'They’ve had a good drink.', 'They’ve drooped a bit. They’ll come round.'];
+const SLIDES = ['They’re showing their slides of the Grand Canyon. All of them.', 'slides', '', 'There’s a seat right at the front.', 'They waited for you. This one’s the parking lot.'];
+const asks = ([note, circle, , ...news]) => ({ note, circle, news }); // what an errand puts on a trip
 function instead(w, { id, look, circle }, to) {
   const at = w.nodes[to].town ? 'town' : w.marks.find(m => m.node === to).kind, dry = !['rain', 'night'].includes(look);
-  const it = at === 'graves' ? (dry && rng('graves' + id).chance(0.5) ? ROSES : FLOWERS) : circle === 'the fair' && at !== 'ferris' && at !== 'town' ? SLIDES : null; return it && { note: it[0], circle: it[1] };
+  const it = at === 'graves' ? (dry && rng('graves' + id).chance(0.5) ? ROSES : FLOWERS) : circle === 'the fair' && at !== 'ferris' && at !== 'town' ? SLIDES : null; return it && asks(it);
 }
 const hour = look => ({ night: 21, dusk: 20, gold: 18, morning: 9 }[look] ?? 14); // about when they're due, by the light
 const suits = look => ERRANDS.filter(e => e[2].split(' ').includes(look));
@@ -291,17 +313,16 @@ function deal(what, list, day, apart) {
 // What the day's county is called. Named after the first of its towns, two in one week could be the same.
 const NAMES = TOWNS.map(t => t + ' County').filter(name => !MAPS.some(m => m.title === name));
 export function daySpec(key) {
-  const day = daysTo(key), k = kindOf(day), r = rng('day' + key), [note, circle] = errand(day);
+  const day = daysTo(key), k = kindOf(day), r = rng('day' + key);
   r.pick(ERRANDS); const world = worldFor('day' + key, r, k, key >= NEWER ? 'own' : key >= MIXED); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
-  return { ...k, id: 'day-' + key, world, newer: key >= NEWER, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: 'day-' + key, world, newer: key >= NEWER, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), ...asks(errand(day)), sleeper: deal('passengers', SLEEPERS, day, 1), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
   const r = rng('any' + level + seed); r.pick(ERRANDS); // still drawn, for the same reason
   const k = level === 0 ? { size: r.pick([[4, 4], [4, 5]]), signs: 2, look: r.pick(['clear', 'morning', 'gold', 'clear']), mark: true, want: { calls: 4, turns: 2 } }
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
-  const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
-  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, find: level === 2 && seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 11 ? 'own' : seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, find: level === 2 && seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 11 ? 'own' : seed.length > 6), title: LEVELS[level], ...asks(rng('errand' + level + seed).pick(suits(k.look))), sleeper: r.pick(SLEEPERS), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
 }
 // The roads anybody had shared before counties were mixed have six letters or fewer after the number. After that they had eight, and new ones have twelve, and a mix of their own.
 function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }

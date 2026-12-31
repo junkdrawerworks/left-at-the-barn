@@ -59,6 +59,8 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
     if (how === 'badly') await page.evaluate(id => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: id.at(-1) % 2 ? 2 : 0, picks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); }, id);
     await driveOn(page, 600); await note('end'); if (how === 'badly') { await page.evaluate(() => document.getElementById('best').click()); await note('end'); }
   }
+  await go(page, 'day-2026-12-30'); await page.evaluate(async () => { const { specs } = await import('./test/prints.mjs'), { built, trip } = barn.car.inside; built.news = [0, 1].map(i => specs().map(s => s.news[i]).sort((a, b) => b.length - a.length)[0]); Object.assign(trip, { uturns: 2, asks: 1, woke: 2, woken: ['still', 'ask'], clock: trip.due + 11, to: trip.node }); barn.car.setOff(); });
+  await driveOn(page, 600); await page.evaluate(() => document.getElementById('best').click()); for (const x of await look('end')) wrong.push(`the longest news there is: ${x}`);
   assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();
 }
 for (const [w, h, ids] of [[1280, 800], [390, 844, /barlow|lakes|vesper/]]) { // Where the round buttons aren't over a town, the whole sheet shows, whichever side of it the trip's on

@@ -122,6 +122,13 @@ test('nobody has a birthday at the cemetery, and the Ferris wheel’s where ther
   }
   assert.ok(graves > 10, `${graves} to the cemetery`);
 });
+test('there’s news of every errand at the end of it, one way if you’re on time and another if you’re late', () => {
+  const news = new Map(); for (const b of [...sets, ...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(trip)) {
+    const kind = sets.some(s => s.id === b.id) ? b.id : b.note; assert.equal(b.news?.length, 2, `${b.id}: “${b.note}”`); if (news.has(kind)) assert.deepEqual(b.news, news.get(kind), 'the news goes with the note'); else news.set(kind, b.news);
+  }
+  assert.equal(news.size, 60); const said = [...news.values()].flat(); assert.equal(new Set(said).size, 120, 'and no two are the same'); // the 24, the six drives home and the thirty errands the rest have between them
+  for (const text of said) assert.ok(/^[A-Z].*[.?”]$/.test(text) && text.length < 60 && !/['"]/.test(text), text);
+});
 test('whatever’s on the note, the county and the hour are what they’ve always been', () => { // a day that's been driven, or a road that's been shared, is the same drive it was
   const was = days('2026-12-29', 365).filter(d => d < NEWER), what = s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs], print = x => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 10);
   const kept = [...was.map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(what), plain = kept.map(([id, { mix, ...world }, ...rest]) => [id, world, ...rest]); assert.equal(print(plain), 'ec94f4a95a');

@@ -337,7 +337,7 @@ for (const width of [320, 360, 390]) {
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true }, having = kept => ({ ...PHONE, extra: `localStorage.getItem('left-at-the-barn.v1') ?? localStorage.setItem('left-at-the-barn.v1', ${JSON.stringify(JSON.stringify({ drove: 3, ...kept }))})` });
 const card = async (page, went = {}) => {
   await settled(page); await page.tap('#go'); await page.evaluate(went => { barn.car.inside.stop(); Object.assign(barn.car.inside.trip, went); }, went); await driveOn(page, 400);
-  return page.evaluate(() => ({ head: document.getElementById('end-title').textContent, stamps: [...document.querySelectorAll('#end .book > div')].map(d => { const c = getComputedStyle(d.querySelector('svg')); return `${d.className || 'none'} ${c.animationName === 'none' ? c.opacity : 'lands'}`; }), said: [...document.querySelectorAll('#end .book > div')].map(d => d.textContent), next: document.querySelector('#after .big').textContent }));
+  return page.evaluate(() => ({ head: document.getElementById('end-title').textContent, news: document.querySelector('#end > :first-child').textContent, stamps: [...document.querySelectorAll('#end .book > div')].map(d => { const c = getComputedStyle(d.querySelector('svg')); return `${d.className || 'none'} ${c.animationName === 'none' ? c.opacity : 'lands'}`; }), said: [...document.querySelectorAll('#end .book > div')].map(d => d.textContent), next: document.querySelector('#after .big').textContent }));
 };
 const LATE = { clock: 2000 }, WOKE = { woke: 1, woken: ['honk'] }, NOW = 'has lands', WAS = 'before 0.45', NOT = 'none 1';
 { // A stamp from another drive is still there, faded, over what happened this time. The one that makes it three gets a word, and the chime
@@ -351,6 +351,10 @@ const LATE = { clock: 2000 }, WOKE = { woke: 1, woken: ['honk'] }, NOW = 'has la
 { // All three on one drive is said a different way each time, till they've all been said, and it's on one line on the narrowest phone, where a second would push the map's buttons off the map
   const page = await open('#barlow-1', { ...having({ done: { 'barlow-1': 7 } }), viewport: { width: 320, height: 568 } }), heads = []; for (let i = 0; i < 5; i++) { heads.push((await card(page)).head); assert.equal(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('end-title')); return new Set([...r.getClientRects()].map(x => x.top)).size; }), 1, heads.at(-1)); await settled(page); await page.tap('#after .plain'); }
   assert.deepEqual([...heads].sort(), await page.evaluate(async () => [...(await import('./js/lines.js')).LINES.perfect].sort())); await page.context().close();
+}
+{ // The card opens with how the errand went: one thing if they're on time, another if they're late, and somebody listening has it read out before the stamps
+  const page = await open('#barlow-2', having({})); let c = await card(page); assert.equal(c.news, 'It’s still there. It’s green.'); assert.equal(await page.evaluate(() => document.getElementById('end-title').getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id).textContent)[0]), c.news);
+  await page.tap('#after .plain'); c = await card(page, LATE); assert.equal(c.news, 'Somebody’s carrying a canoe. It isn’t us.'); await page.evaluate(() => barn.go('day-2026-12-30', true)); c = await card(page, LATE); assert.equal(c.news, await page.evaluate(() => barn.car.inside.built.news[1]), 'and on a day’s trip'); await page.context().close();
 }
 { // It's the same for a day's trip
   const page = await open('#day-2027-01-05', { ...having({ days: { '2027-01-05': 3 }, done: { 'barlow-1': 7 } }), at: '2027-01-05T10:00:00' }), c = await card(page, WOKE); assert.deepEqual([c.head, c.stamps], ['That’s all three now.', [NOW, WAS, NOW]]); await page.context().close();
