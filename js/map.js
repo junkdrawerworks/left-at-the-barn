@@ -366,9 +366,9 @@ function amend(c, w, { shut, built, gone, fresh }, labels, u, share = 1) {
   const all = [...shut.map(p => ['cross', p]), ...(built ? [['road', built]] : []), ...gone.map(m => ['strike', m]), ...fresh.map(m => ['fresh', m])]; c.save();
   all.forEach(([how, it], i) => {
     const t = Math.min(1, share * all.length - i); if (t <= 0) return; c.strokeStyle = C.pencil; c.lineWidth = 2.5 * u;
-    const line = (...pts) => { for (const [color, w] of [['rgba(248, 241, 221, .8)', 5.5], [C.pencil, 2.5]]) { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); for (const [x, y, X, Y] of pts) { c.moveTo(x, y); c.lineTo(X, Y); } c.stroke(); } };
-    if (how === 'cross') { const [x, y] = it, s = 6.5 * u; line([x - s, y - s * 0.9, x + s * 0.9, y + s], [x + s, y - s, x - s, y + s * 0.8]); }
-    else if (how === 'strike') { const { mx: x, my: y } = it, s = 10 * u; line([x - s, y + s * 0.5, x + s, y - s * 0.7], [x - s * 0.8, y + s * 0.95, x + s * 1.05, y - s * 0.2]); }
+    const line = (halo, ...pts) => { for (const [color, w] of [['rgba(248, 241, 221, .8)', halo], [C.pencil, 2.5]]) { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); for (const [x, y, X, Y] of pts) { c.moveTo(x, y); c.lineTo(X, Y); } c.stroke(); } };
+    if (how === 'cross') { const [x, y] = it, s = 6.5 * u; line(5.5, [x - s, y - s * 0.9, x + s * 0.9, y + s], [x + s, y - s, x - s, y + s * 0.8]); }
+    else if (how === 'strike') { const { mx: x, my: y } = it, s = 12 * u; line(4, [x - s, y + s * 0.62, x + s, y - s * 0.62]); } // once, and not so wide that you can't see what's been struck out
     else if (how === 'fresh') { c.globalAlpha = t; sketch(c, it.kind, it.mx, it.my, 18 * u); c.globalAlpha = 1; }
     else {
       trace(c, part(it, t)); c.setLineDash([6 * u, 5.5 * u]); c.lineWidth = 2.8 * u; c.stroke(); c.setLineDash([]); if (t < 1) return;
