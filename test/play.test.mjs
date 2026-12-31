@@ -12,7 +12,8 @@ async function swipe([x, y], [dx, dy]) {
   await page.waitForTimeout(120); await touch('touchMove', [x + dx, y + dy + 1]); // let go at rest, as a hand does: Chromium reads a sudden stop as a flick, and eats the next tap
   await touch('touchEnd'); await page.waitForTimeout(60);
 }
-const out = async () => { const landed = page.evaluate(() => new Promise(r => addEventListener('popstate', () => setTimeout(r), { once: true }))); await page.goBack(); await landed; }; // on a busy machine the page is a while finding out
+const back = async () => { const landed = page.evaluate(() => new Promise(r => addEventListener('popstate', () => setTimeout(r), { once: true }))); await page.goBack(); await landed; }; // on a busy machine the page is a while finding out
+const out = async () => { await back(); if (await page.isVisible('#sheet')) await back(); }; // all the way to the glovebox: while they're driving, the first one's only the menu
 const middle = async sel => { const b = await page.locator(sel).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
 
 // The glovebox: today's trip, six maps with four trips on each, and any road.
@@ -70,8 +71,8 @@ await page.tap('#after .plain'); assert.equal((await state()).phase, 'plan', 'ag
 // The keyboard can do all of it.
 await settled(page); await page.keyboard.press('Enter'); await page.waitForTimeout(100); assert.equal((await state()).phase, 'drive');
 await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, 'right'); await page.keyboard.press('ArrowRight'); assert.equal((await state()).call, null, 'the same again takes it back'); await page.keyboard.press('1'); assert.equal((await state()).pace, 'easy'); await page.keyboard.press('Escape'); assert.ok(await page.isVisible('#sheet')); await page.keyboard.press('Escape'); await page.waitForTimeout(150); assert.equal(await page.isVisible('#sheet'), false);
-// Back goes to the glovebox, where the stamps are.
-await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); assert.equal(await page.locator('.map button').first().locator('.st.has').count(), 3);
+// Back goes to the glovebox, where the stamps are, by way of the menu when they're driving.
+await back(); assert.deepEqual([await page.isVisible('#sheet'), (await state()).phase], [true, 'drive']); await back(); assert.ok(await page.isVisible('#home')); assert.equal(await page.locator('.map button').first().locator('.st.has').count(), 3);
 
 // Today's trip, a random road, a link to either, and a link to nothing.
 await page.tap('#today'); s = await state(); assert.match(s.id, /^day-\d{4}-\d\d-\d\d$/); const url = page.url(); await page.tap('#go'); await drive(300); s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.days[s.id.slice(4)], 7); await page.goBack(); await page.waitForTimeout(150);
@@ -478,7 +479,7 @@ for (const [day, title, end, days] of [['2027-02-10', 'Today’s trip', 'Next tr
 }
 
 // Getting out halfway leaves it as the next one.
-await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await page.goBack(); await page.waitForTimeout(100);
+await page.evaluate(() => barn.go('barlow-3')); await page.tap('#go'); await drive(3); await out(); assert.ok(await page.isVisible('#home'));
 assert.match(await page.locator('.map .next').innerText(), /A pie in Eastwick/);
 await page.setViewportSize({ width: 390, height: 844 });
 assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorX), 'none');

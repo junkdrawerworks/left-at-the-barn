@@ -107,16 +107,22 @@ function heroFrame(now) {
 new IntersectionObserver(e => { hero.seen = e[0].isIntersecting; }).observe($('hero'));
 
 // ---- Getting about: home, then a trip, then a sheet on top, each one Back from the last ----
-let sheet = null, opener = null;
+// Setting off puts one more in, `on`, so while they're driving the first Back only opens the menu, and it's the next one that leaves. It comes off again when they get there.
+let sheet = null, opener = null, here = history.state ?? {}; // `here` is where we are, for when a Back's already gone from it
 const guard = guardEdges({ surfaces: [$('map')], history: false });
 // A framed copy may not be allowed to change its address. The entry still has to say which trip it is, so then it goes in without one.
-const write = (how, state, url) => { for (const u of [url, undefined]) try { history[how](state, '', u); return; } catch { /* no address, or no history, in here */ } };
+const write = (how, state, url) => { for (const u of [url, undefined]) try { history[how](state, '', u); here = state; return; } catch { /* no address, or no history, in here */ } };
 const push = (state, url) => write('pushState', state, url), swap = (state, url) => write('replaceState', state, url);
-// A Back of the game's own: `then` runs once it's landed, or in a moment if there was nothing behind to land on.
+// A Back of the game's own, or `n` of them: `then` runs once it's landed, or in a moment if there was nothing behind to land on.
 let mine = null;
-function back(then, ms = 1000) { const m = mine = { then, wait: setTimeout(() => { if (mine === m) { mine = null; then?.(); } }, ms) }; history.back(); }
+function back(then, ms = 1000, n = 1) { const m = mine = { then, wait: setTimeout(() => { if (mine === m) { mine = null; m.then?.(); } }, ms) }; history.go(-n); }
+const after = f => { if (!mine) { f(); return; } const { then } = mine; mine.then = () => { then?.(); f(); }; }; // now, or once one that's on its way has landed
+function hold() { // they're driving, so there's something for a stray Back to use up. It goes in with the tap that sets off, since a browser skips what's put in by itself
+  const s = history.state ?? {}, { built } = car.inside; if (car.driving() && !sheet && !s.on) (s.sheet ? swap : push)({ trip: built.id, on: true }, '#' + built.id);
+}
 function go(id, replace) { // `first` is a trip opened from a link: there's nothing of ours behind it, and nor is there behind the one that takes its place
-  if (replace) swap({ trip: id, first: history.state?.first }, '#' + id); else push({ trip: id }, '#' + id);
+  const put = () => swap({ trip: id, first: history.state?.first }, '#' + id);
+  if (!replace) push({ trip: id }, '#' + id); else if (!mine && history.state?.on) back(put); else after(put);
   enter(id);
 }
 // Working a trip out takes a slow phone a second or more, and nothing's drawn meanwhile. So a button for one goes down and is seen to, and then
@@ -147,41 +153,48 @@ function nowhere(id) { // a link to nothing: say so, once, and take it out of th
 }
 function toHome() {
   const out = () => { if (car.inCar()) { swap({}, location.pathname + location.search); leave(); } }; // still in the car: the glovebox wasn't behind us
-  if (history.state?.trip && !history.state.first) back(out, 400); else out();
+  after(() => { if (history.state?.trip && !history.state.first) back(out, 400); else out(); });
 }
 addEventListener('popstate', e => {
-  const ours = mine, id = car.inside.built?.id, s = e.state ?? {}; mine = null; clearTimeout(ours?.wait); unpick();
-  if (!ours && id && guard.slip()) { push(sheet ? { sheet, trip: id } : { trip: id }, '#' + id); return; }
-  if (sheet && !s.sheet) hide();
-  if (s.sheet && !sheet) back(); // Forward, onto a sheet that's been closed: there's only what was under it
-  else { const h = inHash(), to = s.trip ?? specFor(h)?.id ?? h; if (to) { if (id !== to) enter(to); } else if (id) leave(); }
-  if (ours?.then) setTimeout(ours.then);
+  const ours = mine, id = car.inside.built?.id, s = e.state ?? {}, from = here; here = s; mine = null; clearTimeout(ours?.wait); unpick();
+  if (!ours) { if (id && guard.slip()) push({ ...from, trip: id }, '#' + id); else land(s, from); return; }
+  if (id && !s.trip && !inHash()) leave(); if (ours.then) setTimeout(ours.then);
 });
+function land(s, from, again) {
+  const id = car.inside.built?.id, h = inHash(), to = s.trip ?? specFor(h)?.id ?? h, on = car.driving() && to === id;
+  if (!again && ((s.sheet && !sheet) || (s.on && !on))) { back(() => land(history.state ?? {}, {}, true)); return; } // Forward, onto a sheet that's been closed or a drive that's over: there's only what was under it
+  if (on && !s.on && !s.sheet) { if (sheet !== 'menu') menu(true); return; }
+  if (sheet && !s.sheet) hide();
+  if (to) { if (id !== to) enter(to); else if (from.on && !on && !s.sheet) back(); } else if (id) leave();
+}
 $('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
-$('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); });
+$('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); after(hold); });
 
 // ---- Sheets ----
 const READING = ['how', 'key']; // these open at the top, and not at the button at the end
-function open(name, fill) {
-  unpick(); const p = $('page'); p.replaceChildren(); fill(p);
-  if (!sheet) { opener = document.activeElement; push({ sheet: name, trip: car.inside.built?.id }); } else swap({ sheet: name, trip: car.inside.built?.id });
+function open(name, fill, bare = false) { // `bare` is the menu that Back opens: that's where they are, so it isn't one more to come back from
+  unpick(); const p = $('page'), was = history.state; p.replaceChildren(); fill(p); if (!sheet) opener = document.activeElement;
+  if (!bare) (sheet && was?.sheet ? swap : push)({ sheet: name, trip: car.inside.built?.id, ...(was?.on && { on: true }) });
   sheet = name; car.pause(true); $('sheet').classList.toggle('car', car.driving()); $('sheet').hidden = false; $('car').inert = $('home').inert = true; $('sheet').scrollTop = p.scrollTop = 0; (READING.includes(name) ? $('sheet-title') : p.querySelector('button, input'))?.focus({ preventScroll: true });
 }
 function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('home').inert = false; car.pause(false); opener?.focus?.({ preventScroll: true }); }
-function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
+function shut(then, out) { // and with `out`, to where they were before they set off
+  if (!sheet) { then?.(); return; } hide();
+  after(() => { const { sheet: was, on } = history.state ?? {}; if (!out && car.driving() && !(was && on)) { hold(); then?.(); } else if (was || out && on) back(then, 1000, was && out && on ? 2 : 1); else then?.(); });
+}
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f, on = kept[key]) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
 const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map. At Easy the clock runs slower, so going gently won’t make you late.' + (Object.keys(kept.best).length ? ' A drive with it on doesn’t count towards your best time.' : '') + more, 'relaxed', car.setRelaxed);
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
-function menu() {
+function menu(bare) {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
-    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again())), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome)));
+    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
     if (car.canRing()) { const r = button('Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
     p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
     if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
     p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn)); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
-  });
+  }, bare);
 }
 function how() {
   open('how', p => {
@@ -207,7 +220,7 @@ function mapKey() {
   });
 }
 function soundOn(tapped = true) { sound.setSound(kept.sound); if (tapped) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
-$('menu').addEventListener('click', menu);
+$('menu').addEventListener('click', () => menu());
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
 $('how').addEventListener('click', how);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (car.driving() && !sheet) menu(); sound.rest(); } else { newDay(); if (car.inCar()) sound.again(); } });
@@ -243,7 +256,7 @@ for (const id of ['car', 'sheet']) lifts($(id), (b, e) => { if (e.isPrimary && !
 addEventListener('click', e => { if (given && e.isTrusted && performance.now() - given.at < 400 && Math.hypot(e.clientX - given.x, e.clientY - given.y) < 24) { e.stopPropagation(); e.preventDefault(); } }, true);
 $('ask').addEventListener('click', car.ask); $('trip').addEventListener('click', car.zeroMiles);
 $('tools').addEventListener('click', e => { const t = e.target.closest('[data-tool]')?.dataset.tool; if (t === 'key') mapKey(); else if (t) car.useTool(t); });
-const closer = () => car.useTool('in'), off = () => car.useTool('out'), KEYS = { Escape: menu, r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey, '+': closer, '=': closer, '-': off, _: off }, MOVE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const closer = () => car.useTool('in'), off = () => car.useTool('out'), KEYS = { Escape: () => menu(), r: () => car.useTool('turn'), p: () => car.useTool('pencil'), k: mapKey, '+': closer, '=': closer, '-': off, _: off }, MOVE = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const left = () => car.call('left'), straight = () => car.call('straight'), right = () => car.call('right');
 const DRIVING = { ArrowLeft: left, a: left, ArrowUp: straight, w: straight, ArrowRight: right, d: right, 1: () => car.pace('easy'), 2: () => car.pace('cruise'), 3: () => car.pace('step'), ' ': car.over, u: car.round };
 addEventListener('keydown', e => {
@@ -270,6 +283,7 @@ addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStar
 const dayOf = b => (b.id.startsWith('day-') ? b.id.slice(4) : null);
 car.setHandlers({
   arrived(b, mask, spare) { // the moment they pull up, with this long to spare, or null if No hurry was on for any of it
+    if (history.state?.on) back(); // from here it's one Back to the glovebox again
     const day = dayOf(b); if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(b.id.startsWith('any-') ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask }, ...(mask === 7 && spare !== null && { best: { [b.id]: spare } }) }) });
   },
   card(b, mask, why) { // and the buttons that come with the card, by what's kept now
@@ -289,9 +303,9 @@ async function share(btn, b, mask, why, day) { // what the card says, which is h
 
 // ---- Off we go ----
 soundOn(false);
-const link = inHash(), first = specFor(link)?.id, here = history.state; // a reload is still where it was
-if (first) { if (here?.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
-if (here?.sheet) back(); // but the sheet it had open is gone
+const link = inHash(), first = specFor(link)?.id, was = here; // a reload is still where it was
+if (first) { if (was.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
+if (was.sheet || was.on) back(null, 1000, was.sheet && was.on ? 2 : 1); // but the sheet it had open is gone, and so's the drive
 car.lettering();
 if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }
 globalThis.barn = { car, go, specFor, kept }; // for the tests, and the tools that take the pictures
