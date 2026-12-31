@@ -33,6 +33,7 @@ assert.deepEqual([og.url, og.image], [here, here + 'og.png'], 'the address in CN
 const manifest = JSON.parse(await text('manifest.webmanifest')), icons = manifest.icons.filter(i => i.type === 'image/png'); assert.ok(icons.length >= 3);
 // Under its icon on a phone it's a name short enough to be shown whole, and everywhere else it's the game's own.
 assert.ok(manifest.short_name.length <= 12, `“${manifest.short_name}” would be cut short under the icon`); assert.deepEqual([manifest.name, og.title, await page.title()], Array(3).fill('Left at the Barn'));
+assert.equal(await page.getAttribute('meta[name=apple-mobile-web-app-title]', 'content'), manifest.short_name, 'and it’s the same on an iPhone, where this is what says so');
 for (const i of icons) assert.equal(await size(i.src), i.sizes, i.src);
 
 // Fits a phone: nothing scrolls sideways.
