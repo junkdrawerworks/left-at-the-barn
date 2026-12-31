@@ -197,7 +197,7 @@ const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the cl
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu(bare) {
   open('menu', p => {
-    const list = el('div', 'list'), b = car.inside.built, aloud = toggle('Sound', '', 'sound', soundOn), print = paper.can() ? [button('Print this map', 'quiet', () => shut(printMap))] : [];
+    const list = el('div', 'list'), b = car.inside.built, aloud = toggle('Sound', '', 'sound', soundOn), print = paper.can() ? [button('Print this map', 'quiet', printMap)] : [];
     if (car.inside.phase === 'map') { list.append(button('Back to the map', '', () => shut()), button('How it works', 'quiet', how), ...print, button('Go to the glovebox', 'quiet', () => shut(toHome, true))); p.append(title(b.title), list, aloud); return; }
     list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), ...(car.mapAway() ? [button('Somebody else has the map', 'quiet', two)] : []), ...print, button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
     if (car.canRing()) { const r = button(car.mapAway() ? 'Tell us the square' : 'Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
@@ -223,14 +223,15 @@ function mapKey() {
 // Two in the car. The map goes, there and then, and here's what to do about it: a link to it, for another phone, or a page of real paper.
 function two() {
   car.lend(); open('two', p => {
-    const b = car.inside.built, l = el('div', 'list'), hand = navigator.share && matchMedia('(pointer: coarse)').matches, link = `${SITE}#${mapOf(b)}`, back = button('I’ll have the map back', 'quiet', () => shut(() => car.lend(false))), print = button('Print it for them', 'quiet', () => shut(printMap));
+    const b = car.inside.built, l = el('div', 'list'), hand = navigator.share && matchMedia('(pointer: coarse)').matches, link = `${SITE}#${mapOf(b)}`, back = button('I’ll have the map back', 'quiet', () => shut(() => car.lend(false))), print = button('Print it for them', 'quiet', printMap);
     l.append(button(hand ? 'Send them the link' : 'Copy the link', '', e => give(e.currentTarget, `${called(b)}\nYou’ve got the map. I’ve got the road.\n${link}`, link)), ...(paper.can() ? [print] : []), button(car.driving() ? 'Drive on' : 'Back to the car', 'quiet', () => shut()), back);
     p.append(title('Somebody else has the map'), el('p', '', 'So it’s gone from here. The link opens the note and the map on their phone, and nothing about the road. You say what goes by, they work out where you are and which way, and you tap it.'), ...(COPY ? [el('p', '', 'This is a copy of the game, and the link opens the real one, at left-at-the-barn.junkdrawer.works.')] : []), l, noHurry());
   });
 }
-// The map on a page of real paper, with the note over it and the key under it. The browser's own Print does the same, while there's a trip open.
-async function printMap() { if (!await paper.print(car.page())) open('print', p => { const l = el('div', 'list'); l.append(button('All right', '', () => shut())); p.append(title('Nothing happened?'), el('p', '', 'If nothing came up to print it with, this browser can’t, though it said it could. Open the same page in Safari or Chrome.'), l); }); }
-paper.listen(() => (car.inCar() ? car.page() : null));
+// The map on a page of real paper, with the note over it and the key under it. The browser's own Print does the same, while there's a trip open. A phone doesn't wait while they pick a printer, so if they're
+// driving the car does: whatever they printed it from stays up, and if there was nothing up, that's the menu.
+async function printMap() { if (!await paper.print(car.page())) open('print', p => { const l = el('div', 'list'); l.append(button(car.driving() ? 'Drive on' : 'All right', '', () => shut())); p.append(title('Nothing happened?'), el('p', '', 'If nothing came up to print it with, this browser can’t, though it said it could. Open the same page in Safari or Chrome.'), l); }); }
+paper.listen(() => { if (car.driving() && !sheet) menu(); return car.inCar() ? car.page() : null; });
 function soundOn(tapped = true) { sound.setSound(kept.sound); if (tapped) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
 $('menu').addEventListener('click', () => menu());
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
