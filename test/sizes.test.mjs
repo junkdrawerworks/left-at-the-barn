@@ -56,7 +56,7 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
   for (const id of await set(page)) for (const how of ['well', 'badly']) {
     const note = async when => { for (const x of await look(when)) wrong.push(`${id}, ${when}${when === 'end' ? `, driven ${how}` : ''}: ${x}`); };
     await go(page, id); if (how === 'well') await note('plan'); await page.evaluate(() => barn.car.setOff()); if (how === 'well') await note('drive');
-    if (how === 'badly') await page.evaluate(() => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); });
+    if (how === 'badly') await page.evaluate(id => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: +(id.at(-1) % 2) * 2, picks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); }, id);
     await driveOn(page, 600); await note('end'); if (how === 'badly') { await page.evaluate(() => document.getElementById('best').click()); await note('end'); }
   }
   assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();

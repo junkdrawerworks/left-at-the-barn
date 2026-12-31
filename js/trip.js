@@ -22,7 +22,7 @@ export class Trip {
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.woken = []; this.lost = []; this.calm = 0; this.stirred = false; // `woken` is what did it, each time, and `lost` is where the sleep's been going
-    this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
+    this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.picks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
     this.roads = [first]; this.nodes = slept ? [] : [from]; // every road they've been on, and every corner they've passed. Somebody who slept through the last junction can't be blamed for it
     this.track = [this.spot(0)]; this.events = []; this.spin = this.veer = 0; this.calls = 0;
     this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
@@ -33,7 +33,7 @@ export class Trip {
   get asksAt() { return Math.max(75, this.v * 5.2); } // how many metres short of a junction the driver asks
   get soon() { return this.node !== this.to && this.ready && !this.asked ? Math.max(0, this.left - this.asksAt) / this.v : Infinity; } // and how many seconds off that is
   get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
-  get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.repeat }; }
+  get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.picks && !this.repeat }; }
   get ahead() { // the junction the car's coming to: its ways out, and how far each turns. It's asked about thirty times a second, so it's worked out once
     if (this.corner?.node === this.node && this.corner.e === this.e) return this.corner;
     const { w, node, e } = this, o = ways(w, node, e.id), { arms } = w.nodes[node], a = arms.find(x => x.edge === e.id), turn = {}; for (const b of arms) turn[b.edge] = Math.abs(norm(b.bearing - a.bearing - 180));
@@ -144,7 +144,7 @@ export class Trip {
       const was = this.relaxed ? Math.min(this.waited, 1) : this.waited; this.waited = was + dt; // with no hurry nothing's counted up, so switching it off starts the wait from here
       if (!this.relaxed) {
         if (was < 7 && this.waited >= 7) { this.jolt(12, 'honk'); this.tell('honk'); }
-        if (was < 13 && this.waited >= 13) { const o = this.open(), way = ['straight', 'right', 'left'].find(k => o[k] !== undefined); if (way) { this.call = way; this.tell('picked', { way }); } }
+        if (was < 13 && this.waited >= 13) { const o = this.open(), way = ['straight', 'right', 'left'].find(k => o[k] !== undefined); if (way) { this.call = way; this.picks++; this.tell('picked', { way }); } }
       }
     }
 

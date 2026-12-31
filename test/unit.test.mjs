@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeWorld, KINDS, ways, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, MPH } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK, line, overTracks, verdict, wokeUp } from '../js/lines.js';
+import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -150,10 +150,10 @@ test('and two days don’t have the same name in the same six weeks', () => {
 
 // ---- The card at the end ----
 // Drives `path` the way anybody could, with the buttons: the right word when the driver asks, and Easy on gravel and from a little before the tracks if it's `gently`.
-const drive = (b, path, gently) => {
+const drive = (b, path, gently, wait = 0) => { // `wait` is how many seconds they leave the driver at the line first
   const t = new Trip(b.w, b.setup); t.go();
   for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
-    if (t.asked && !t.call) { const o = t.ways(); t.say(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); }
+    if (t.asked && !t.call && t.waited >= wait) { const o = t.ways(); t.say(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); }
     const at = t.dir > 0 ? t.s : t.e.len - t.s; if (gently) t.setPace(t.e.cls === 'gravel' || t.e.crossings.some(c => c.kind === 'rail' && (t.dir > 0 ? c.s - at : at - c.s) > -0.02 && Math.abs(c.s - at) * 135 < 28) ? 'easy' : 'cruise');
     t.tick(1 / 30); t.take();
   }
@@ -258,6 +258,18 @@ const follow = (b, t) => { const p = b.par.path, o = t.ways(), i = p.indexOf(t.e
 test('with nothing said the driver asks, waits, gets honked at and picks', () => {
   const { t } = start(), seen = until(t, t => t.call); assert.deepEqual(seen.filter(e => ['junction', 'wait', 'honk', 'picked'].includes(e.type)).map(e => e.type), ['junction', 'wait', 'honk', 'picked']);
   assert.ok(t.nap < 100, 'the honk carries');
+});
+test('a junction the driver has to pick at costs the never lost stamp, and one you leave till the last second doesn’t', () => {
+  let home = 0; for (const b of sets.map(trip)) { // nobody says a word all the way
+    const t = new Trip(b.w, b.setup); let picked = 0; t.go(); for (let k = 0; k < 30 * 1500 && t.state !== 'arrived'; k++) { t.tick(1 / 30); picked += t.take().filter(e => e.type === 'picked').length; } assert.ok(picked > 0 && t.picks === picked, b.id); assert.equal(t.stamps.way, false, b.id); home += t.state === 'arrived';
+    const u = drive(b, b.par.path, false, 12.5); assert.ok(u.waited === 0 && u.picks === 0 && u.stamps.way, `${b.id}: told just in time, every time`);
+    const r = new Trip(b.w, { ...b.setup, relaxed: true }); r.go(); until(r, t => t.waited > 0); for (let k = 0; k < 30 * 60; k++) r.tick(1 / 30); assert.deepEqual([r.picks, r.stamps.way], [0, true], `${b.id}: with no hurry the driver never picks`);
+  }
+  assert.ok(home > 5, `${home} get there all the same`);
+  const { t } = start(); until(t, t => t.picks); const o = t.open(), better = Object.keys(o).find(k => k !== t.call); t.say(better); until(t, t => t.e.id === o[better]); assert.equal(t.stamps.way, false, 'told another way once they’d picked, they had still had to');
+});
+test('the card says what lost the stamp', () => {
+  const say = (uturns, asks, picks) => lost({ uturns, asks, picks }); assert.equal(say(0, 0, 1), 'The driver picked, once'); assert.equal(say(0, 0, 3), 'The driver picked, 3 times'); assert.equal(say(1, 2, 0), 'Turned round once, asked twice'); assert.equal(say(0, 1, 0), 'Asked once'); assert.equal(say(2, 0, 1), 'Turned round, driver picked'); assert.equal(say(0, 1, 2), 'Asked, driver picked'); assert.equal(say(4, 1, 2), 'Turned round, asked, driver picked'); assert.equal(say(0, 0, 0), 'Went past the same corner twice');
 });
 test('no hurry: the clock waits, and nobody honks', () => {
   const { t } = start({ relaxed: true }); until(t, t => t.waited > 1); const clock = t.clock, nap = t.nap; for (let i = 0; i < 30 * 60; i++) t.tick(1 / 30);

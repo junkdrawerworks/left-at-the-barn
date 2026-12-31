@@ -364,6 +364,7 @@ for (const [day, title, end, days] of [['2027-02-10', 'Today’s trip', 'Next tr
   const send = async () => { await settled(page); await page.tap('#after .plain:last-child'); await page.waitForFunction(() => window.sent); return page.evaluate(() => { const s = window.sent, { w } = barn.car.inside.built, words = [...w.towns.map(i => w.nodes[i].town.name), w.river?.name, 'left', 'right', 'straight', 'mile', 'north', 'south', 'east', 'west', 'Route'].filter(x => x && new RegExp(`\\b${x}\\b`, 'i').test(s.split('\n').slice(1, -1).join(' '))); window.sent = null; return [s.replace(/\d+ minutes?/, 'N minutes'), words]; }); };
   await card(page); assert.deepEqual(await send(), ['Left at the Barn, February 10\n🕰️ On time, with N minutes to spare\n💤 The baby slept the whole way\n🧭 Never lost\nhttps://left-at-the-barn.junkdrawer.works/#day-2027-02-10', []]);
   await page.tap('#after .plain'); await card(page, { ...LATE, woke: 2, woken: ['gravel', 'gravel'], uturns: 1, asks: 2 }); assert.deepEqual(await send(), ['Left at the Barn, February 10\n✖️ Late by N minutes\n✖️ The baby woke up twice, on the gravel\n✖️ Turned round once, asked twice\nhttps://left-at-the-barn.junkdrawer.works/#day-2027-02-10', []], 'and what was earned another time isn’t in it');
+  await page.tap('#after .plain'); await card(page, { picks: 1 }); assert.match((await send())[0], /\n✖️ The driver picked, once\n/, 'and the driver having to pick is what lost it');
   await page.context().close();
 }
 { // A year on there's been another February

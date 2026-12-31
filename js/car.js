@@ -5,7 +5,7 @@ import { PaperMap, FACES } from './map.js';
 import { bearing, norm } from './world.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
-import { LINES, BACK, line, overTracks, verdict, times, wokeUp } from './lines.js';
+import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
 import { STAMPS, stamp, bits, kept, keep } from './store.js';
 import * as sound from './sound.js';
 
@@ -347,8 +347,7 @@ export function card() { // how it went
   if (phase !== 'there') return;
   phase = 'end'; changed = performance.now(); hush(); car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, { mask, before, all } = got;
-  const gone = [trip.uturns && `Turned round ${times(trip.uturns)}`, trip.asks && `${trip.uturns ? 'asked' : 'Asked'} ${times(trip.asks)}`].filter(Boolean).join(', ');
-  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : gone || 'Went past the same corner twice'];
+  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : lost(trip)];
   const head = mask === 7 ? 'Not a wrong turn, not a peep.' : all ? 'That’s all three now.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
   $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
   $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
