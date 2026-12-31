@@ -81,12 +81,12 @@ export class Passing {
   tick(trip) {
     if (trip.state === 'parked' || trip.state === 'arrived' || trip.spin) return [];
     const out = [], say = (text, gone = false) => out.push({ text: cap(text) + '.', gone }), { w } = this, { e, dir } = trip, { it, at } = this.find(trip), node = w.nodes[trip.node];
-    if (this.road?.it !== it) { // they've turned at a junction, or turned round, or only just set off
+    if (this.road?.it !== it || at < this.road.at - 0.01) { // they've turned at a junction, or turned round, or only just set off. It can be the same road again, if it goes round and comes back to where it started
       const was = this.road, h = trip.headingAt(0), back = was && was.it.run.some(r => r.e === e && r.dir !== dir); this.road = { it, e, told: new Set(back || !was ? it.things.filter(t => t.s <= at) : []) };
       if (!was) say(`on ${e.cls === 'gravel' ? 'a gravel road' : ROAD[e.cls]}${this.facing(h)}`); else if (back) { const f = this.facing(h); if (f) say(f.slice(2)); }
       else { const arm = w.nodes[it.from].arms.find(x => x.edge === e.id), f = this.facing(arm.bearing); say(was.e.cls === e.cls && ways(w, it.from, was.e.id).straight === e.id ? `straight on${f}` : `onto ${e.cls === 'gravel' ? 'a gravel road' : ROAD[e.cls]}${f}`); }
     }
-    const r = this.road; r.e = e;
+    const r = this.road; r.e = e; r.at = at;
     for (const t of it.things) {
       if (t.kind === 'rail' && !r.told.has(t.s) && !r.told.has(t) && (t.s - at) * M < this.o.sight) { r.told.add(t.s); say('tracks ahead'); }
       const lead = { mark: AHEAD, lake: AHEAD, bend: 12, sharp: 12, covered: 16, bridge: 12, rail: 5 }[t.kind] ?? 0; if (r.told.has(t) || (t.s - at) * M > lead) continue;

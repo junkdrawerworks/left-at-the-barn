@@ -5,7 +5,7 @@ import { buildTrip, tripSpec, homeSpec, daySpec, randomSpec, markOf, MAPS } from
 import { Trip } from '../js/trip.js';
 import { KINDS } from '../js/world.js';
 import { legible, square } from '../js/paper.js';
-import { Passing, junctions, point } from '../js/words.js';
+import { Passing, junctions, point, road } from '../js/words.js';
 import { open, problems, done, driveOn, settled } from './site.mjs';
 
 const name = m => `${/^[aeiou]/.test(KINDS[m.kind].name) ? 'an' : 'a'} ${KINDS[m.kind].name}`, clear = { mountains: true, lakes: true, seen: () => true, sight: 95 };
@@ -67,6 +67,11 @@ const trips = [...sets, ...days, ...any].map(buildTrip);
 }
 { // A lake's flat and off across the fields, so it's only said on a day you could see it
   const b = buildTrip(tripSpec('barlow', 2)), told = o => drive(b, null, { ...clear, ...o }).said.map(l => l.text), all = told(); assert.equal(all.filter(l => l === 'A lake on the left.').length, 1); assert.deepEqual(told({ lakes: false }), all.filter(l => !/lake/.test(l)));
+}
+{ // Round and back to the same junction, and round again: it's the same road, and it's all said again
+  const b = trips.find(b => b.id === 'any-1-ordsinroad11'), at = 16, first = 19, loop = road(b.w, first, at), beside = loop.things.filter(t => t.m).map(t => name(t.m)); assert.equal(loop.to, at); assert.ok(beside.length > 2);
+  let laps = 0; const { said } = drive(b, t => { if (laps < 3 && t.asked && !t.call && t.node === at) { laps++; const o = t.ways(); t.call = Object.keys(o).find(k => o[k] === first); } }), onto = said.flatMap((l, i) => (/^(Onto|Straight on)/.test(l.text) && l.e === first ? [i] : [])); assert.equal(onto.length, 3);
+  for (const i of onto) { const next = said.slice(i + 1), lap = next.slice(0, next.findIndex(l => /^(Onto|Straight on)/.test(l.text))).filter(l => loop.run.some(r => r.e.id === l.e) && !/corner|straight ahead/.test(l.text)).map(l => l.text.toLowerCase()); assert.deepEqual(beside.filter(m => !lap.some(l => l.startsWith(`${m} on the `))), [], lap.join(' ')); }
 }
 { // Turned round, it's all there again on the other side, and there's nothing about what they've turned their back on
   const b = buildTrip(tripSpec('barlow', 0)), barn = b.w.marks.find(m => m.edge === b.par.path[1]), len = b.w.edges[barn.edge].len; let turned = false;
