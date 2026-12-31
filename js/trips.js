@@ -17,7 +17,7 @@ export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep). `driven` is what its card says, in place of `blurb`, once they all have
-// their three stamps. `news` is what the card opens with: how the errand went, on time and late. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
+// their three stamps. `news` is what the card opens with: how the errand went, on time and late. `fireworks` go up if you're on time. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
 export const MAPS = [
   {
     id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.', driven: 'All twelve. You could do it without the map now.',
@@ -86,7 +86,7 @@ export const MAPS = [
     trips: [
       { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60, news: ['Two on the end of row F, and the lights are going down.', 'They let the seats go. There’s room to stand.'] },
       { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17, news: ['He’s on. They’d got as far as a man with spoons.', 'They did a set with a cookie tin. It went over well.'] },
-      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60, news: ['There goes the first one.', 'That was the last one. They’re folding up the chairs.'] },
+      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60, fireworks: true, news: ['There goes the first one.', 'That was the last one. They’re folding up the chairs.'] },
       { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60, news: ['Home. That was the last mile.', 'Home. That was a long last mile.'] },
     ],
     home: { title: 'The drive home', note: 'It was a double feature. The baby slept through both.', circle: 'bed', from: 23, first: 33, to: 6, sleeper: 'baby', due: 23 * 60 + 45, news: ['Home before midnight. Shoes off, everybody.', 'Home. Nobody tell the baby what time it is.'] },

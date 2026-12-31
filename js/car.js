@@ -1,6 +1,6 @@
 // The inside of the car: the windshield, the dashboard, the map in your lap and the buttons, for one trip at a time.
 import { Trip, M } from './trip.js';
-import { Scene, signFor, LOOKS, WIPERS } from './scene.js';
+import { Scene, signFor, LOOKS, WIPERS, FIREWORKS, LAST } from './scene.js';
 import { PaperMap, FACES } from './map.js';
 import { bearing, norm } from './world.js';
 import { mesh } from './things.js';
@@ -277,7 +277,7 @@ function draw() {
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
   const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
-  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
+  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k, show: show() }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
   const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 16 ? 'nearly awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
@@ -301,10 +301,10 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const lap = now - was, dt = Math.min(0.1, Math.max(0, lap / 1000)); was = now;
   if (paused || document.hidden) { skip = 5; return; }
-  const live = phase === 'drive' || phase === 'there';
-  if (live) tick(dt); else idle += dt;
+  const live = phase === 'drive' || phase === 'there', up = show() >= 0 && !moving.matches;
+  if (live) tick(dt); else idle += dt; if (up) bangs();
   // Parked, the view hardly changes, so it's drawn a few times a second. Stopped on the way it's about twenty, unless there's somebody coming, and on the move it's every frame.
-  const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length; beat += dt; if (beat < (!live ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
+  const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length; beat += dt; if (beat < (!live && !up ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
   if (phase !== 'drive' || still || lap > 250) skip = 5; else if (skip) skip--; else timed(lap); // before it's drawn and not after: changing the size wipes the glass
   draw(); if (live) dials();
 }
@@ -321,7 +321,7 @@ function timed(lap) {
 let hum = 0;
 function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e, all); } // whoever's woken up comes after what woke them
 export function tick(dt) { // one frame's worth of driving (the tests call this too)
-  if (phase === 'there') { idle += dt; traffic(dt); jolt = Math.max(0, jolt - dt * 2.4); if ((there += dt) > (moving.matches ? 0.8 : 1.9)) card(); return; }
+  if (phase === 'there') { idle += dt; traffic(dt); jolt = Math.max(0, jolt - dt * 2.4); if ((there += dt) > (moving.matches ? 0.8 : 1.9) * (show() >= 0 ? 2.2 : 1)) card(); return; }
   trip.step(dt);
   hear();
   if (phase !== 'drive') return;
@@ -350,13 +350,17 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
 // They've pulled up. It's saved there and then, so nothing that happens next can lose it, and there's a moment to look at what you came
 // for before the card's put up over it. As often as not that's round the side, so you turn and look.
 let there = 0, aside = 0, got = null; // how long you've been looking, how far round it is, and what's been earned
+// On the way to the fireworks, if you're there in time for them, they go up. You get longer to look, and they go on over the card for a bit.
+let lit = 0, gone = 0; // when that was, and how many have been heard
+function show() { const t = built.fireworks && got?.mask & 1 && (phase === 'there' || phase === 'end') ? idle - lit : -1; return t < LAST || moving.matches ? t : -1; }
+function bangs() { while (FIREWORKS[gone]?.[0] + 0.35 < show()) { sound.bang(FIREWORKS[gone][3]); gone++; } } // a moment after you see it
 const TALL = new Set(['church', 'pump', 'lookout', 'mast', 'light']);
 const ease = k => { k = Math.min(1, k); return k * k * (3 - 2 * k); };
 function arrived() {
-  phase = 'there'; there = 0; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
+  phase = 'there'; there = gone = 0; lit = idle; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
   const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7, best: mask === 7 && !trip.gentle && trip.spare > kept.best[built.id] }; // the ones it had already, whether that's the set, and whether there's never been as long to spare
   const w = built.w, p = trip.pose(), m = !w.nodes[trip.to].town && w.marks.find(m => m.node === trip.to && !m.gone && !m.fresh), off = m ? norm(bearing(m.x * M - p.x, m.y * M - p.y) - p.h) : 0; aside = m ? off - (TALL.has(m.kind) ? 18 : 12) * (Math.sign(off) || 1) : 0; // a little to one side, and more for something with a top to it, which the mirror would be over
-  on.arrived?.(built, mask, trip.gentle ? null : trip.spare);
+  on.arrived?.(built, mask, trip.gentle ? null : trip.spare); if (show() >= 0) { $('sign').hidden = true; room(0, 0); } // there's more to see up there than what the town's called
 }
 export const looking = () => inCar() && phase === 'there';
 export function card() { // how it went

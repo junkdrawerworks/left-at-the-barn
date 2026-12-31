@@ -24,6 +24,11 @@ export const LOOKS = {
 export const tin = (wheel, L) => hex(wheel.dark && L.low[0] + L.low[1] + L.low[2] > 600 ? wheel.dark : wheel.c);
 const FLIGHT = 11; // seconds a few birds are in view for
 export const WIPERS = 2.6; // radians a second: there or back in 1.2 seconds
+// The fireworks: when each goes off, in seconds from pulling up, how far across the glass and up the sky it is (either side of the mirror or below it), how big, and its colour.
+// They're half a second apart or more, so nothing flickers. For anybody who'd rather things didn't move there are three of them up there, and they stay put.
+export const FIREWORKS = [[0.9, 0.2, 0.5, 1, '#ffd98a'], [1.8, 0.82, 0.42, 1.1, '#ff7a63'], [2.7, 0.4, 0.72, 0.7, '#9fc0ff'], [3.3, 0.68, 0.66, 0.8, '#fff3d0'], [4.4, 0.14, 0.4, 1.1, '#a4e29c'], [5.7, 0.87, 0.55, 0.9, '#ffd98a'], [6.9, 0.3, 0.6, 0.9, '#ff7a63'], [8.6, 0.76, 0.42, 1.1, '#9fc0ff'], [10.2, 0.18, 0.48, 1, '#fff3d0'], [11.6, 0.62, 0.74, 0.7, '#a4e29c'], [12.2, 0.85, 0.46, 1.1, '#ff7a63'], [12.8, 0.22, 0.42, 1.2, '#ffd98a']];
+const FADE = 2.1; // how long one's in the sky
+export const LAST = FIREWORKS.at(-1)[0] + FADE; // and when it's all over
 export class Scene {
   constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); this.trees = new Map(); }
   resize(w, h, d = Math.min(2, globalThis.devicePixelRatio || 1)) { this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); }
@@ -93,7 +98,7 @@ export class Scene {
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
   }
   fade(k) { if (k <= 0) return; this.c.fillStyle = css(this.L.haze, k); this.c.fillRect(0, 0, this.W, this.H); }
-  sky() {
+  sky({ show, still }) {
     const { c, W, H, L, hor } = this, g = c.createLinearGradient(0, 0, 0, hor);
     g.addColorStop(0, css(L.top)); g.addColorStop(0.55, css(mix(L.top, L.low, 0.5))); g.addColorStop(1, css(L.low));
     c.fillStyle = g; c.fillRect(0, 0, W, hor + 2);
@@ -109,6 +114,7 @@ export class Scene {
       for (let i = 0; i < k.k; i++) { const u = (i / (k.k - 1) - 0.5) * 2; c.ellipse(x + u * s * 1.5, y - (1 - u * u) * s * 0.32, s * (0.85 - Math.abs(u) * 0.35), s * (0.5 - Math.abs(u) * 0.22), 0, 0, 7); }
       c.fill();
     }
+    if (show >= 0) this.fireworks(show, still);
     // The ridge stands along one side of the county, and low hills everywhere else.
     if (L.far > 60 || L.night) for (const layer of [1, 0]) {
       c.beginPath(); c.moveTo(-2, hor + 2);
@@ -117,6 +123,20 @@ export class Scene {
       }
       c.lineTo(W + 8, hor + 2); c.closePath(); c.fillStyle = css(L.ridge[layer]); c.fill();
     }
+  }
+  fireworks(t, still) {
+    const { c, W, H, hor } = this; c.lineCap = 'round';
+    FIREWORKS.forEach(([at, u, v, big, color], i) => {
+      const age = still ? (i < 3 ? 0.5 : -9) : t - at, x = u * W, y = v * hor, R = H * 0.165 * big, ink = hex(color); if (age < -0.8 || age > FADE) return;
+      if (age < 0) { const k = 1 + age / 0.8, up = q => hor - (hor - y) * (1 - (1 - q) * (1 - q)); c.strokeStyle = css(mix(ink, [255, 240, 200], 0.6), 0.75); c.lineWidth = Math.max(1, H * 0.004); c.beginPath(); c.moveTo(x, up(Math.max(0, k - 0.12))); c.lineTo(x, up(k)); c.stroke(); return; } // on its way up
+      const r = rng('spark' + i), far = a => 1 - Math.exp(-3.2 * a), drop = a => R * 0.16 * a * a, dim = Math.min(1, (FADE - age) / 1.1); let g = c.createRadialGradient(x, y, 0, x, y, R * 1.7); g.addColorStop(0, css(ink, 0.34 * Math.exp(-age * 1.6))); g.addColorStop(1, css(ink, 0)); c.fillStyle = g; c.fillRect(x - R * 1.7, y - R * 1.7, R * 3.4, R * 3.4);
+      for (const [n, reach, tone] of [[26, 1, ink], [15, 0.55, mix(ink, [255, 250, 230], 0.65)]]) {
+        c.strokeStyle = css(tone, dim); c.lineWidth = Math.max(1.1, H * 0.0062) * (0.5 + 0.5 * dim); c.beginPath();
+        for (let k = 0; k < n; k++) { const a = (k + r.range(-0.3, 0.3)) / n * 6.2832, l = R * reach * r.range(0.82, 1.06), p = q => [x + Math.cos(a) * l * far(q), y + Math.sin(a) * l * far(q) + drop(q)]; c.moveTo(...p(Math.max(0, age - 0.13))); c.lineTo(...p(age)); }
+        c.stroke();
+      }
+    });
+    c.lineCap = 'butt';
   }
   rise(at, layer) { // how far up the glass the hills come at this bearing, as a part of its height
     const b = at * RAD, near = Math.cos(b - this.w.ridge * Math.PI / 2), [p, q, s] = this.hills;
