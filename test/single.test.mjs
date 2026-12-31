@@ -21,7 +21,7 @@ for (const how of ['src', 'srcdoc']) {
   await page.goto(HOST + how); const f = page.frameLocator('iframe'), g = page.frames()[1]; await g.waitForFunction(() => window.barn);
   const at = () => g.evaluate(() => ({ home: !document.getElementById('home').hidden, id: barn.car.inside.built?.id ?? null, phase: barn.car.inside.phase })), wait = (ms = 250) => page.waitForTimeout(ms);
   await f.locator('.map .next').tap(); await settled(g); await f.locator('#go').tap(); await settled(g); assert.deepEqual(await at(), { home: false, id: 'barlow-1', phase: 'drive' }, how);
-  await f.locator('#menu').tap(); await f.getByText('Drive on').tap(); await wait(); assert.deepEqual(await at(), { home: false, id: 'barlow-1', phase: 'drive' }, `${how}: still driving after the menu`);
+  await f.locator('#menu').tap(); assert.equal(await f.getByText('Buzz', { exact: true }).count(), 0, `${how}: in somebody else’s page a phone won’t`); await f.getByText('Drive on').tap(); await wait(); assert.deepEqual(await at(), { home: false, id: 'barlow-1', phase: 'drive' }, `${how}: still driving after the menu`);
   await f.locator('[data-tool=key]').tap(); await f.getByText('Back to the map').tap(); await wait(); assert.equal((await at()).phase, 'drive', `${how}: and after the key`);
   await driveOn(g, 300); await settled(g); assert.equal((await at()).phase, 'end', how);
   // Nothing can be copied from in here, so what there is to share is shown, and all of it: the link's the last line.

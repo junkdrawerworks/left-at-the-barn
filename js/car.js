@@ -9,6 +9,7 @@ import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js
 import { sinceThen, inWords } from './paper.js';
 import { Rails } from './train.js';
 import { STAMPS, stamp, bits, kept, keep } from './store.js';
+import * as buzz from './buzz.js';
 import * as sound from './sound.js';
 
 const $ = id => document.getElementById(id), car = $('car'), hex = c => (Array.isArray(c) ? `rgb(${c.map(v => Math.round(v)).join()})` : c);
@@ -41,7 +42,7 @@ const ends = found => [...(built.nod ? [] : [built.setup.from]), ...(found ? [bu
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: ends(!built.where), ...(built.where && { circle: null }) });
 export function again() { const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
 export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
-function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
+function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); buzz.still(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
@@ -147,15 +148,15 @@ function heard(e, all) {
       tell(line(e.type === 'closed' ? LINES.closed : LINES.noway[e.way]), { hold: true }); calls(); $('calls').classList.add('asking'); break;
     case 'going': tell(LINES.going[e.way]); break;
     case 'wait': tell(kept.relaxed ? 'No hurry. Which way?' : line(LINES.wait), { hold: true }); break;
-    case 'honk': sound.honk(); flashAt = trip.t; if (!all.some(e => e.why === 'honk')) tell(line(LINES.honk), { hold: true, then: longer }); break; // if it's woken them, that's what's said
+    case 'honk': sound.honk(); buzz.honk(); flashAt = trip.t; if (!all.some(e => e.why === 'honk')) tell(line(LINES.honk), { hold: true, then: longer }); break; // if it's woken them, that's what's said
     case 'picked': tell(LINES.picked[e.way]); calls(); break;
     case 'turned': {
       count('the junction'); calls();
       const n = built.w.nodes[e.node];
       if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) tell(line(LINES.same)); else if (free() && n.town) hush();
       break; }
-    case 'rail': rails.passed(trip); jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
-    case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 2.2) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
+    case 'rail': rails.passed(trip); jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); buzz.tracks(e); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
+    case 'bridge': if (!e.covered) { sound.planks(); buzz.planks(); if (free() && trip.soon > 2.2) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
     case 'gravel': if (free() && !tips.has('gravel') && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (free() && trip.nap < 80) say(line(LINES.smooth)); break;
     case 'stir': news(line(back.stir), () => !trip.awake && trip.nap <= 40 && trip.nap > 16); break;
@@ -309,7 +310,7 @@ function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = 
 // ---- The loop ----
 function start() { stop(); was = performance.now(); paused = false; map.enabled = true; raf = requestAnimationFrame(frame); }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
-export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) sound.quiet(); else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
+export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) { sound.quiet(); buzz.still(); } else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
@@ -354,7 +355,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   const blink = (trip.call === 'left' || trip.call === 'right') && trip.asked && !trip.spin; car.dataset.blink = blink ? trip.call : '';
   if (!blink) { tickAt = 0; tickHi = false; } else if (trip.t > tickAt) { tickAt = trip.t + 0.36; tickHi = !tickHi; sound.tick(tickHi); }
   car.classList.toggle('lit', tickHi); // the arrow on the call goes on and off with it
-  const roof = trip.bridge, was = under; under = Math.abs(roof) < 12; if (under && !was) sound.planks(24 / Math.max(5, trip.v));
+  const roof = trip.bridge, was = under; under = Math.abs(roof) < 12; if (under && !was) { const secs = 24 / Math.max(5, trip.v); sound.planks(secs); buzz.planks(secs); }
   if (roof < 45 && roof > 12 && free() && once('covered' + trip.e.id)) say(line(LINES.covered));
   tail = Math.min(1, Math.max(0, tail + dt * (trip.waited > 4 ? 0.9 : -1.4))); // somebody's come up behind, a while before they honk
   turnable(); air(); hum -= dt; if (hum < 0) { hum = 0.12; sound.drive({ v: trip.v, gravel: trip.rough, rain: LOOKS[built.look].rain && !under }); }
@@ -402,7 +403,7 @@ export function card() { // how it went
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.since = since; map.copy.circle = built.copy.circle; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); map.ink('best', 0.8); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
-  STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
+  STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') { sound.stamp(i); buzz.stamp(); } }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
   on.card?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
   sound.pencil(0.5); map.ink('track', 1.3); if (bestShown) map.ink('best', 0.8); // your way goes on in pen, and then the good way in highlighter
   if (since) { map.ink('since', 1); setTimeout(() => { if (phase === 'end') sound.pencil(0.6); }, bestShown ? 2100 : 1300); } // and what had changed in pencil

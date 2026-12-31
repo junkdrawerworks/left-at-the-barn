@@ -9,6 +9,7 @@ import { PRINT } from './map.js';
 import { guardEdges } from './edge-guard.js';
 import * as car from './car.js';
 import * as sound from './sound.js';
+import * as buzz from './buzz.js';
 
 const $ = id => document.getElementById(id), SITE = 'https://left-at-the-barn.junkdrawer.works/';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -164,7 +165,7 @@ function open(name, fill) {
 function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('home').inert = false; car.pause(false); opener?.focus?.({ preventScroll: true }); }
 function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
-const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
+const toggle = (name, small, key, f, on = kept[key]) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = on; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
 const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map. At Easy the clock runs slower, so going gently won’t make you late.' + (Object.keys(kept.best).length ? ' A drive with it on doesn’t count towards your best time.' : '') + more, 'relaxed', car.setRelaxed);
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu() {
@@ -174,7 +175,7 @@ function menu() {
     if (car.canRing()) { const r = button('Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
     p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
     if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
-    p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn));
+    p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn)); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
   });
 }
 function how() {

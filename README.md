@@ -27,6 +27,7 @@
 - **The map is paper.** Drag it, pinch it or tap the magnifying glass to look closer, turn it round to face the way you're going, draw on it, or put a penny where you think you are and slide it along as you go. Tap the penny to pick it up.
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
 - **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you, and slows it down at Easy, so going gently won't make you late. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
+- **Buzz**, in the menu on an Android phone. Two knocks at the tracks, harder the faster you take them and none at Easy, a patter over a plank bridge, a long buzz if somebody honks, and a tap as each stamp lands. Chrome can do it. An iPhone can't, and Firefox has it switched off, so there's no switch on those. It won't while the phone's on silent, and it starts off if the phone's been asked for less motion.
 - On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and - go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu. Tab to the map, and Enter puts a penny down where the cross is.
 - No account and no server. Your stamps stay in your browser. It works offline and installs to a phone's home screen.
 
@@ -66,7 +67,7 @@ Before a trip is offered, `par()` in `js/trip.js` drives every sensible way ther
 - `js/scene.js`: the view through the windshield. `js/things.js` has everything that stands beside the road.
 - `js/mirror.js`: who's in the back.
 - `js/car.js`: the screen you play on. `js/app.js`: the glovebox, the menu, links and the Back button.
-- `js/lines.js`: what everybody says. `js/sound.js`: every sound, made in code.
+- `js/lines.js`: what everybody says. `js/sound.js`: every sound, made in code. `js/buzz.js`: what you feel on a phone that can do it.
 - `js/store.js`: your stamps.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
 - `fonts/`: Overpass (drawn from the lettering on American road signs), Patrick Hand and Gelasio (SIL Open Font License), served from here so nothing loads from elsewhere.
