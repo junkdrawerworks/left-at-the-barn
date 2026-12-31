@@ -172,3 +172,9 @@ any-2-twelveroads6 d8a1990d
 any-2-twelveroads7 12f60d5f
 any-2-twelveroads8 77b4c07c
 any-2-twelveroads9 3eb41218
+barlow-home 74cc507f
+lakes-home 15257539
+ridge-home 09ebecef
+pickett-home 22889132
+percolator-home 8701a0bb
+vesper-home ade2993b

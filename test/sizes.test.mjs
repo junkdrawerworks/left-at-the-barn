@@ -7,7 +7,7 @@ const phone = async (width, height, insets, hash = '#barlow-1') => { // `insets`
   const page = await open(hash, { viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); page.cdp = await page.context().newCDPSession(page);
   if (insets) await page.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets }); await page.evaluate(() => document.fonts.ready); return page;
 };
-const set = page => page.evaluate(async () => (await import('./js/trips.js')).MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`)));
+const set = page => page.evaluate(async () => (await import('./js/trips.js')).MAPS.flatMap(m => [...m.trips.map((_, i) => `${m.id}-${i + 1}`), m.id + '-home']));
 const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); await page.waitForTimeout(40); };
 
 // ---- The glovebox ----
@@ -25,7 +25,7 @@ const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); awa
 
 // ---- Notches ----
 { // Upright, all of the note can be read: where you're going is its last line
-  const page = await phone(393, 852, { top: 59, bottom: 34, left: 0, right: 0 }), cut = []; assert.equal((await set(page)).length, 24);
+  const page = await phone(393, 852, { top: 59, bottom: 34, left: 0, right: 0 }), cut = []; assert.equal((await set(page)).length, 30);
   for (const id of await set(page)) { await go(page, id); const [all, seen, top] = await page.evaluate(() => { const n = document.getElementById('note'); return [n.scrollHeight, n.clientHeight, n.getBoundingClientRect().top]; }); if (all > seen || top < 59) cut.push([id, all, seen, top]); }
   assert.deepEqual(cut, [], 'notes cut off'); await page.context().close();
 }
@@ -42,7 +42,7 @@ const go = async (page, id) => { await page.evaluate(id => barn.go(id), id); awa
 }
 
 // ---- Short screens: what a browser's own bars leave, and small phones ----
-// On all 24 trips the map opens big enough to read, with both ends of the trip on it (only the far one if you nodded off). The note and
+// On all thirty trips the map opens big enough to read, with both ends of the trip on it (only the far one if you nodded off). The note and
 // the card at the end show all they have to say, however the trip went, and the end map's the whole sheet.
 for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [320, 568, 8.9]]) {
   const page = await phone(w, h), wrong = []; await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -56,7 +56,7 @@ for (const [w, h, least] of [[390, 664, 10.7], [375, 553, 9], [360, 640, 10], [3
   for (const id of await set(page)) for (const how of ['well', 'badly']) {
     const note = async when => { for (const x of await look(when)) wrong.push(`${id}, ${when}${when === 'end' ? `, driven ${how}` : ''}: ${x}`); };
     await go(page, id); if (how === 'well') await note('plan'); await page.evaluate(() => barn.car.setOff()); if (how === 'well') await note('drive');
-    if (how === 'badly') await page.evaluate(id => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: +(id.at(-1) % 2) * 2, picks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); }, id);
+    if (how === 'badly') await page.evaluate(id => { const { trip } = barn.car.inside; Object.assign(trip, { uturns: 2, asks: id.at(-1) % 2 ? 2 : 0, picks: 2, woke: 3, woken: ['still', 'ask', 'honk'], clock: trip.due + 11, to: trip.node }); }, id);
     await driveOn(page, 600); await note('end'); if (how === 'badly') { await page.evaluate(() => document.getElementById('best').click()); await note('end'); }
   }
   assert.deepEqual(wrong, [], `at ${w}x${h}`); await page.context().close();

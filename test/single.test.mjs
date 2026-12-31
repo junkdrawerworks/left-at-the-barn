@@ -30,6 +30,7 @@ for (const how of ['src', 'srcdoc']) {
   await f.getByRole('button', { name: 'Done' }).tap(); await wait(); assert.equal((await at()).phase, 'end', `${how}: still at the end`);
   await f.getByText('Next trip').tap(); await settled(g); assert.equal((await at()).id, 'barlow-2'); await f.locator('#menu').tap(); await f.getByText('Back to the glovebox').tap(); await wait(700); assert.equal((await at()).home, true, `${how}: the glovebox`);
   assert.equal(await f.locator('.map button').first().locator('.st.has').count(), 3, `${how}: stamps last as long as the page does`);
+  assert.deepEqual(await g.evaluate(() => { const all = Object.fromEntries(['barlow', 'lakes', 'ridge', 'pickett', 'percolator', 'vesper'].map(id => [`${id}-home`, barn.specFor(`${id}-home`)?.title])); return [...new Set(Object.values(all))]; }), ['The drive home'], `${how}: the drives home are in it`);
   await page.context().close();
 }
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems while using it');

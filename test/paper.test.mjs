@@ -88,9 +88,9 @@ for (const [what, act, size] of [
   assert.deepEqual(printed.over, []); assert.ok(printed.crossings > 200); assert.deepEqual(printed.bare.filter(b => b[2] > 2.5), [], 'long stretches with no number'); assert.deepEqual(printed.both, [24, 7]); await page.context().close();
 }
 { // No writing's over a landmark, and on all but a few of the maps you'll see, nothing you'd want to read is under a pencil circle or the word beside it
-  const page = await open('#barlow-1', PHONE), { maps, over, under, sheets } = await page.evaluate(async () => {
-    const { MAPS, tripSpec, daySpec, buildTrip } = await import('./js/trips.js'), { map } = barn.car.inside, c = document.createElement('canvas').getContext('2d'), U = 1 / 30, R = 13 * U, over = [], under = [], sheets = {}; barn.car.inside.stop();
-    const specs = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...Array.from({ length: 180 }, (_, i) => daySpec(new Date(Date.UTC(2026, 11, 29 + i, 12)).toISOString().slice(0, 10)))];
+  const page = await open('#barlow-1', PHONE), { maps, over, under, home, sheets } = await page.evaluate(async () => {
+    const { MAPS, tripSpec, homeSpec, daySpec, buildTrip } = await import('./js/trips.js'), { map } = barn.car.inside, c = document.createElement('canvas').getContext('2d'), U = 1 / 30, R = 13 * U, over = [], under = [], sheets = {}; barn.car.inside.stop();
+    const specs = [...MAPS.flatMap(m => [...m.trips.map((_, i) => tripSpec(m.id, i)), homeSpec(m.id)]), ...Array.from({ length: 180 }, (_, i) => daySpec(new Date(Date.UTC(2026, 11, 29 + i, 12)).toISOString().slice(0, 10)))];
     for (const spec of specs) {
       const { w, copy } = buildTrip(spec); map.show(w, copy); const { labels } = map, bad = new Set(), ink = []; if (spec.sheet) (sheets[`${spec.sheet}, ${w.seed}`] ??= new Set()).add(JSON.stringify([labels, w.rose]));
       // Everything that's written: what it says, where the middle of it is, how far it goes each way, and how it's turned.
@@ -108,9 +108,9 @@ for (const [what, act, size] of [
       }
       if (bad.size) under.push(`${spec.id}: ${[...bad].join(', ')}`);
     }
-    return { maps: specs.length, over, under, sheets: Object.entries(sheets).filter(([, all]) => all.size > 1).map(([title]) => title) };
+    return { maps: specs.length, over, under, home: under.filter(u => /-home:/.test(u)), sheets: Object.entries(sheets).filter(([, all]) => all.size > 1).map(([title]) => title) };
   });
-  assert.equal(maps, 204); assert.deepEqual(over, [], 'landmarks you can’t make out'); assert.ok(under.length < 22, `${under.length} of ${maps}:\n${under.join('\n')}`); assert.deepEqual(sheets, [], 'the same map, printed differently for another trip'); await page.context().close();
+  assert.equal(maps, 210); assert.deepEqual(over, [], 'landmarks you can’t make out'); assert.deepEqual(home, [], 'and it’s all clear on the drives home'); assert.ok(under.length < 22, `${under.length} of ${maps}:\n${under.join('\n')}`); assert.deepEqual(sheets, [], 'the same map, printed differently for another trip'); await page.context().close();
 }
 
 // ---- The key ----

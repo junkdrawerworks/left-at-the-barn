@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { reads } from './reads.mjs';
 import { makeWorld, ownMix, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
-import { MAPS, LEVELS, MIXED, NEWER, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
+import { MAPS, LEVELS, MIXED, NEWER, tripSpec, homeSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
@@ -16,7 +16,7 @@ import { specs, print } from './prints.mjs';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[true, 'own'].flatMap(mix => [0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix })))].map(makeWorld);
-const sets = MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level)), fresh = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('freshroad' + String(i).padStart(3, '0'), level)); // the ones people make now have twelve letters
+const homes = MAPS.map(m => homeSpec(m.id)), sets = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...homes], any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level)), fresh = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('freshroad' + String(i).padStart(3, '0'), level)); // the ones people make now have twelve letters
 const made = new Map(), trip = spec => made.get(spec.id) ?? made.set(spec.id, buildTrip(spec)).get(spec.id); // each made once, for the tests that only look
 
 test('the sums that lay out a county are right', () => {
@@ -83,13 +83,13 @@ test('where one number goes two ways the sign says which way each of them sets o
 
 test('all three stamps can be earned on every set trip', () => {
   assert.equal(MAPS.length, 6);
-  for (const m of MAPS) m.trips.forEach((_, i) => {
-    const b = buildTrip(tripSpec(m.id, i)), t = driven(b.w, b.setup, b.par.path);
+  assert.equal(sets.length, 30); for (const spec of sets) {
+    const b = buildTrip(spec), t = driven(b.w, b.setup, b.par.path);
     assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, b.id);
     assert.ok(b.par.calls >= 2, b.id + ' has something to decide'); assert.ok(b.par.secs > 45 && b.par.secs < 240, `${b.id} takes ${b.par.secs} s`);
     assert.ok(b.place && b.note && b.copy.circle.note, b.id); assert.notEqual(placeName(b.w, b.setup.to), null, b.id + ' ends somewhere with a name');
-    if (m.all.old) assert.equal(b.w.edges.filter(e => e.closed).length + b.w.edges.filter(e => e.unmapped).length >= 1, true, b.id + ' has changed since the map');
-  });
+    if (spec.old) assert.equal(b.w.edges.filter(e => e.closed).length + b.w.edges.filter(e => e.unmapped).length >= 1, true, b.id + ' has changed since the map');
+  }
 });
 
 const till = days('2026-12-29', 750).filter(d => d < NEWER), year = [...till, ...days(NEWER, 365)]; // every day so far, and a year of what's to come
@@ -296,9 +296,9 @@ test('a road that’s shut can’t be driven into, whichever way you come at it'
   }
   assert.ok(old.length > 130 && bends > 10, `${old.length} old maps, ${bends} with a bend in the road that’s shut`); assert.equal(none, 0, 'they all have something shut');
 });
-test('a map in the glovebox is the same map on all four of its trips, and so is the county it’s of', () => {
+test('a map in the glovebox is the same map on all four of its trips and the drive home, and so is the county it’s of', () => {
   for (const m of MAPS) {
-    const four = m.trips.map((_, i) => buildTrip(tripSpec(m.id, i))), ids = list => list.map(x => x.id), now = ({ w }) => ({ printed: [w.edges.filter(e => !e.unmapped).map(e => [e.id, e.cls]), w.marks.filter(k => !k.fresh).map(k => [k.id, k.kind])], shut: ids(w.edges.filter(e => e.closed)), built: ids(w.edges.filter(e => e.unmapped)), gone: ids(w.marks.filter(k => k.gone)), fresh: ids(w.marks.filter(k => k.fresh)) });
+    const four = [...m.trips.map((_, i) => tripSpec(m.id, i)), homeSpec(m.id)].map(buildTrip), ids = list => list.map(x => x.id), now = ({ w }) => ({ printed: [w.edges.filter(e => !e.unmapped).map(e => [e.id, e.cls]), w.marks.filter(k => !k.fresh).map(k => [k.id, k.kind])], shut: ids(w.edges.filter(e => e.closed)), built: ids(w.edges.filter(e => e.unmapped)), gone: ids(w.marks.filter(k => k.gone)), fresh: ids(w.marks.filter(k => k.fresh)) });
     for (const b of four) { assert.deepEqual(now(b), now(four[0]), b.id); for (const k of b.w.marks) if (k.gone || k.fresh) assert.ok(k.node !== b.setup.from && k.node !== b.setup.to, `${b.id}: the ${k.kind} is where you start or finish`); }
     if (m.all.old) { const { shut, built, gone, fresh } = now(four[0]); assert.deepEqual([shut.length, built.length, gone.length, fresh.length], [2, 1, 2, 2], 'roads have closed since, they’ve built one, and things have come and gone'); }
   }
@@ -582,6 +582,18 @@ const oneWord = (b, way, others = ['straight', 'right', 'left'], hears = true) =
 test('somebody who only ever says one thing doesn’t do well', () => {
   const did = sets.map(trip).map(b => [b.id, new Set(['left', 'straight', 'right'].map(way => oneWord(b, way)).filter(Boolean))]).filter(([, went]) => went.size);
   assert.ok(did.length <= 3 && did.every(([, went]) => went.size === 1), 'one word did for ' + did.map(([id, went]) => `${id} (${went.size})`)); // at a bend two words can be the same road
+});
+test('the drive home is one of the four the other way, later on, with somebody else in the back, and it’s not to be done with one word', () => {
+  for (const m of MAPS) {
+    const b = trip(homeSpec(m.id)), four = m.trips.map((_, i) => trip(tripSpec(m.id, i))), run = o => { let n = o.setup.from; return o.par.path.map(e => { const from = n; n = other(o.w.edges[e], n); return [e, from, n]; }); }, mine = run(b), far = l => l.reduce((t, [e]) => t + b.w.edges[e].len, 0);
+    const back = four.map(o => { const theirs = run(o); return far(mine.filter(([e, from, to]) => theirs.some(t => t[0] === e && t[1] === to && t[2] === from))) / far(mine); }); assert.ok(Math.max(...back) > 0.7, `${b.id}: ${Math.round(Math.max(...back) * 100)}% of it is one of the others backwards`); assert.ok(four.some(o => o.setup.to === b.setup.from), b.id + ' leaves from somewhere they were sent');
+    assert.ok(four.every(o => b.setup.due > o.setup.due && b.setup.start > o.setup.due - 60), b.id + ' is later'); assert.notEqual(b.sleeper, m.all.sleeper, b.id); assert.equal(b.title, 'The drive home'); assert.ok(!b.nod); assert.equal(b.copy.title, m.title);
+    assert.ok(!['left', 'straight', 'right'].some(way => oneWord(b, way) || oneWord(b, way, ['left', 'right', 'straight'])), b.id);
+  }
+  // What each note says is so, there: it's stopped raining, and there's a lake to see; the fog's lifted; the parade was in Wicker; and it's past eleven, coming away from the pictures.
+  const [barlow, lakes, ridge, pickett, percolator, vesper] = homes.map(trip), from = b => placeName(b.w, b.setup.from);
+  assert.equal(from(barlow), 'the corner by the church'); assert.equal(barlow.sleeper, 'dog'); assert.equal(lakes.look, 'gold'); assert.equal(lakes.setup.from, trip(tripSpec('lakes', 3)).setup.to); assert.equal(from(ridge), 'the corner by the fire lookout'); assert.equal(ridge.look, 'gold');
+  assert.equal(pickett.setup.from, trip(tripSpec('pickett', 1)).setup.to); assert.equal(pickett.sleeper, 'cat'); assert.equal(from(percolator), 'Wicker'); assert.equal(percolator.sleeper, 'grandpa'); assert.equal(vesper.setup.from, trip(tripSpec('vesper', 0)).setup.to); assert.ok(vesper.setup.start > 23 * 60 && vesper.sleeper === 'baby');
 });
 test('the four trips on a map are four different drives', () => {
   for (const m of MAPS) {

@@ -1,5 +1,5 @@
 // The glovebox (the first screen), the sheets, and getting from one to the other.
-import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec } from './trips.js';
+import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec, homeSpec } from './trips.js';
 import { kept, keep, takeIn, keeping, row, count } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
@@ -32,22 +32,24 @@ function specFor(id) {
   const day = dayIn(id); if (day) return day >= DAY_ONE && day <= latest() ? daySpec(day) : null;
   if ((m = id.match(/^any-([0-2])-([a-z0-9]{1,12})$/))) return randomSpec(m[2], +m[1]);
   if ((m = id.match(/^([a-z]+)-(\d)$/))) { const map = MAPS.find(x => x.id === m[1]); if (map?.trips[m[2] - 1]) return tripSpec(m[1], m[2] - 1); }
+  if ((m = id.match(/^([a-z]+)-home$/)) && MAPS.some(x => x.id === m[1])) return homeSpec(m[1]);
   return null;
 }
 const inHash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; /* a broken link */ } };
 const newSeed = () => Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); // twelve letters, always: fewer is a road from before something about them was changed (see trips.js)
 const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
+const driven = m => m.trips.every((_, i) => kept.done[`${m.id}-${i + 1}`] === 7); // all twelve stamps there are on its four trips, and then there's the drive home
 // What's next in the glovebox. If they got out of the last one halfway, it's still that one. Or it's the next one along that nobody's driven, or that hasn't all
-// its stamps, and never `just`, the one they've this minute driven.
+// its stamps, and never `just`, the one they've this minute driven. The drives home come after all of those.
 function nextTrip(just) {
-  const { last, done } = kept, at = order.indexOf(last); if (at >= 0 && last !== just && done[last] === undefined) return last;
-  const ring = [...order.slice(at + 1), ...order.slice(0, at + 1)].filter(id => id !== just); return ring.find(id => !done[id]) ?? ring.find(id => done[id] !== 7) ?? null;
+  const { last, done } = kept, homes = MAPS.filter(driven).map(m => m.id + '-home'), at = order.indexOf(last); if ((at >= 0 || homes.includes(last)) && last !== just && done[last] === undefined) return last;
+  for (const ids of [[...order.slice(at + 1), ...order.slice(0, at + 1)], homes]) { const ring = ids.filter(id => id !== just), next = ring.find(id => !done[id]) ?? ring.find(id => done[id] !== 7); if (next) return next; }
+  return null;
 }
 
 // ---- The first screen ----
 const TODAY = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2.500L45.500 24 24 45.500 2.500 24z" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linejoin="round"/><path d="M19 35V25a5 5 0 0 1 5-5h4" fill="none" stroke="currentColor" stroke-width="4.200"/><path d="M27 13.500v13l8-6.500z" fill="currentColor"/></svg>'.replace(/(\.\d)00/g, '$1');
 const LEDE = $('lede').textContent, ALL = 'That’s every map driven. For somewhere you’ve never been, there’s Any road, down at the bottom.';
-const driven = m => m.trips.every((_, i) => kept.done[`${m.id}-${i + 1}`] === 7); // all twelve stamps there are on its four trips
 let shown = null; // the day the glovebox was laid out for
 function home() {
   const t = shown = today(), went = kept.days[t], T = $('today');
@@ -62,7 +64,7 @@ function home() {
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971'), ...(driven(m) ? [el('b', 'driven', 'Driven')] : [])); inner.append(el('p', '', driven(m) ? m.driven : m.blurb));
-    m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    [...m.trips, ...(driven(m) ? [homeSpec(m.id)] : [])].forEach((x, i) => { const id = x.id ?? `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
@@ -272,7 +274,7 @@ car.setHandlers({
 let copied = 0;
 async function share(btn, b, mask, why, day) { // what the card says, which is how it went and not which way
   const said = ['🕰️', '💤', '🧭'].map((i, k) => `${mask >> k & 1 ? i : '✖️'} ${why[k]}`).join('\n');
-  const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.title}\n${said}\n${SITE}#${b.id}`;
+  const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.id.endsWith('-home') ? `${b.title}, ${b.sheet}` : b.title}\n${said}\n${SITE}#${b.id}`;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(text); clearTimeout(copied); btn.textContent = 'Copied'; copied = setTimeout(() => { btn.textContent = 'Share'; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
 }

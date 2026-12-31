@@ -17,7 +17,7 @@ export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep). `driven` is what its card says, in place of `blurb`, once they all have
-// their three stamps.
+// their three stamps. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
 export const MAPS = [
   {
     id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.', driven: 'All twelve. You could do it without the map now.',
@@ -29,6 +29,7 @@ export const MAPS = [
       { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15 },
       { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60 },
     ],
+    home: { title: 'The drive home', note: 'The dog caught the bouquet. Nobody’s had the heart to take it off him.', circle: 'home', from: 1, first: 0, to: 7, look: 'gold', sleeper: 'dog', due: 19 * 60 + 15 },
   },
   {
     id: 'lakes', title: 'Two Lakes', color: '#2b6f86', blurb: 'It’s raining, and nobody can see the lakes.', driven: 'All twelve. It’s stopped raining, and there are the lakes.',
@@ -40,6 +41,7 @@ export const MAPS = [
       { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60 },
       { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60 },
     ],
+    home: { title: 'The drive home', note: 'You bought the boat. It stopped raining the minute you’d paid.', circle: 'home', from: 14, first: 24, to: 4, signs: 1, look: 'gold', sleeper: 'baby', due: 18 * 60 + 30 },
   },
   {
     id: 'ridge', title: 'Bobcat Ridge', color: '#7a4b2c', blurb: 'Fog and gravel. You can hear the lookout but you can’t see it.', driven: 'All twelve. The fog’s lifted, and there’s the lookout.',
@@ -51,6 +53,7 @@ export const MAPS = [
       { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60 },
       { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60 },
     ],
+    home: { title: 'The drive home', note: 'The fog’s lifted. The dog had most of the lunch.', circle: 'home', from: 14, first: 14, to: 3, look: 'gold', sleeper: 'dog', due: 18 * 60 + 45 },
   },
   {
     id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, they’ve built one, and not everything beside them is still standing.', driven: 'All twelve. You know the roads better than the map.',
@@ -62,6 +65,7 @@ export const MAPS = [
       { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30 },
       { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 11, first: 15, to: 23, nod: true, due: 19 * 60 },
     ],
+    home: { title: 'The drive home', note: 'The tree’s still there, and he’s staying the night. His cat isn’t.', circle: 'your place', from: 13, first: 17, to: 6, look: 'dusk', sleeper: 'cat', due: 20 * 60 + 15 },
   },
   {
     id: 'percolator', title: 'Percolator County', color: '#5d6b2f', blurb: 'Early start. The coffee went on the map, right where you need it.', driven: 'All twelve. Have a coffee. Not over the map.',
@@ -73,6 +77,7 @@ export const MAPS = [
       { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60 },
       { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30 },
     ],
+    home: { title: 'The drive home', note: 'Grandpa played the tuba for the whole parade, and he’s worn out.', circle: 'home', from: 19, first: 19, to: 16, look: 'clear', sleeper: 'grandpa', due: 13 * 60 },
   },
   {
     id: 'vesper', title: 'Vesper County', color: '#3a3f7a', blurb: 'After dark, on a map that’s coming apart at the folds. Hardly any signs.', driven: 'All twelve, and hardly a sign to go by.',
@@ -84,6 +89,7 @@ export const MAPS = [
       { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60 },
       { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60 },
     ],
+    home: { title: 'The drive home', note: 'It was a double feature. The baby slept through both.', circle: 'bed', from: 23, first: 33, to: 6, sleeper: 'baby', due: 23 * 60 + 45 },
   },
 ];
 
@@ -300,6 +306,8 @@ export function randomSpec(seed, level) {
 // The roads anybody had shared before counties were mixed have six letters or fewer after the number. After that they had eight, and new ones have twelve, and a mix of their own.
 function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
 
-// The set trips.
-export const tripSpec = (map, i) => { const m = MAPS.find(x => x.id === map), t = m.trips[i]; return { ...m.all, ...t, id: `${map}-${i + 1}`, world: m.world, sheet: m.title, due: t.due ?? m.all.due, on: m.trips.map(t => ({ ...m.all, ...t })), nth: i }; };
+// The set trips, and the drive home that comes after them. A map's printed so that all five of their circles have room on it.
+const setTrip = (map, id, t) => { const m = MAPS.find(x => x.id === map), all = [...m.trips, m.home]; return { ...m.all, ...all[t], id: `${map}-${id}`, world: m.world, sheet: m.title, on: all.map(t => ({ ...m.all, ...t })), nth: t }; };
+export const tripSpec = (map, i) => setTrip(map, i + 1, i);
+export const homeSpec = map => setTrip(map, 'home', 4);
 export { distances };

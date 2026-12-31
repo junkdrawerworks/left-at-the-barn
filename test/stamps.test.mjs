@@ -60,9 +60,10 @@ const shown = page => page.evaluate(() => [...document.querySelectorAll('.map bu
   }
   { const page = await having({ done: { 'barlow-1': 7 }, last: 'barlow-1', drove: 1 }); assert.equal(await end(page, 'day'), 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-2'); assert.equal(await end(page, 'barlow-2'), 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-3', 'and on along the glovebox'); await page.context().close(); }
   { // The last of all of them, without its three stamps: there's nothing after it but itself, and that's what Again's for
-    const page = await having({ done: most, last: 'vesper-3', drove: 30 }); assert.equal(await end(page, 'vesper-4', 1), 'Glovebox'); await page.tap('#after .big'); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.match(await next(page), /The last mile home/);
+    const homes = Object.fromEntries(['barlow', 'lakes', 'ridge', 'pickett', 'percolator'].map(m => [m + '-home', 7])), page = await having({ done: { ...most, ...homes }, last: 'vesper-3', drove: 30 }); assert.equal(await end(page, 'vesper-4', 1), 'Glovebox'); await page.tap('#after .big'); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.match(await next(page), /The last mile home/);
     assert.equal(await end(page, 'lakes-2'), 'Next trip', 'but after another it’s still to do'); await page.tap('#after .big'); assert.equal(await at(page), 'vesper-4'); await page.context().close();
   }
+  { const page = await having({ done: most, last: 'vesper-3', drove: 30 }); assert.equal(await end(page, 'vesper-4', 1), 'Next trip'); await page.tap('#after .big'); assert.equal(await at(page), 'barlow-home', 'or there’s a drive home still to do'); await page.context().close(); }
 }
 { // On a computer Share copies it, and says so for a moment, however often it's clicked
   const page = await open('#barlow-1', { viewport: { width: 1280, height: 800 }, extra: () => { window.sent = []; navigator.clipboard.writeText = async t => { sent.push(t); }; } }); await page.click('#go'); await driveOn(page, 400);

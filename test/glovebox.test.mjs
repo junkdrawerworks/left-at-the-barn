@@ -1,6 +1,6 @@
 // What the glovebox makes of what you've driven, and what it offers next:  node test/glovebox.test.mjs  (needs Playwright)
 import assert from 'node:assert/strict';
-import { open, driveOn, problems, done } from './site.mjs';
+import { open, driveOn, settled, problems, done } from './site.mjs';
 
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, KEY = 'left-at-the-barn.v1', IDS = ['barlow', 'lakes', 'ridge', 'pickett', 'percolator', 'vesper'], four = (id, mask = 7) => Object.fromEntries([1, 2, 3, 4].map(i => [`${id}-${i}`, mask]));
 const having = (kept, more = {}) => ({ ...PHONE, ...more, extra: `if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify({ drove: 3, ...kept }))}); }` });
@@ -23,6 +23,27 @@ const earn = (page, done) => page.evaluate(([k, done]) => { const s = JSON.parse
   // Whatever tomorrow is, it's told as something still to come, and it's what the day turns out to be
   const week = await open('', having({})), told = await week.evaluate(async () => { const { daySpec } = await import('./js/trips.js'); return [...new Set(Array.from({ length: 200 }, (_, i) => { const { line, next } = daySpec(new Date(Date.UTC(2027, 0, 11 + i, 12)).toISOString().slice(0, 10)); return `${line} / ${next}`; }))]; });
   assert.equal(told.length, 11); for (const t of told) { const [line, next] = t.split(' / '); assert.ok(/^[a-z].*\.$/.test(next) && !/\b(put|tore|nodded)\b/.test(next), t); for (const w of ['rain', 'fog', 'gravel', 'cup', 'piece', 'old map', 'dark']) assert.equal(new RegExp(w, 'i').test(line), new RegExp(w, 'i').test(next), t); } await week.context().close();
+}
+
+// ---- The drive home ----
+const lines = (page, id) => page.evaluate(id => [...document.querySelectorAll('.map')].find(m => m.querySelector(`[data-id=${id}-1]`)).innerText.split('\n').filter(t => t.trim() && !/^(1971|1958)$/.test(t)).slice(-6), id), tagged = page => page.evaluate(() => document.querySelector('.map .next')?.dataset.id ?? null);
+{ // It turns up on a map's card once all four trips have all their stamps, last on the list. The map's no less driven for its not being, and what's next is any of the twenty-four first
+  const page = await open('', having({ done: { ...four('barlow'), 'barlow-4': 3 } })), homes = () => page.evaluate(() => [...document.querySelectorAll('[data-id$=-home]')].map(b => b.dataset.id)); assert.deepEqual(await homes(), []);
+  await earn(page, { 'barlow-4': 7 }); assert.deepEqual(await homes(), ['barlow-home']); assert.ok(await page.isVisible('.map .driven')); assert.equal(await tagged(page), 'lakes-1'); assert.equal((await lines(page, 'barlow')).at(-1), 'The drive home'); assert.equal(await page.locator('.map button').count(), 25);
+  // It's a trip like the others, with stamps of its own, and you come back to it
+  await page.tap('[data-id=barlow-home]'); await page.waitForFunction(() => barn.car.inside.built?.id === 'barlow-home'); await settled(page); assert.match(await page.innerText('#note'), /The drive home/); assert.deepEqual(await page.evaluate(() => [location.hash, document.title, document.getElementById('mirror').getAttribute('aria-label')]), ['#barlow-home', 'The drive home · Left at the Barn', 'In the mirror: the dog, fast asleep']);
+  await page.goBack(); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.equal(await page.evaluate(() => document.activeElement.dataset.id), 'barlow-home'); assert.equal(await tagged(page), 'barlow-home', 'got out of halfway, it’s still what’s next');
+  await page.evaluate(() => barn.go('barlow-home')); await page.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; }); await page.tap('#go'); await driveOn(page, 600); await settled(page); assert.equal(await page.evaluate(() => barn.kept.done['barlow-home']), 7); assert.equal(await page.innerText('#after .big'), 'Next trip'); await page.tap('#after .plain:last-child'); await page.waitForFunction(() => window.sent); assert.match(await page.evaluate(() => window.sent), /^Left at the Barn, The drive home, Barlow County\n[^]*#barlow-home$/, 'there are six of them, so which one');
+  await page.tap('#after .big'); await page.waitForFunction(() => barn.car.inside.built?.id === 'lakes-1'); await page.context().close();
+}
+{ // With the twenty-four all done it's the drives home, and then there's nothing left. None of them counts towards the maps, or takes anything off them
+  const all = Object.assign({}, ...IDS.map(id => four(id))), page = await open('', having({ done: all, last: 'vesper-4' })); assert.equal(await tagged(page), 'barlow-home'); assert.equal(await page.locator('.map button').count(), 30); const top = await page.innerText('.lede'); assert.match(top, /every map driven/);
+  await earn(page, { 'barlow-home': 5, 'lakes-home': 7, 'ridge-home': 7, 'pickett-home': 7, 'percolator-home': 7 }); assert.equal(await tagged(page), 'vesper-home', 'one that’s never been driven, before one that could be driven better'); assert.equal(await page.locator('.map .driven').count(), 6); assert.equal(await page.innerText('.lede'), top);
+  await earn(page, { 'vesper-home': 7 }); assert.equal(await tagged(page), 'barlow-home'); await earn(page, { 'barlow-home': 7 }); assert.equal(await tagged(page), null); await page.context().close();
+}
+{ // A link to one opens it for somebody who hasn't got that far, and they're still where they were in the glovebox
+  const page = await open('#pickett-home', having({ done: { 'barlow-1': 7 } })); assert.equal(await page.evaluate(() => barn.car.inside.built.id), 'pickett-home'); await settled(page); await page.tap('#menu'); await page.locator('#page .list button').last().tap(); await page.waitForFunction(() => !document.getElementById('home').hidden);
+  assert.equal(await page.locator('[data-id$=-home]').count(), 0); assert.equal(await tagged(page), 'barlow-2'); await page.context().close();
 }
 
 // ---- The last few days ----
