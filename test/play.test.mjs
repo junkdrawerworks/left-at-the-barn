@@ -348,8 +348,8 @@ const LATE = { clock: 2000 }, WOKE = { woke: 1, woken: ['honk'] }, NOW = 'has la
   await page.evaluate(() => barn.go('barlow-2', true)); c = await card(page, { ...LATE, ...WOKE }); assert.deepEqual([c.head, c.stamps], ['You got there.', [NOT, NOT, NOW]], 'nothing from any other trip'); await page.tap('#after .plain'); c = await card(page, { ...LATE, uturns: 1 }); assert.deepEqual([c.head, c.stamps], ['Quietly done.', [NOT, NOW, WAS]], 'and two isn’t three');
   await page.evaluate(() => barn.go('any-0-again', true)); await card(page); await page.tap('#after .plain:not(:last-child)'); c = await card(page, LATE); assert.deepEqual(c.stamps, [NOT, NOW, NOW], 'nothing’s kept of any road'); await page.context().close();
 }
-{ // All three on one drive is said a different way each time, till they've all been said, and it's on one line on a phone
-  const page = await open('#barlow-1', having({ done: { 'barlow-1': 7 } })), heads = []; for (let i = 0; i < 5; i++) { heads.push((await card(page)).head); assert.equal(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('end-title')); return new Set([...r.getClientRects()].map(x => x.top)).size; }), 1, heads.at(-1)); await settled(page); await page.tap('#after .plain'); }
+{ // All three on one drive is said a different way each time, till they've all been said, and it's on one line on the narrowest phone, where a second would push the map's buttons off the map
+  const page = await open('#barlow-1', { ...having({ done: { 'barlow-1': 7 } }), viewport: { width: 320, height: 568 } }), heads = []; for (let i = 0; i < 5; i++) { heads.push((await card(page)).head); assert.equal(await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('end-title')); return new Set([...r.getClientRects()].map(x => x.top)).size; }), 1, heads.at(-1)); await settled(page); await page.tap('#after .plain'); }
   assert.deepEqual([...heads].sort(), await page.evaluate(async () => [...(await import('./js/lines.js')).LINES.perfect].sort())); await page.context().close();
 }
 { // It's the same for a day's trip

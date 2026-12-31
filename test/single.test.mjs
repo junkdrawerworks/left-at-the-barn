@@ -26,8 +26,8 @@ for (const how of ['src', 'srcdoc']) {
   await driveOn(g, 300); await settled(g); assert.equal((await at()).phase, 'end', how);
   // Nothing can be copied from in here, so what there is to share is shown, and all of it: the link's the last line.
   await f.getByText('Share').tap(); const t = f.locator('#page textarea'); assert.match(await t.inputValue(), /#barlow-1$/); assert.deepEqual(await t.evaluate(x => [x.scrollHeight <= x.clientHeight, x.clientHeight > 60]), [true, true], `${how}: the link is cut off`);
-  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); await f.getByText('Done').tap(); await f.getByText('Share').tap(); assert.equal(await t.evaluate(x => x.scrollHeight <= x.clientHeight), true, `${how}: the link is cut off at ${width}`); }
-  await f.getByText('Done').tap(); await wait(); assert.equal((await at()).phase, 'end', `${how}: still at the end`);
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 700 }); await f.getByRole('button', { name: 'Done' }).tap(); await f.getByText('Share').tap(); assert.equal(await t.evaluate(x => x.scrollHeight <= x.clientHeight), true, `${how}: the link is cut off at ${width}`); }
+  await f.getByRole('button', { name: 'Done' }).tap(); await wait(); assert.equal((await at()).phase, 'end', `${how}: still at the end`);
   await f.getByText('Next trip').tap(); await settled(g); assert.equal((await at()).id, 'barlow-2'); await f.locator('#menu').tap(); await f.getByText('Back to the glovebox').tap(); await wait(700); assert.equal((await at()).home, true, `${how}: the glovebox`);
   assert.equal(await f.locator('.map button').first().locator('.st.has').count(), 3, `${how}: stamps last as long as the page does`);
   await page.context().close();
