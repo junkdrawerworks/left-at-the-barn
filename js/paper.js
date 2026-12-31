@@ -61,7 +61,7 @@ export function describe(w, to, r, wear, from) {
     if (set.length < 3) for (const f of can.slice(can.indexOf(set.at(-1)) + 1)) if (goes(set, f)) sets.push([...set, f]);
   }
   if (!best) return null;
-  const said = best.set.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), towns = said.filter(f => f.kind === 'town').map(f => `the road from ${f.say}`), counted = said.some(f => f.kind === 'shape');
-  const parts = [...(towns.length ? [towns.length > 1 ? towns.join(' meets ') : `${towns[0]} comes in`] : []), ...said.filter(f => f.kind !== 'town').map(f => (!counted ? f.say : f.say.replace('of the roads', 'of them').replace('every road’s', 'they’re all')))];
+  const said = best.set.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), towns = said.filter(f => f.kind === 'town').map(f => f.say), counted = said.some(f => f.kind === 'shape');
+  const parts = [...(towns.length ? [towns.length > 2 ? `the roads from ${towns[0]}, ${towns[1]} and ${towns[2]} meet` : `the road from ${towns.join(' meets the road from ')}${towns.length > 1 ? '' : ' comes in'}`] : []), ...said.filter(f => f.kind !== 'town').map(f => (!counted ? f.say : f.say.replace('of the roads', 'of them').replace('every road’s', 'they’re all')))];
   return `${here.n.town ? 'the town ' : ''}where ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
 }

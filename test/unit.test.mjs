@@ -175,6 +175,8 @@ test('on a new Good luck road the note says how to find the place, and there’s
     const kind = b.where.match(/there’s an? (.+) on the corner/)?.[1], m = kind && w.marks.find(m => m.node === setup.to && !m.fresh && KINDS[m.kind].name === kind); if (m) assert.ok(clear(m.mx, m.my, 0.25), `${at}, and there’s no seeing it`);
   }
   assert.ok(two > told.length / 2, 'most take two things to go by, and the rest one or three');
+  // Once in a few thousand it takes three towns. And a town with a road that only goes round and back into it isn't where the road from there comes in.
+  for (const [seed, where] of [['reviewer0370', 'where the roads from Fennel, Burdock and Lantern meet'], ['reviewer0076', 'the town where the road from Marigold comes in']]) { const b = trip(randomSpec(seed, 2)); assert.equal(b.where, where); assert.deepEqual(reads(b.w, where).places, [b.setup.to], where); }
   const other = [...sets, ...days(NEWER, 60).map(daySpec), ...any(2, 60), ...Array.from({ length: 30 }, (_, i) => randomSpec('longroad' + i, 2)), ...fresh(0, 30), ...fresh(1, 30)].map(trip); assert.ok(other.every(b => b.where === null), 'everywhere else it’s circled, on the roads people have shared already too');
 });
 const spilt = ({ x, y, r, a }) => [x + Math.cos(a) * r * 0.86 - Math.sin(a) * 0.1, y + 0.96 * (Math.sin(a) * r * 0.86 + Math.cos(a) * 0.1)]; // where the coffee went, and not only the ring
