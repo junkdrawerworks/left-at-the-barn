@@ -8,6 +8,7 @@ import { makeWorld, ownMix, KINDS, ways, hears, other, norm, distances, inside }
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, NEWER, tripSpec, homeSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
+import { sinceThen, inWords } from '../js/paper.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -322,6 +323,25 @@ test('somebody who reads an old map right, and is told the way’s shut, can sti
     assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, `${b.id}: ${(t.clock - t.due).toFixed(1)} minutes late`); assert.ok(t.due - t.clock >= 1.5, `${b.id}: ${(t.due - t.clock).toFixed(1)} minutes to think in`);
   }
   assert.ok(met > old.length * 0.7, `${met} of ${old.length} come to a barrier`);
+});
+
+test('once they’re there, an old map’s put right with what had changed along the way they went, and nothing else’s given away', () => {
+  // `path` is the roads they took, and what they came to is worked out from that and not from where the wheels went.
+  const drove = (b, path) => { let n = b.setup.from; const went = []; for (const id of path) { const e = b.w.edges[id]; went.push(...(e.a === n ? e.pts : [...e.pts].reverse()).map(p => [...p])); n = other(e, n); } return went; }, count = { shut: 0, built: 0, gone: 0, fresh: 0, none: 0, kept: 0, short: 0 };
+  for (const b of old) for (const path of [b.par.path, surprised(b.w, b.setup).path, b.par.path.slice(0, 1)]) {
+    const { w } = b, came = []; let n = b.setup.from; for (const id of path) came.push(n = other(w.edges[id], n)); const got = sinceThen(w, drove(b, path)), ids = l => (l ?? []).map(m => m.id).sort((a, b) => a - b), saw = m => (m.node === undefined ? path.includes(m.edge) : came.includes(m.node));
+    assert.deepEqual(ids(got?.gone), ids(w.marks.filter(m => m.gone && saw(m))), `${b.id}: gone`); assert.deepEqual(ids(got?.fresh), ids(w.marks.filter(m => m.fresh && saw(m))), `${b.id}: new`);
+    const road = w.edges.find(e => e.unmapped && (came.includes(e.a) || came.includes(e.b))); assert.equal(got?.built ?? null, road?.pts ?? null, `${b.id}: the new road`);
+    const shut = w.edges.filter(e => e.closed), barred = shut.some(e => [e.a, e.b].some(n => came.includes(n) && w.nodes[n].arms.length > 2)); assert.equal(!!got?.shut.length, barred, `${b.id}: the road that’s shut`); // there's a barrier at the junction
+    for (const [x, y] of got?.shut ?? []) assert.ok(shut.some(e => e.pts.some((p, i) => i && Math.abs(Math.hypot(p[0] - x, p[1] - y) + Math.hypot(e.pts[i - 1][0] - x, e.pts[i - 1][1] - y) - Math.hypot(p[0] - e.pts[i - 1][0], p[1] - e.pts[i - 1][1])) < 0.01)), `${b.id}: the cross isn’t on it`);
+    if (!got) { count.none++; continue; } const said = inWords(w, got); assert.ok(said.length <= 88, said); if (/landmark/.test(said)) count.short++; else for (const m of [...got.gone, ...got.fresh]) assert.ok(said.includes(KINDS[m.kind].name.replace(/y$/, '')), said); assert.match(said, /^Since 1958: [^.]+\.$/);
+    count.shut += got.shut.length; count.built += !!got.built; count.gone += got.gone.length; count.fresh += got.fresh.length; count.kept += w.marks.filter(m => (m.gone || m.fresh) && !saw(m)).length;
+  }
+  for (const [k, n] of Object.entries(count)) assert.ok(n > 20, `${k}: ${n}`);
+  const said = [...[0, 1, 2, 3].map(i => tripSpec('pickett', i)), homeSpec('pickett')].map(trip).map(b => { const s = sinceThen(b.w, drove(b, b.par.path)); return s && inWords(b.w, s); });
+  assert.deepEqual(said, ['Since 1958: one road shut, one built, the radio mast’s gone, and there’s a giant cow.', 'Since 1958: one road shut, one built, the radio mast’s gone, and there’s a giant cow.', 'Since 1958: one road shut.', null, 'Since 1958: one road shut, the radio mast’s gone, and there’s a giant cow.']);
+  const w = { marks: [{ kind: 'church' }, { kind: 'church' }, { kind: 'diner' }, { kind: 'graves' }] }, say = (shut, built, gone, fresh) => inWords(w, { shut, built, gone: gone.map(kind => ({ kind })), fresh: fresh.map(kind => ({ kind })) });
+  assert.equal(say([1], [1], [], []), 'Since 1958: one road shut and one built.'); assert.equal(say([], [1], ['church'], []), 'Since 1958: one road built, and a church’s gone.'); assert.equal(say([1, 1], null, ['church', 'church'], ['orchard', 'silo']), 'Since 1958: two roads shut, two landmarks gone, and two new.'); assert.equal(say([], null, ['graves', 'diner'], []), 'Since 1958: the cemetery and the diner are gone.'); assert.equal(say([], null, ['church', 'church'], ['orchard']), 'Since 1958: two churches are gone, and there’s an orchard.');
 });
 
 // ---- One trip at a time ----

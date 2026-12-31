@@ -1,7 +1,7 @@
 // What the paper says, and what can still be read on it. On Good luck the place you're going isn't circled. The note says how to find it, the way a friend would:
 // "where the road from Ember comes in and there's a church on the corner". Only what's printed goes into that, there or not, and only what hasn't been torn off, rubbed
 // away or drowned in coffee. It has to fit one place and no other, however loosely it's read. If nothing does, the place is circled as usual.
-import { KINDS, other } from './world.js';
+import { KINDS, along, other } from './world.js';
 
 export const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
 export const folds = w => ({ x: [1 / 3, 2 / 3].map(t => (w.W + PAPER.l + PAPER.r) * t - PAPER.l), y: [(w.H + PAPER.t + PAPER.b) / 2 - PAPER.t] }); // two up the sheet, and one across
@@ -64,4 +64,27 @@ export function describe(w, to, r, wear, from) {
   const said = best.set.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), towns = said.filter(f => f.kind === 'town').map(f => f.say), counted = said.some(f => f.kind === 'shape');
   const parts = [...(towns.length ? [towns.length > 2 ? `the roads from ${towns[0]}, ${towns[1]} and ${towns[2]} meet` : `the road from ${towns.join(' meets the road from ')}${towns.length > 1 ? '' : ' comes in'}`] : []), ...said.filter(f => f.kind !== 'town').map(f => (!counted ? f.say : f.say.replace('of the roads', 'of them').replace('every road’s', 'they’re all')))];
   return `${here.n.town ? 'the town ' : ''}where ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]}`;
+}
+
+// ---- An old map, once you're there ----
+// What had changed since it was printed, as far as they saw for themselves: `track` is where they went, a point at a time. The other trips on the same map have
+// changes of their own to come across, so the ones they didn't go by aren't given away. It's null if there weren't any.
+export function sinceThen(w, track) {
+  const off = (x, y) => Math.min(...track.map((p, i) => { const [a, b] = i ? track[i - 1] : p, dx = p[0] - a, dy = p[1] - b, t = Math.max(0, Math.min(1, ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a - dx * t, y - b - dy * t); }));
+  const far = (n, [x, y]) => Math.hypot(w.nodes[n].x - x, w.nodes[n].y - y), came = n => { const i = track.findIndex(p => far(n, p) > 0.3); return i >= 0 && track.slice(i).some(p => far(n, p) < 0.2); }; // up to it, and not only away from it
+  const by = m => (m.node !== undefined ? came(m.node) : (p => off(p.x, p.y) < 0.06)(along(w.edges[m.edge], m.s))), real = n => w.nodes[n].arms.length !== 2, shut = [], done = new Set();
+  for (const e of w.edges) if (e.closed && !done.has(e)) { // shut all the way from one junction to the next is one road shut, however many bends there are in it
+    const run = [e]; done.add(e); let seen = false; for (const end of ['a', 'b']) for (let on = e, n = e[end]; ; n = other(on, n)) { if (real(n)) { seen ||= came(n); break; } on = w.edges[w.nodes[n].arms.find(a => a.edge !== on.id).edge]; if (done.has(on)) break; done.add(on); run[end === 'a' ? 'unshift' : 'push'](on); }
+    if (!seen) continue; let left = run.reduce((t, e) => t + e.len, 0) / 2, k = 0; while (left > run[k].len) left -= run[k++].len; const p = along(run[k], left); shut.push([p.x, p.y]); // it's crossed out halfway along
+  }
+  const road = w.edges.find(e => e.unmapped && [e.a, e.b].some(came)), gone = w.marks.filter(m => m.gone && by(m)), fresh = w.marks.filter(m => m.fresh && by(m));
+  return shut.length || road || gone.length || fresh.length ? { shut, built: road?.pts ?? null, gone, fresh } : null;
+}
+// And in words, for the card. If there's more than one of something on the map, it's one of them that's gone. Two lines is all there's room for, so if it won't go in that it's how many, and which they are is on the map.
+export function inWords(w, { shut, built, gone, fresh }) {
+  const many = kind => (/y$/.test(KINDS[kind].name) ? KINDS[kind].name.slice(0, -1) + 'ies' : KINDS[kind].name + (/ch$/.test(KINDS[kind].name) ? 'es' : 's')), list = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+  const names = (l, one) => [...new Set(l.map(m => m.kind))].map(k => { const n = l.filter(m => m.kind === k).length; return n > 1 ? `${NUMBER[n]} ${many(k)}` : one(k); }), lost = names(gone, k => (w.marks.filter(m => m.kind === k && !m.fresh).length > 1 ? a(k) : KINDS[k].the)), found = names(fresh, a);
+  const roads = [...(shut.length ? [`${NUMBER[shut.length]} road${shut.length > 1 ? 's' : ''} shut`] : []), ...(built ? [shut.length ? 'one built' : 'one road built'] : [])], say = (...parts) => `Since 1958: ${roads.length === 2 && !parts.length ? roads.join(' and ') : roads.length + parts.length > 1 ? `${[...roads, ...parts].slice(0, -1).join(', ')}, and ${[...roads, ...parts].at(-1)}` : [...roads, ...parts][0]}.`;
+  const full = say(...(lost.length ? [`${list(lost)}${gone.length > 1 ? ' are' : '’s'} gone`] : []), ...(found.length ? [`there’s ${list(found)}`] : [])); if (full.length <= 88) return full;
+  const some = (l, what) => `${NUMBER[l.length]} ${what}landmark${l.length > 1 ? 's' : ''}`; return say(...(gone.length ? [some(gone, '') + ' gone', ...(fresh.length ? [`${NUMBER[fresh.length]} new`] : [])] : [some(fresh, 'new ')]));
 }

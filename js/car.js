@@ -6,6 +6,7 @@ import { bearing, norm } from './world.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
+import { sinceThen, inWords } from './paper.js';
 import { STAMPS, stamp, bits, kept, keep } from './store.js';
 import * as sound from './sound.js';
 
@@ -43,7 +44,7 @@ function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet();
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
@@ -381,14 +382,17 @@ export function card() { // how it went
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, { mask, before, all } = got;
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : lost(trip)];
   const head = mask === 7 ? line(LINES.perfect) : all ? 'That’s all three now.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<p class="news" id="news"></p><h2 id="end-title" tabindex="-1" aria-describedby="news went"></h2><div class="book${got.best ? ' best' : ''}" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
-  $('news').textContent = built.news[s.time ? 0 : 1]; $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = !i && got.best ? `With ${some(left, 'minute')} to spare. Your best yet.` : why[i]; });
+  const since = built.old ? sinceThen(built.w, trip.track) : null; // it's somebody's old map, and it's worth putting right, as far as you can say
+  car.classList.toggle('amended', !!since);
+  $('end').innerHTML = `<p class="news" id="news"></p><h2 id="end-title" tabindex="-1" aria-describedby="news went${since ? ' amended' : ''}"></h2><div class="book${got.best ? ' best' : ''}" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div>${since ? '<p class="since" id="amended"></p>' : ''}<p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
+  $('news').textContent = built.news[s.time ? 0 : 1]; if (since) $('amended').textContent = inWords(built.w, since); $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = !i && got.best ? `With ${some(left, 'minute')} to spare. Your best yet.` : why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
-  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.circle = built.copy.circle; map.copy.penny = null;
+  map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.since = since; map.copy.circle = built.copy.circle; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); map.ink('best', 0.8); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();
   STAMPS.forEach((_, i) => { if (mask >> i & 1) setTimeout(() => { if (phase === 'end') sound.stamp(i); }, 350 + i * 320); }); if (mask === 7 || all) setTimeout(() => { if (phase === 'end') sound.chime(); }, 1500);
   on.card?.(built, mask, why); resize(); map.flat(); $('end-title').focus({ preventScroll: true });
   sound.pencil(0.5); map.ink('track', 1.3); if (bestShown) map.ink('best', 0.8); // your way goes on in pen, and then the good way in highlighter
+  if (since) { map.ink('since', 1); setTimeout(() => { if (phase === 'end') sound.pencil(0.6); }, bestShown ? 2100 : 1300); } // and what had changed in pencil
 }
 const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
 function showBest() {

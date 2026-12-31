@@ -1,6 +1,6 @@
 // The paper map: drawn as print on paper, then handled the way paper is. Drag it, pinch it, turn it round.
 import { along, dirOf, KINDS } from './world.js';
-import { drawIcon, shield } from './icons.js';
+import { drawIcon, shield, sketch } from './icons.js';
 import { rng } from './rng.js';
 import { PAPER, folds } from './paper.js';
 
@@ -30,7 +30,7 @@ export class PaperMap {
   // The county, and what's drawn on this copy of the map: the trip's circles, the reader's pencil and penny.
   show(world, copy) {
     this.dry(); this.w = world;
-    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, drawn: {}, see: [], ...copy };
+    this.copy = { title: '', edition: '1971', wear: null, circle: null, start: null, strokes: [], penny: null, xs: [], track: null, best: null, since: null, drawn: {}, see: [], ...copy };
     this.letter(); this.letGo(); this.view.rot = 0; this.lay('open');
   }
   letter() { // where all the writing goes, which depends on how wide it is, so it's done again when its lettering turns up late
@@ -298,6 +298,7 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
   c.lineCap = c.lineJoin = 'round';
   if (copy.track?.length > 1) { trace(c, part(copy.track, copy.drawn?.track)); c.strokeStyle = '#fffdf5'; c.lineWidth = 5.4 * u; c.stroke(); c.strokeStyle = C.blue; c.lineWidth = 3.2 * u; c.stroke(); }
   for (const s of [...copy.strokes, ...(stroke ? [stroke] : [])]) { trace(c, s); c.strokeStyle = 'rgba(61, 58, 68, .8)'; c.lineWidth = 2.3 * u; c.stroke(); }
+  if (copy.since) amend(c, w, copy.since, labels, u, copy.drawn?.since);
   if (copy.start) scrawl(c, w, copy.start, u, C.blue);
   if (copy.circle) scrawl(c, w, copy.circle, u, C.red);
   for (const x of copy.xs) {
@@ -358,6 +359,24 @@ export function rose(c, x, y, s) {
   c.strokeStyle = C.ink; c.lineWidth = 0.045; c.beginPath(); c.arc(0, 0, 0.62, 0, 7); c.fillStyle = 'rgba(248, 241, 221, .85)'; c.fill(); c.stroke();
   for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(0.17, -0.17); c.lineTo(0, 0); c.closePath(); c.fillStyle = i ? C.ink : C.hwy; c.fill(); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(-0.17, -0.17); c.lineTo(0, 0); c.closePath(); c.fillStyle = '#fffdf5'; c.fill(); c.beginPath(); c.moveTo(0, i ? -0.8 : -1); c.lineTo(0.17, -0.17); c.lineTo(0, 0); c.lineTo(-0.17, -0.17); c.closePath(); c.stroke(); c.restore(); }
   c.fillStyle = C.hwy; c.font = '900 0.62px Overpass, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('N', 0, -1.1);
+  c.restore();
+}
+// An old map, put right: a cross on a road that's shut, a dashed line where there's a new one, a landmark that's gone struck out and one that's gone up sketched in. They go on one after another, and `share` is how far it's got.
+function amend(c, w, { shut, built, gone, fresh }, labels, u, share = 1) {
+  const all = [...shut.map(p => ['cross', p]), ...(built ? [['road', built]] : []), ...gone.map(m => ['strike', m]), ...fresh.map(m => ['fresh', m])]; c.save();
+  all.forEach(([how, it], i) => {
+    const t = Math.min(1, share * all.length - i); if (t <= 0) return; c.strokeStyle = C.pencil; c.lineWidth = 2.5 * u;
+    const line = (...pts) => { for (const [color, w] of [['rgba(248, 241, 221, .8)', 5.5], [C.pencil, 2.5]]) { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); for (const [x, y, X, Y] of pts) { c.moveTo(x, y); c.lineTo(X, Y); } c.stroke(); } };
+    if (how === 'cross') { const [x, y] = it, s = 6.5 * u; line([x - s, y - s * 0.9, x + s * 0.9, y + s], [x + s, y - s, x - s, y + s * 0.8]); }
+    else if (how === 'strike') { const { mx: x, my: y } = it, s = 10 * u; line([x - s, y + s * 0.5, x + s, y - s * 0.7], [x - s * 0.8, y + s * 0.95, x + s * 1.05, y - s * 0.2]); }
+    else if (how === 'fresh') { c.globalAlpha = t; sketch(c, it.kind, it.mx, it.my, 18 * u); c.globalAlpha = 1; }
+    else {
+      trace(c, part(it, t)); c.setLineDash([6 * u, 5.5 * u]); c.lineWidth = 2.8 * u; c.stroke(); c.setLineDash([]); if (t < 1) return;
+      let best = null; const busy = [...labels, ...w.nodes, ...w.marks.map(m => ({ x: m.mx, y: m.my }))]; // where there's the most room to say so
+      for (const k of [0.3, 0.4, 0.5, 0.6, 0.7]) { const p = part(it, k), [x, y] = p.at(-1), [a, b] = p.at(-2), l = Math.hypot(x - a, y - b) || 1; for (const s of [-1, 1]) { const X = x - (y - b) / l * s * 15 * u, Y = y + (x - a) / l * s * 13 * u, room = Math.min(...busy.map(o => Math.hypot(o.x - X, o.y - Y))); if (!(best?.room >= room)) best = { room, X, Y }; } }
+      c.font = `${15 * u}px "Patrick Hand", cursive`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = 'rgba(248, 241, 221, .92)'; c.lineWidth = 3 * u; c.strokeText('new', best.X, best.Y); c.fillStyle = C.pencil; c.fillText('new', best.X, best.Y);
+    }
+  });
   c.restore();
 }
 function scrawl(c, w, o, u, color) { // a circle somebody drew in a hurry, and what it's for

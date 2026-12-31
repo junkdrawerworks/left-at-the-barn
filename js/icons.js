@@ -71,6 +71,11 @@ export function drawIcon(c, kind, x, y, size, rot = 0) {
   DRAW[kind](c);
   c.restore();
 }
+// The same thing in pencil: outlines, and shading where there'd be colour.
+export function sketch(c, kind, x, y, size) {
+  const grey = v => { const [r, g, b] = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)), dark = 1 - (r * 0.3 + g * 0.59 + b * 0.11) / 255; return `rgb(${[248, 241, 221].map((p, i) => Math.round(p + ([61, 58, 68][i] - p) * dark * 0.72)).join()})`; };
+  drawIcon(new Proxy(c, { get: (c, k) => (typeof c[k] === 'function' ? c[k].bind(c) : c[k]), set: (c, k, v) => { c[k] = k === 'fillStyle' ? grey(v) : k === 'strokeStyle' ? '#3d3a44' : v; return true; } }), kind, x, y, size);
+}
 // A highway's shield, with its number.
 export function shield(c, x, y, num, h, rot = 0) {
   c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(h / 20, h / 20);
