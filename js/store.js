@@ -1,12 +1,14 @@
-// What's kept on this device, and nowhere else: the stamps you've earned, the days you've driven, and your settings.
+// What's kept on this device, and nowhere else: the stamps you've earned, the most minutes you've had to spare earning all three on a trip (`best`), the days you've
+// driven, and your settings.
 const KEY = 'left-at-the-barn.v1';
-const blank = () => ({ done: {}, days: {}, sound: true, relaxed: false, honked: false, last: null, drove: 0 });
+const blank = () => ({ done: {}, days: {}, best: {}, sound: true, relaxed: false, honked: false, last: null, drove: 0 });
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 function read() {
   const s = blank();
   try {
     const was = JSON.parse(localStorage.getItem(KEY)); if (!isObj(was)) return s;
     for (const k of ['done', 'days']) if (isObj(was[k])) for (const [id, v] of Object.entries(was[k])) if (Number.isInteger(v) && v >= 0 && v < 8) s[k][id] = v;
+    if (isObj(was.best)) for (const [id, v] of Object.entries(was.best)) if (Number.isInteger(v) && v >= 0 && v < 1440) s.best[id] = v;
     for (const k of ['sound', 'relaxed', 'honked']) if (typeof was[k] === 'boolean') s[k] = was[k];
     if (typeof was.last === 'string') s.last = was.last;
     if (Number.isInteger(was.drove) && was.drove > 0) s.drove = was.drove;
@@ -14,15 +16,16 @@ function read() {
   return s;
 }
 export const kept = read();
-function merge({ done = {}, days = {}, drove = 0 }) { // the stamps from both, so nothing earned is ever lost
+function merge({ done = {}, days = {}, best = {}, drove = 0 }) { // the stamps from both, so nothing earned is ever lost
   for (const [to, from] of [[kept.done, done], [kept.days, days]]) for (const id in from) to[id] = (to[id] ?? 0) | from[id];
+  for (const id in best) kept.best[id] = Math.max(kept.best[id] ?? 0, best[id]);
   kept.drove = Math.max(kept.drove, drove);
 }
 export const takeIn = () => merge(read()); // whatever another tab has earned since
 let held = true;
 export const keeping = () => held; // false when the last write didn't take: it's full, or not allowed
-export function keep({ done, days, drove, ...rest }) {
-  takeIn(); merge({ done, days, drove }); Object.assign(kept, rest);
+export function keep({ done, days, best, drove, ...rest }) {
+  takeIn(); merge({ done, days, best, drove }); Object.assign(kept, rest);
   try { localStorage.setItem(KEY, JSON.stringify(kept)); held = true; } catch { held = false; }
 }
 

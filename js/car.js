@@ -354,9 +354,9 @@ const TALL = new Set(['church', 'pump', 'lookout', 'mast', 'light']);
 const ease = k => { k = Math.min(1, k); return k * k * (3 - 2 * k); };
 function arrived() {
   phase = 'there'; there = 0; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
-  const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7 }; // the ones it had already, and whether that's the set
+  const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7, best: mask === 7 && !trip.gentle && trip.spare > kept.best[built.id] }; // the ones it had already, whether that's the set, and whether there's never been as long to spare
   const w = built.w, p = trip.pose(), m = !w.nodes[trip.to].town && w.marks.find(m => m.node === trip.to && !m.gone && !m.fresh), off = m ? norm(bearing(m.x * M - p.x, m.y * M - p.y) - p.h) : 0; aside = m ? off - (TALL.has(m.kind) ? 18 : 12) * (Math.sign(off) || 1) : 0; // a little to one side, and more for something with a top to it, which the mirror would be over
-  on.arrived?.(built, mask);
+  on.arrived?.(built, mask, trip.gentle ? null : trip.spare);
 }
 export const looking = () => inCar() && phase === 'there';
 export function card() { // how it went
@@ -365,8 +365,8 @@ export function card() { // how it went
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, { mask, before, all } = got;
   const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : lost(trip)];
   const head = mask === 7 ? line(LINES.perfect) : all ? 'That’s all three now.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
-  $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
-  $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = why[i]; });
+  $('end').innerHTML = `<h2 id="end-title" tabindex="-1" aria-describedby="went"></h2><div class="book${got.best ? ' best' : ''}" id="went">${STAMPS.map((x, i) => `<div class="${mask >> i & 1 ? 'has' : before >> i & 1 ? 'before' : ''}" style="--at:${0.35 + i * 0.32}s">${stamp(i, (mask | before) >> i & 1)}<span></span>${(before & ~mask) >> i & 1 ? '<i class="unseen">(earned before)</i>' : ''}</div>`).join('')}</div><p class="key" tabindex="-1"><span><i></i>${yours()}</span><button type="button" id="best">Show a good way</button></p>`;
+  $('end-title').textContent = head; [...$('end').querySelectorAll('.book span')].forEach((x, i) => { x.textContent = !i && got.best ? `With ${some(left, 'minute')} to spare. Your best yet.` : why[i]; });
   $('end').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = false;
   map.finish(24); map.letGo(); map.copy.track = trip.track; map.copy.circle = built.copy.circle; map.copy.penny = null;
   $('best').addEventListener('click', () => { showBest(); map.ink('best', 0.8); $('end').querySelector('.key').focus({ preventScroll: true }); }); if (mask === 7) showBest();

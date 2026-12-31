@@ -373,6 +373,10 @@ test('no hurry: the clock waits, and nobody honks', () => {
   const { t } = start({ relaxed: true }); until(t, t => t.waited > 1); const clock = t.clock, nap = t.nap; for (let i = 0; i < 30 * 60; i++) t.tick(1 / 30);
   assert.equal(t.clock, clock); assert.equal(t.nap, nap); assert.equal(t.call, null); assert.ok(!t.take().some(e => e.type === 'honk'));
 });
+test('a drive with No hurry on for any of it is known for one, and having it on while you’re parked isn’t', () => {
+  const run = (when, relaxed = false) => { const { t } = start({ relaxed }); if (when === 'parked') t.relaxed = !relaxed; t.go(); for (let i = 0; i < 300; i++) { if (when === 'on the way' && (i === 150 || i === 160)) t.relaxed = !t.relaxed; t.tick(1 / 30); } if (when === 'once there') { t.state = 'arrived'; t.relaxed = true; t.tick(1 / 30); } return t.gentle; };
+  assert.deepEqual([run(), run('', true), run('parked', true), run('on the way'), run('once there')], [false, true, false, true, false]);
+});
 test('with no hurry, somebody who goes Easy the whole way can still have all three stamps, and without it nothing’s any different', () => {
   const easy = (b, relaxed) => { const t = new Trip(b.w, { ...b.setup, relaxed }); t.setPace('easy'); t.go(); until(t, t => { if (t.ready && !t.call && t.node !== t.to) t.say(follow(b, t)); return t.state === 'arrived'; }, 900); return t; };
   let late = 0; for (const b of [...sets, ...days('2026-12-29', 28).map(daySpec), ...any(2, 20)].map(trip)) {

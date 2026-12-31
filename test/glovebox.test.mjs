@@ -67,5 +67,24 @@ const days = page => page.evaluate(() => (document.getElementById('days').hidden
   await page.clock.setSystemTime(new Date('2026-12-30T00:01:00Z')); await page.evaluate(() => { dispatchEvent(new Event('focus')); }); await page.waitForTimeout(100); assert.deepEqual(await days(page), ['Tue -']); assert.equal(await where(), was); await page.context().close();
 }
 
+// ---- Your best time ----
+{ // The most there's been to spare on a drive that earned all three. The card says so when there was a number to beat, and it's by the stamps in the glovebox. A save from before then loads as it was
+  const page = await open('#barlow-1', having({ done: { 'barlow-1': 7, 'barlow-2': 7 }, days: { '2026-12-30': 3 }, best: { 'barlow-3': -4, 'barlow-4': 'x', 'lakes-1': 2.5 } })), kept = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), KEY), best = async () => (await kept()).best, said = () => page.innerText('#end .book span');
+  assert.deepEqual(await page.evaluate(() => { const { done, days, best } = barn.kept; return { done, days, best }; }), { done: { 'barlow-1': 7, 'barlow-2': 7 }, days: { '2026-12-30': 3 }, best: {} });
+  const drive = async (ahead, how = {}) => { await settled(page); await page.evaluate(([ahead, how]) => { const { car } = barn; if (how.gentle) { barn.kept.relaxed = true; car.setRelaxed(); } car.setOff(); car.inside.stop(); const t = car.inside.trip; t.clock -= ahead; car.tick(1 / 30); if (how.gentle) { barn.kept.relaxed = false; car.setRelaxed(); } if (how.turned) t.uturns = 1; }, [ahead, how]); await driveOn(page, 600); const s = await said(), spare = await page.evaluate(() => barn.car.inside.trip.spare); return [s, spare]; }, again = () => page.evaluate(() => barn.car.again());
+  let [s, n] = await drive(0); assert.equal(s, `On time, with ${n} minutes to spare`, 'nobody knows how they did before'); assert.deepEqual(await best(), { 'barlow-1': n }); const first = n;
+  await again(); [s, n] = await drive(5); assert.equal(n, first + 5); assert.equal(s, `With ${n} minutes to spare. Your best yet.`); assert.deepEqual(await best(), { 'barlow-1': n });
+  await page.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; }); await settled(page); await page.tap('#after .plain:last-child'); await page.waitForFunction(() => window.sent); assert.match(await page.evaluate(() => window.sent), new RegExp(`On time, with ${n} minutes to spare\\n`), 'what’s sent is how it went');
+  for (const [what, ahead, how] of [['no better', 5, {}], ['not as good', 2, {}], ['lost on the way', 9, { turned: true }], ['with No hurry on for a bit of it', 9, { gentle: true }]]) { await again(); const [s] = await drive(ahead, how); assert.match(s, /^On time, with \d+ minutes to spare$/, what); assert.deepEqual(await best(), { 'barlow-1': n }, what); }
+  for (const id of ['day-2026-12-30', 'any-0-twelveletter']) { await page.evaluate(id => barn.go(id, true), id); await drive(3); assert.deepEqual(await best(), { 'barlow-1': n }, id); }
+  // Another tab did better on one and worse on the other, and neither loses anything
+  await page.evaluate(([k, n]) => { const s = JSON.parse(localStorage.getItem(k)); s.best = { 'barlow-1': n - 1, 'barlow-2': 0, 'ridge-1': 21 }; localStorage.setItem(k, JSON.stringify(s)); }, [KEY, n]); await page.evaluate(() => barn.go('barlow-3', true)); assert.deepEqual(await best(), { 'barlow-1': n, 'barlow-2': 0, 'ridge-1': 21 });
+  await page.reload(); await page.waitForFunction(() => window.barn); await page.tap('#menu'); await page.locator('#page .list button').last().tap(); await page.waitForFunction(() => !document.getElementById('home').hidden); assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.map .best')].map(b => `${b.parentNode.dataset.id} ${b.querySelector('small').innerText}`)), [`barlow-1 ${n} min early`, 'barlow-2 just in time', 'ridge-1 21 min early']); assert.equal(await page.getByRole('button', { name: `You have the rings On time, Nobody woke, Never lost ${n} min early`, exact: true }).count(), 1);
+  await page.context().close();
+}
+{ // It's no wider than the stamps and the line's no taller for it, so the names have the room they had
+  for (const width of [320, 390, 1280]) { const size = async best => { const page = await open('', having({ done: Object.assign({}, ...IDS.map(id => four(id))), best }, { viewport: { width, height: 800 } })), out = await page.evaluate(() => [...document.querySelectorAll('.map button')].map(b => [b.dataset.id, b.getBoundingClientRect().height, b.firstElementChild.getBoundingClientRect().width].join())); await page.context().close(); return out; }; assert.deepEqual(await size(Object.fromEntries(IDS.flatMap(id => ['1', '2', '3', '4', 'home'].map(i => [`${id}-${i}`, 28])))), await size({}), `at ${width}`); }
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems along the way');
 await done();

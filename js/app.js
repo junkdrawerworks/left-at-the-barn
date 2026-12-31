@@ -64,7 +64,7 @@ function home() {
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
     const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971'), ...(driven(m) ? [el('b', 'driven', 'Driven')] : [])); inner.append(el('p', '', driven(m) ? m.driven : m.blurb));
-    [...m.trips, ...(driven(m) ? [homeSpec(m.id)] : [])].forEach((x, i) => { const id = x.id ?? `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
+    [...m.trips, ...(driven(m) ? [homeSpec(m.id)] : [])].forEach((x, i) => { const id = x.id ?? `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ const best = kept.best[id], got = row(kept.done[id] ?? 0); b.insertAdjacentHTML('beforeend', best === undefined ? got : `<span class="best">${got}<small>${best ? best + ' min early' : 'just in time'}</small></span>`); inner.append(b); }); // it's no wider than the stamps are, so the names have as much room as ever
     card.append(cover, inner); box.append(card);
   }
   const L = $('levels'); L.replaceChildren();
@@ -261,8 +261,8 @@ addEventListener('resize', () => { car.resize(); if (!$('home').hidden) heroStar
 // ---- The end of a trip ----
 const dayOf = b => (b.id.startsWith('day-') ? b.id.slice(4) : null);
 car.setHandlers({
-  arrived(b, mask) { // the moment they pull up
-    const day = dayOf(b); if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(b.id.startsWith('any-') ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask } }) });
+  arrived(b, mask, spare) { // the moment they pull up, with this long to spare, or null if No hurry was on for any of it
+    const day = dayOf(b); if (day) keep({ drove: kept.drove + 1, days: { ...kept.days, [day]: (kept.days[day] ?? 0) | mask } }); else keep({ drove: kept.drove + 1, ...(b.id.startsWith('any-') ? {} : { done: { ...kept.done, [b.id]: (kept.done[b.id] ?? 0) | mask }, ...(mask === 7 && spare !== null && { best: { [b.id]: spare } }) }) });
   },
   card(b, mask, why) { // and the buttons that come with the card, by what's kept now
     const day = dayOf(b), any = b.id.match(/^any-(\d)/);
