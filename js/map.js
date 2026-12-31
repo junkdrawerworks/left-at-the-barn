@@ -335,10 +335,12 @@ function ridge(c, w, u) { // little hills along the side the mountains are on, t
     PRINT.hill(c, x, y, s, u);
   }
 }
+// Which square of the map a place is in, by the letters and numbers `frame` prints round the edge: B5.
+export const square = (w, { x, y }) => String.fromCharCode(65 + Math.floor(x / w.W * w.cols)) + (Math.floor(y / w.H * w.rows) + 1);
 function frame(c, w, copy, u, px) {
   c.strokeStyle = C.ink; c.lineWidth = 1.4 * u; c.strokeRect(0, 0, w.W, w.H);
   c.lineWidth = 0.7 * u; c.strokeRect(-0.07, -0.07, w.W + 0.14, w.H + 0.14);
-  // The margin's letters and numbers, for finding a town from the index.
+  // The margin's letters and numbers, for finding a town from the index at the foot of the key.
   const nx = w.cols, ny = w.rows; c.fillStyle = C.ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 0.24px Overpass, sans-serif';
   for (let i = 0; i < nx; i++) for (const y of [-0.24, w.H + 0.25]) c.fillText(String.fromCharCode(65 + i), w.W * (i + 0.5) / nx, y);
   for (let j = 0; j < ny; j++) for (const x of [-0.24, w.W + 0.24]) c.fillText(j + 1, x, w.H * (j + 0.5) / ny);

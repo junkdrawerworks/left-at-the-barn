@@ -125,6 +125,18 @@ for (const [what, act, size] of [
   await page.context().close();
 }
 
+{ // At the foot of it is the index: every town there is, in order, with the square it's in by the letters and numbers printed round that map. Nothing else that can be on a map is given away
+  const page = await open('', { ...PHONE, at: '2027-01-08T10:00:00Z', timezoneId: 'UTC', extra: () => { window.edge = {}; const print = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { if (/^[A-H1-8]$/.test(s) && / 0\.24px/.test(this.font)) edge[s] = [x, y]; return print.call(this, s, x, y); }; } });
+  for (const id of ['barlow-1', 'lakes-1', 'ridge-3', 'pickett-2', 'percolator-1', 'vesper-1', 'vesper-4', 'day-2027-01-07', 'any-2-twelveletter']) {
+    const { index, want, off } = await page.evaluate(async id => {
+      window.edge = {}; barn.go(id, true); const { w } = barn.car.inside.built, near = (list, at, i) => list.sort((a, b) => Math.abs(edge[a][i] - at) - Math.abs(edge[b][i] - at))[0], marks = Object.keys(edge); barn.car.inside.map.draw(); dispatchEvent(new KeyboardEvent('keydown', { key: 'k' })); await new Promise(r => setTimeout(r, 50));
+      const index = [...document.querySelectorAll('#page .towns div')].map(d => d.innerText.trim().split(/\s*\n\s*/).join(' ')), out = [...document.querySelectorAll('.towns div')].filter(d => d.scrollWidth > d.clientWidth + 1 || d.getBoundingClientRect().height > 40).map(d => d.innerText);
+      const want = w.nodes.filter(n => n.town).map(n => `${n.town.name} ${near(marks.filter(m => m > '9'), n.x, 0)}${near(marks.filter(m => m < '9'), n.y, 1)}`).sort(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); while (history.state.sheet) await new Promise(r => setTimeout(r, 20)); return { index, want, off: out };
+    }, id); assert.ok(index.length > 3, id); assert.deepEqual(index, want, id); assert.deepEqual(off, [], id); if (id === 'vesper-1') assert.ok(index.includes('Mercy B5') && index.includes('Sorrel D3'));
+  }
+  await page.context().close();
+}
+
 // ---- The lettering ----
 const print = page => page.evaluate(() => document.getElementById('map').toDataURL()), again = page => page.evaluate(() => { const { map } = barn.car.inside; map.show(map.w, map.copy); });
 { // The first map out of the glovebox is lettered like all the rest

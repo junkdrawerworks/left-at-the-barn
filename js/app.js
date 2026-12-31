@@ -5,7 +5,7 @@ import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld, KINDS } from './world.js';
 import { drawIcon } from './icons.js';
-import { PRINT } from './map.js';
+import { PRINT, square } from './map.js';
 import { guardEdges } from './edge-guard.js';
 import * as car from './car.js';
 import * as sound from './sound.js';
@@ -201,7 +201,9 @@ function mapKey() {
     cell('Town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 2, u); }); cell('Big town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 3, u); });
     cell('Woods', x => PRINT.woods(x, round(13, 1.25))); cell('Mountains', x => { for (const [a, b, s] of [[14, 12, 8], [28, 13, 7], [20, 24, 8]]) PRINT.hill(x, a, b, s, u); });
     for (const [k, v] of Object.entries(KINDS)) cell(v.name, x => drawIcon(x, k, 20, 17, 27));
-    const l = el('div', 'list'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, l);
+    // And the index, the way it's printed on the back of a road map. It's off the press and not off this copy, so a town that's under the coffee is still in it.
+    const { w } = car.inside.built, t = el('dl', 'towns'); for (const n of w.nodes.filter(n => n.town).sort((a, b) => a.town.name.localeCompare(b.town.name, 'en'))) { const d = el('div'); d.append(el('dt', '', n.town.name), el('dd', '', square(w, n))); t.append(d); }
+    const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), t, l);
   });
 }
 function soundOn(tapped = true) { sound.setSound(kept.sound); if (tapped) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
