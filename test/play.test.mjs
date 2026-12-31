@@ -464,7 +464,18 @@ for (const [day, title, end, days] of [['2027-02-10', 'Today’s trip', 'Next tr
   const all = []; for (const id of ['lakes-1', 'ridge-3', 'vesper-3', 'pickett-3', 'percolator-3', 'any-2-chatty2abcde']) for (const how of ['early', 'asked']) { const said = await drive(id, how, false); assert.ok(said.length < 3, `${id}: ${said.length} in one trip`); assert.equal(new Set(said.map(s => s.road)).size, said.length, id); all.push(...said); }
   assert.ok(all.length > 5, `${all.length} in twelve drives`); assert.ok(!all.some(s => s.text === 'Cows.')); for (const s of all) { assert.ok(s.hush > 21 && !s.asked && s.soon > 4.9 && s.end > 110 && s.past > 44 && !s.gravel && s.nap > 40 && s.v > 5, JSON.stringify(s)); assert.doesNotMatch(s.text, /left|right|north|south|east|west|town|road|barn|church|sign|route|lost|late/i); }
   // If there are cows to look at, it's cows, and once is enough
-  const cows = await drive('ridge-3', 'early', true); assert.equal(cows.length, 2); assert.deepEqual(cows.map(s => s.text === 'Cows.'), [true, false]); await page.context().close();
+  const cows = await drive('ridge-3', 'early', true); assert.equal(cows.length, 2); assert.deepEqual(cows.map(s => s.text === 'Cows.'), [true, false]);
+  // Nor is there any more of it for somebody who's all over the county at Easy, and turns round to go back down the road they were spoken to on
+  for (const id of ['percolator-3', 'vesper-3', 'ridge-3']) {
+    const said = await page.evaluate(async id => {
+      const { LINES } = await import('./js/lines.js'), { car } = barn; barn.go(id, true); car.setOff(); car.pace('easy'); const I = car.inside, t = I.trip, { w } = I.built, said = [], b = document.getElementById('bubble'); I.stop(); let n = 0, back = null;
+      for (let k = 0; k < 30 * 900 && I.phase === 'drive'; k++) {
+        if (t.ready && !t.call) { const o = t.open(), on = Object.keys(o).filter(x => { const e = w.edges[o[x]]; return (e.a === t.node ? e.b : e.a) !== t.to; }); car.call(on[n++ % on.length] ?? Object.keys(o)[0]); }
+        if (back === t.e.id && t.left < 60 && t.canTurn()) { back = null; car.round(); } const up = !b.hidden; car.tick(1 / 30); if (!up && !b.hidden && [...LINES.chat, ...LINES.cows].includes(b.textContent)) { said.push(t.e.id); back = t.e.id; }
+      } return [said, t.t, back];
+    }, id); assert.ok(said[1] > 300 && said[2] === null, `${id}: ${said}`); assert.equal(said[0].length, 2, id); assert.notEqual(said[0][0], said[0][1], id);
+  }
+  await page.context().close();
 }
 { // What's shared is what the card said, and nothing about the way: no towns, no roads, no turns, no miles
   const page = await open('#day-2027-02-10', { ...having({ days: { '2027-02-10': 6 } }), at: '2027-02-10T10:00:00Z', timezoneId: 'UTC' }); await page.evaluate(() => { navigator.share = async d => { window.sent = d.text; }; navigator.clipboard.writeText = async t => { window.sent = t; }; });
