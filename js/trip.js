@@ -209,6 +209,7 @@ export class Trip {
     return at(this.e, this.dir, s);
   }
   headingAt(u) { const a = this.spot(u - 5), b = this.spot(u + 5); return bearing(b[0] - a[0], b[1] - a[1]); }
+  poseAt(left) { const s = this.s; this.s = this.e.len - left / M; const p = this.pose(0); this.s = s; return p; } // and where it'll be with that many metres of this road left
   get swing() { const t = this.spin; return 180 * t * t * (3 - 2 * t); } // turning round, how many degrees there are to go: to the left, across the road, where there's room
   pose(swing = this.swing) { // metres, and degrees from north. Corners are rounded by averaging a car's length or two of road.
     let x = 0, y = 0, fx = 0, fy = 0, k = 0;

@@ -17,17 +17,17 @@ export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep). `driven` is what its card says, in place of `blurb`, once they all have
-// their three stamps. `news` is what the card opens with: how the errand went, on time and late. `fireworks` go up if you're on time. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
+// their three stamps. `board` is what somebody's painted on a board just before you get there, a line at a time (there isn't one at home), and `news` is what the card opens with: how the errand went, on time and late. `fireworks` go up if you're on time. `home` is the drive home that turns up then: most of one of the four the other way round, later on, with somebody else in the back.
 export const MAPS = [
   {
     id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.', driven: 'All twelve. You could do it without the map now.',
     world: { seed: 'barlow', cols: 4, rows: 4, routes: 2, towns: 5, gravel: 0.2, woods: 3, put: { 1: 'church', 14: 'barn' } },
     all: { signs: 2, look: 'clear', mark: true, sleeper: 'baby', due: 15 * 60 },
     trips: [
-      { title: 'You have the rings', note: 'The wedding can’t start without them.', circle: 'wedding', from: 14, first: 13, to: 1, news: ['They’re all out on the steps. Go.', 'They’ve sung both hymns twice.'] },
-      { title: 'The yard sale', note: 'There’s a canoe, and it’s forty dollars.', circle: 'canoe!', from: 11, first: 14, to: 8, due: 14 * 60, news: ['It’s still there. It’s green.', 'Somebody’s carrying a canoe. It isn’t us.'] },
-      { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15, news: ['It’s on the sill. Mind, it’s hot.', 'One slice left, and they’re all looking at it.'] },
-      { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60, news: ['They made do with curtain rings. They’ll swap.', 'They’ve cut the cake, and you’ve still got the rings.'] },
+      { title: 'You have the rings', note: 'The wedding can’t start without them.', circle: 'wedding', from: 14, first: 13, to: 1, board: 'WEDDING|AT 3', news: ['They’re all out on the steps. Go.', 'They’ve sung both hymns twice.'] },
+      { title: 'The yard sale', note: 'There’s a canoe, and it’s forty dollars.', circle: 'canoe!', from: 11, first: 14, to: 8, due: 14 * 60, board: 'CANOE $40', news: ['It’s still there. It’s green.', 'Somebody’s carrying a canoe. It isn’t us.'] },
+      { title: 'A pie in Eastwick', note: 'It comes out of the oven at a quarter past.', circle: 'pie', from: 2, first: 5, to: 13, due: 16 * 60 + 15, board: 'PIE', news: ['It’s on the sill. Mind, it’s hot.', 'One slice left, and they’re all looking at it.'] },
+      { title: 'You nodded off', note: 'Only for a minute. The rings are still in your pocket.', circle: 'party', from: 4, first: 19, to: 1, nod: true, due: 18 * 60, board: 'JUST|MARRIED', news: ['They made do with curtain rings. They’ll swap.', 'They’ve cut the cake, and you’ve still got the rings.'] },
     ],
     home: { title: 'The drive home', note: 'The dog caught the bouquet. Nobody’s had the heart to take it off him.', circle: 'home', from: 1, first: 0, to: 7, look: 'gold', sleeper: 'dog', due: 19 * 60 + 15, news: ['Home. He’s carried the bouquet in himself.', 'Home. He’s eaten most of the bouquet.'] },
   },
@@ -36,10 +36,10 @@ export const MAPS = [
     world: { seed: 'lakes', cols: 4, rows: 5, lake: 2, routes: 2, towns: 6, gravel: 0.2, ridge: 3, put: { 11: 'school' } },
     all: { signs: 2, look: 'rain', sleeper: 'dog', due: 11 * 60 },
     trips: [
-      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'fish fry', from: 9, first: 9, to: 7, news: ['Five bags and a puddle. They’re delighted.', 'Six bags of water. They were very nice about it.'] },
-      { title: 'Late for your own talk', note: 'You’re the guest speaker. The subject is maps.', circle: 'your talk', from: 14, first: 14, to: 2, due: 10 * 60, news: ['It’s a full house. That’s both rows.', 'They’ve started without you. It’s going very well.'] },
-      { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60, news: ['It’s yours. It’s upstairs.', 'Somebody moved it.'] },
-      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60, news: ['It’s full of rain, and it isn’t leaking. Sold.', 'It’s gone, to a man who’d brought a trailer.'] },
+      { title: 'The ice for Hominy', note: 'Six bags of it, in the trunk, melting.', circle: 'fish fry', from: 9, first: 9, to: 7, board: 'FISH FRY', news: ['Five bags and a puddle. They’re delighted.', 'Six bags of water. They were very nice about it.'] },
+      { title: 'Late for your own talk', note: 'You’re the guest speaker. The subject is maps.', circle: 'your talk', from: 14, first: 14, to: 2, due: 10 * 60, board: 'MAPS!|10 AM', news: ['It’s a full house. That’s both rows.', 'They’ve started without you. It’s going very well.'] },
+      { title: 'A piano in Thimble', note: 'It’s free if you can move it.', circle: 'piano', from: 4, first: 6, to: 12, signs: 1, due: 13 * 60, board: 'FREE PIANO', news: ['It’s yours. It’s upstairs.', 'Somebody moved it.'] },
+      { title: 'Rained to sleep', note: 'The wipers did it. The boat’s still for sale.', circle: 'boat', from: 5, first: 3, to: 14, signs: 1, nod: true, due: 16 * 60, board: 'BOAT|4 SALE', news: ['It’s full of rain, and it isn’t leaking. Sold.', 'It’s gone, to a man who’d brought a trailer.'] },
     ],
     home: { title: 'The drive home', note: 'You bought the boat. It stopped raining the minute you’d paid.', circle: 'home', from: 14, first: 24, to: 4, signs: 1, look: 'gold', sleeper: 'baby', due: 18 * 60 + 30, news: ['Home. Now, where do you keep a boat?', 'Home late, with a boat. You can explain it.'] },
   },
@@ -48,10 +48,10 @@ export const MAPS = [
     world: { seed: 'ridge', cols: 5, rows: 4, gravel: 0.32, woods: 8, ridge: 0, towns: 5, put: { 3: 'orchard', 14: 'lookout', 11: 'barn' } },
     all: { signs: 1, look: 'fog', sleeper: 'cat', due: 10 * 60 },
     trips: [
-      { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60, news: ['He’s let a basket down on a rope. Send it up.', 'He’s let a basket down, with a note in it: “Lunch?”'] },
-      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 5, first: 9, to: 1, news: ['There are five, all in one boot. Pick one.', 'They’ve all gone. Would you like a rabbit?'] },
-      { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60, news: ['He’s open. He says take two.', 'Shut. He felt like it.'] },
-      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60, news: ['The key’s under the mat. We’ve even found the mat.', 'The stove’s gone out. It’s colder in than out.'] },
+      { title: 'Lunch for the lookout', note: 'He’s been up there since Tuesday.', circle: 'sandwiches', from: 3, first: 6, to: 14, due: 12 * 60, board: 'LOOK UP', news: ['He’s let a basket down on a rope. Send it up.', 'He’s let a basket down, with a note in it: “Lunch?”'] },
+      { title: 'Somebody’s kittens', note: 'The cat in the back doesn’t know yet.', circle: 'kittens', from: 5, first: 9, to: 1, board: 'KITTENS', news: ['There are five, all in one boot. Pick one.', 'They’ve all gone. Would you like a rabbit?'] },
+      { title: 'The honey man', note: 'He shuts when he feels like it. Four, usually.', circle: 'honey', from: 10, first: 15, to: 3, due: 16 * 60, board: 'HONEY', news: ['He’s open. He says take two.', 'Shut. He felt like it.'] },
+      { title: 'Where did the road go', note: 'You shut your eyes in fog. It’s still fog.', circle: 'cabin', from: 4, first: 7, to: 2, nod: true, due: 17 * 60, board: 'CABINS', news: ['The key’s under the mat. We’ve even found the mat.', 'The stove’s gone out. It’s colder in than out.'] },
     ],
     home: { title: 'The drive home', note: 'The fog’s lifted. The dog had most of the lunch.', circle: 'home', from: 14, first: 14, to: 3, look: 'gold', sleeper: 'dog', due: 18 * 60 + 45, news: ['Home. He’d like his supper now.', 'Home. He says nobody’s fed him.'] },
   },
@@ -60,9 +60,9 @@ export const MAPS = [
     world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
     all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
-      { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7, news: ['They all told him he hasn’t changed. He has.', 'He missed the speeches. He says that’s how to do it.'] },
+      { title: 'The class of ’38', note: 'Grandpa’s reunion is at the grain elevator. Don’t ask.', circle: 'reunion', from: 19, first: 20, to: 7, board: 'CLASS|OF ’38', news: ['They all told him he hasn’t changed. He has.', 'He missed the speeches. He says that’s how to do it.'] },
       { title: 'His old house', note: 'He wants to see if the tree’s still there.', circle: 'the house', from: 6, first: 3, to: 13, due: 17 * 60, news: ['The tree’s still there. He’d like a minute.', 'The tree’s still there. It’s used to waiting.'] },
-      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30, news: ['He was right about the meatloaf. He’ll mention it.', 'They’re out of meatloaf. He’s gone very quiet.'] },
+      { title: 'The good diner', note: 'Grandpa says the meatloaf’s worth the drive.', circle: 'supper', from: 6, first: 8, to: 9, due: 18 * 60 + 30, board: 'MEATLOAF', news: ['He was right about the meatloaf. He’ll mention it.', 'They’re out of meatloaf. He’s gone very quiet.'] },
       { title: 'Both of you were asleep', note: 'You and Grandpa. The driver’s been humming.', circle: 'home', from: 11, first: 15, to: 23, nod: true, due: 19 * 60, news: ['Home. He says he wasn’t asleep.', 'Home. He’d have taken the old road.'] },
     ],
     home: { title: 'The drive home', note: 'The tree’s still there, and he’s staying the night. His cat isn’t.', circle: 'your place', from: 13, first: 17, to: 6, look: 'dusk', sleeper: 'cat', due: 20 * 60 + 15, news: ['Your place, and she’s found the good chair.', 'Your place. The whole street knows she’s here.'] },
@@ -72,10 +72,10 @@ export const MAPS = [
     world: { seed: 'percolator', cols: 5, rows: 5, ridge: 0, towns: 6, gravel: 0.26, put: { 7: 'barn', 11: 'church', 14: 'pump', 16: 'gas' } },
     all: { signs: 1, look: 'morning', wear: 'coffee', sleeper: 'baby', due: 8 * 60 },
     trips: [
-      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bread', from: 11, first: 9, to: 15, due: 7 * 60, news: ['They were waiting at the door. One had brought butter.', 'They’ve had crackers. They were very brave about it.'] },
-      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 17, first: 25, to: 11, due: 7 * 60 + 30, news: ['The sermon’s still going. Slip in at the back.', 'They’re all out having coffee. Say you sat at the back.'] },
-      { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60, news: ['They’re lined up, with a gap the size of a tuba.', 'It’s gone by. Somebody had to say “oompah”.'] },
-      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30, news: ['Seven of them, and they’re all awake.', 'One left. He slept in as well.'] },
+      { title: 'Bread to Crumb', note: 'The bakery van broke down, so it’s you.', circle: 'bread', from: 11, first: 9, to: 15, due: 7 * 60, board: 'NO BREAD|YET', news: ['They were waiting at the door. One had brought butter.', 'They’ve had crackers. They were very brave about it.'] },
+      { title: 'The sunrise service', note: 'You’re late already. Sunrise was at six.', circle: 'church', from: 17, first: 25, to: 11, due: 7 * 60 + 30, board: 'SUNRISE|6 AM', news: ['The sermon’s still going. Slip in at the back.', 'They’re all out having coffee. Say you sat at the back.'] },
+      { title: 'A tuba in Wicker', note: 'The parade’s at nine and the tuba’s in the trunk.', circle: 'parade', from: 16, first: 22, to: 19, due: 9 * 60, board: 'PARADE|TODAY', news: ['They’re lined up, with a gap the size of a tuba.', 'It’s gone by. Somebody had to say “oompah”.'] },
+      { title: 'Not a morning person', note: 'You were up for the coffee, and then you weren’t.', circle: 'puppies', from: 16, first: 20, to: 7, nod: true, due: 9 * 60 + 30, board: 'PUPPIES', news: ['Seven of them, and they’re all awake.', 'One left. He slept in as well.'] },
     ],
     home: { title: 'The drive home', note: 'Grandpa played the tuba for the whole parade, and he’s worn out.', circle: 'home', from: 19, first: 19, to: 16, look: 'clear', sleeper: 'grandpa', due: 13 * 60, news: ['Home. Now he’d like to know where the tuba goes.', 'Home, and lunch is over. He’s still humming the march.'] },
   },
@@ -84,9 +84,9 @@ export const MAPS = [
     world: { seed: 'vesper', cols: 5, rows: 5, ridge: 2, towns: 7, put: { 17: 'diner' } },
     all: { signs: 0, look: 'night', wear: 'worn', sleeper: 'dog', due: 21 * 60 },
     trips: [
-      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60, news: ['Two on the end of row F, and the lights are going down.', 'They let the seats go. There’s room to stand.'] },
-      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17, news: ['He’s on. They’d got as far as a man with spoons.', 'They did a set with a cookie tin. It went over well.'] },
-      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60, fireworks: true, news: ['There goes the first one.', 'That was the last one. They’re folding up the chairs.'] },
+      { title: 'The late show', note: 'They’re holding two seats in Arrowsmith.', circle: 'the pictures', from: 10, first: 8, to: 23, due: 20 * 60, board: 'PICTURES|AT 8', news: ['Two on the end of row F, and the lights are going down.', 'They let the seats go. There’s room to stand.'] },
+      { title: 'The band’s other drummer', note: 'The first one didn’t show. You’re driving the second.', circle: 'the gig', from: 6, first: 3, to: 17, board: 'DRUMMER|WANTED', news: ['He’s on. They’d got as far as a man with spoons.', 'They did a set with a cookie tin. It went over well.'] },
+      { title: 'Stuck on north', note: 'The compass gave up at the last bump.', circle: 'fireworks', from: 12, first: 16, to: 10, compass: false, due: 22 * 60, fireworks: true, board: 'FIREWORKS|AT 10', news: ['There goes the first one.', 'That was the last one. They’re folding up the chairs.'] },
       { title: 'The last mile home', note: 'It isn’t the last mile. It’s dark, and you slept through the good part.', circle: 'home', from: 19, first: 25, to: 21, nod: true, due: 23 * 60, news: ['Home. That was the last mile.', 'Home. That was a long last mile.'] },
     ],
     home: { title: 'The drive home', note: 'It was a double feature. The baby slept through both.', circle: 'bed', from: 23, first: 33, to: 6, sleeper: 'baby', due: 23 * 60 + 45, news: ['Home before midnight. Shoes off, everybody.', 'Home. Nobody tell the baby what time it is.'] },
@@ -248,42 +248,42 @@ function kindOf(day) {
   return or && day >= daysTo(NEWER) && week % 3 === rng(`version${at}/${Math.floor(week / 3)}`).int(0, 2) ? { ...k, ...or } : k;
 }
 export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
-// What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast. Then what the
-// news is when you get there, on time and late. It could be anywhere, and late can be a minute or an hour.
+// What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast. Then what's
+// painted on the board by the road, and what the news is when you get there, on time and late. It could be anywhere, and late can be a minute or an hour.
 const ERRANDS = [
-  ['There’s a pie cooling.', 'pie', 'clear rain fog gold', 'It’s cherry. Somebody find a fork.', 'There’s a plate with some crumbs on it.'],
-  ['The casserole’s in your lap. Mind the map.', 'supper', 'gold', 'They’ve made a space for it, by the six others.', 'They’d got as far as dessert. They made room.'],
-  ['The birthday girl is eighty.', 'party', 'clear rain fog gold', 'She hasn’t blown them out yet. She’s getting her breath.', 'You missed the candles. It took her two goes.'],
-  ['Somebody’s selling a canoe.', 'canoe', 'morning clear rain fog', 'It’s still here, and it comes with a paddle.', 'It’s sold. You can have the paddle.'],
-  ['The reunion started without you.', 'reunion', 'clear rain fog gold dusk', 'They’ve only got as far as the cousins.', 'They’ve taken the photograph. You aren’t in it.'],
-  ['They said to bring ice. It’s melting.', 'cookout', 'clear gold dusk', 'Most of it’s still ice.', 'The lemonade’s warm, and they know whose fault that is.'],
-  ['There’s a piano, and it’s free if you can move it.', 'piano', 'morning clear rain fog', 'It’s still here, and so’s the stool.', 'It’s gone. There are four dents in the floor.'],
-  ['The yard sale shuts when it shuts.', 'yard sale', 'morning clear fog', 'It hasn’t shut. There’s a lamp shaped like a duck.', 'It shut.'],
-  ['The band goes on whether you’re there or not.', 'dance', 'gold dusk night', 'They’re tuning up. Or that’s the first number.', 'It’s the last waltz. You’ve got half of it.'],
-  ['Somebody has to feed the chickens.', 'chickens', 'morning clear rain fog gold', 'They’ve lined up.', 'They’ve eaten the petunias.'],
-  ['The puppies are ready to go home.', 'puppies', 'morning clear rain fog gold', 'One of them’s got in the car already.', 'They’ve all gone home. You can meet the mother.'],
-  ['It’s a christening, so the back seat had better stay clean.', 'christening', 'morning clear rain fog', 'Second row, and not a crumb on anybody.', 'It’s done. He’s called Walter.'],
-  ['The bake sale can’t open. You’ve got the brownies.', 'bake sale', 'morning clear rain fog', 'There’s a line already, and it’s for the brownies.', 'They opened with one lemon cake. It didn’t last.'],
-  ['The rooster got out. He’s been seen.', 'rooster', 'morning fog', 'He’s on the roof. He’s been told.', 'He walked home by himself. He’s very pleased about it.'],
-  ['They’re pouring the coffee without you.', 'coffee', 'morning rain', 'There’s a cup with your name on it.', 'There’s half an inch left. It’s been there a while.'],
-  ['There’s a wind up, and a kite in the trunk.', 'kite', 'clear', 'It’s up. Hang on to the string.', 'The wind’s dropped. It’s a very nice kite, though.'],
-  ['You left your hat there last time. It’s a good hat.', 'your hat', 'morning clear rain fog gold', 'It’s on the peg. Everybody says it’s a good hat.', 'Somebody’s wearing it. It suits him.'],
-  ['They’ve got more apples than they know what to do with.', 'apples', 'clear rain fog gold', 'They filled the trunk. They’re still at it.', 'They worked out what to do with them. It was pie.'],
-  ['The roof’s leaking, and you’ve got the good bucket.', 'bucket', 'rain', 'It’s right under the drip. You can hear it working.', 'They’ve used the saucepans. All of them.'],
-  ['Somebody’s saving you a seat at bingo.', 'bingo', 'rain gold dusk', 'It’s the seat next to the woman who wins.', 'Somebody’s already shouted.'],
-  ['It’s the seventh inning, and they’re out of shortstops.', 'ball game', 'clear gold', 'You’re in. Have you ever played short?', 'They used somebody’s uncle. He was wonderful.'],
-  ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk', 'They kept you a chair. It’s the one that wobbles.', 'They found a fourth. She’s nine, and she’s winning.'],
-  ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night', 'It’s lit, and they’ve all got sticks.', 'It’s down to embers. That’s when it’s best.'],
-  ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night', 'You’re in time for the end of the bad one.', 'The good seats have gone. You’re behind the tall man.'],
-  ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night', 'No line for the wheel. Take the red one.', 'There’s a line for the wheel now. It goes round twice.'],
-  ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night', 'Lie down. That’s one already.', 'There was a big one. Everybody saw it but you.'],
-  ['The night shift forgot their supper.', 'night shift', 'dusk night', 'They’d got as far as sharing an apple.', 'They’ve been living off the vending machine.'],
+  ['There’s a pie cooling.', 'pie', 'clear rain fog gold', 'PIE', 'It’s cherry. Somebody find a fork.', 'There’s a plate with some crumbs on it.'],
+  ['The casserole’s in your lap. Mind the map.', 'supper', 'gold', 'POTLUCK', 'They’ve made a space for it, by the six others.', 'They’d got as far as dessert. They made room.'],
+  ['The birthday girl is eighty.', 'party', 'clear rain fog gold', '80 TODAY', 'She hasn’t blown them out yet. She’s getting her breath.', 'You missed the candles. It took her two goes.'],
+  ['Somebody’s selling a canoe.', 'canoe', 'morning clear rain fog', 'CANOE,|CHEAP', 'It’s still here, and it comes with a paddle.', 'It’s sold. You can have the paddle.'],
+  ['The reunion started without you.', 'reunion', 'clear rain fog gold dusk', 'REUNION', 'They’ve only got as far as the cousins.', 'They’ve taken the photograph. You aren’t in it.'],
+  ['They said to bring ice. It’s melting.', 'cookout', 'clear gold dusk', 'COOKOUT', 'Most of it’s still ice.', 'The lemonade’s warm, and they know whose fault that is.'],
+  ['There’s a piano, and it’s free if you can move it.', 'piano', 'morning clear rain fog', 'FREE PIANO', 'It’s still here, and so’s the stool.', 'It’s gone. There are four dents in the floor.'],
+  ['The yard sale shuts when it shuts.', 'yard sale', 'morning clear fog', 'YARD SALE', 'It hasn’t shut. There’s a lamp shaped like a duck.', 'It shut.'],
+  ['The band goes on whether you’re there or not.', 'dance', 'gold dusk night', 'DANCE', 'They’re tuning up. Or that’s the first number.', 'It’s the last waltz. You’ve got half of it.'],
+  ['Somebody has to feed the chickens.', 'chickens', 'morning clear rain fog gold', 'EGGS', 'They’ve lined up.', 'They’ve eaten the petunias.'],
+  ['The puppies are ready to go home.', 'puppies', 'morning clear rain fog gold', 'PUPPIES', 'One of them’s got in the car already.', 'They’ve all gone home. You can meet the mother.'],
+  ['It’s a christening, so the back seat had better stay clean.', 'christening', 'morning clear rain fog', 'IT’S A BOY', 'Second row, and not a crumb on anybody.', 'It’s done. He’s called Walter.'],
+  ['The bake sale can’t open. You’ve got the brownies.', 'bake sale', 'morning clear rain fog', 'BAKE SALE', 'There’s a line already, and it’s for the brownies.', 'They opened with one lemon cake. It didn’t last.'],
+  ['The rooster got out. He’s been seen.', 'rooster', 'morning fog', 'LOST|ROOSTER', 'He’s on the roof. He’s been told.', 'He walked home by himself. He’s very pleased about it.'],
+  ['They’re pouring the coffee without you.', 'coffee', 'morning rain', 'COFFEE', 'There’s a cup with your name on it.', 'There’s half an inch left. It’s been there a while.'],
+  ['There’s a wind up, and a kite in the trunk.', 'kite', 'clear', 'KITE DAY', 'It’s up. Hang on to the string.', 'The wind’s dropped. It’s a very nice kite, though.'],
+  ['You left your hat there last time. It’s a good hat.', 'your hat', 'morning clear rain fog gold', 'FOUND:|1 HAT', 'It’s on the peg. Everybody says it’s a good hat.', 'Somebody’s wearing it. It suits him.'],
+  ['They’ve got more apples than they know what to do with.', 'apples', 'clear rain fog gold', 'FREE|APPLES', 'They filled the trunk. They’re still at it.', 'They worked out what to do with them. It was pie.'],
+  ['The roof’s leaking, and you’ve got the good bucket.', 'bucket', 'rain', 'ROOFER|WANTED', 'It’s right under the drip. You can hear it working.', 'They’ve used the saucepans. All of them.'],
+  ['Somebody’s saving you a seat at bingo.', 'bingo', 'rain gold dusk', 'BINGO', 'It’s the seat next to the woman who wins.', 'Somebody’s already shouted.'],
+  ['It’s the seventh inning, and they’re out of shortstops.', 'ball game', 'clear gold', 'BALL GAME', 'You’re in. Have you ever played short?', 'They used somebody’s uncle. He was wonderful.'],
+  ['The dominoes are out. They only need a fourth.', 'dominoes', 'rain fog gold dusk', 'DOMINOES', 'They kept you a chair. It’s the one that wobbles.', 'They found a fourth. She’s nine, and she’s winning.'],
+  ['They’ve got a campfire. You’ve got the marshmallows.', 'campfire', 'gold dusk night', 'FIREWOOD', 'It’s lit, and they’ve all got sticks.', 'It’s down to embers. That’s when it’s best.'],
+  ['The second feature’s at ten, and it’s the good one.', 'the movie', 'dusk night', 'MOVIE|TONITE', 'You’re in time for the end of the bad one.', 'The good seats have gone. You’re behind the tall man.'],
+  ['The Ferris wheel shuts at eleven.', 'the fair', 'dusk night', 'FAIR|TONITE', 'No line for the wheel. Take the red one.', 'There’s a line for the wheel now. It goes round twice.'],
+  ['There’ll be shooting stars, and somebody’s bringing blankets.', 'stars', 'night', 'LIGHTS|OFF', 'Lie down. That’s one already.', 'There was a big one. Everybody saw it but you.'],
+  ['The night shift forgot their supper.', 'night shift', 'dusk night', 'OPEN|ALL NITE', 'They’d got as far as sharing an apple.', 'They’ve been living off the vending machine.'],
 ];
 // An errand's given out before anybody knows where it ends. There's no birthday party at a cemetery, and a Ferris wheel's at the fairground or in a town, so there it's one of these instead.
-const FLOWERS = ['The flowers are in your lap. Keep them upright.', 'flowers', '', 'Still upright. They look nice there.', 'Nobody here minds what time it is.'];
-const ROSES = ['Somebody has to water the roses. It’s your week.', 'roses', '', 'They’ve had a good drink.', 'They’ve drooped a bit. They’ll come round.'];
-const SLIDES = ['They’re showing their slides of the Grand Canyon. All of them.', 'slides', '', 'There’s a seat right at the front.', 'They waited for you. This one’s the parking lot.'];
-const asks = ([note, circle, , ...news]) => ({ note, circle, news }); // what an errand puts on a trip
+const FLOWERS = ['The flowers are in your lap. Keep them upright.', 'flowers', '', '', 'Still upright. They look nice there.', 'Nobody here minds what time it is.'];
+const ROSES = ['Somebody has to water the roses. It’s your week.', 'roses', '', '', 'They’ve had a good drink.', 'They’ve drooped a bit. They’ll come round.'];
+const SLIDES = ['They’re showing their slides of the Grand Canyon. All of them.', 'slides', '', 'SLIDE SHOW', 'There’s a seat right at the front.', 'They waited for you. This one’s the parking lot.'];
+const asks = ([note, circle, , board, ...news]) => ({ note, circle, board, news }); // what an errand puts on a trip
 function instead(w, { id, look, circle }, to) {
   const at = w.nodes[to].town ? 'town' : w.marks.find(m => m.node === to).kind, dry = !['rain', 'night'].includes(look);
   const it = at === 'graves' ? (dry && rng('graves' + id).chance(0.5) ? ROSES : FLOWERS) : circle === 'the fair' && at !== 'ferris' && at !== 'town' ? SLIDES : null; return it && asks(it);

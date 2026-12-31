@@ -34,13 +34,24 @@ export class Scene {
   resize(w, h, d = Math.min(2, globalThis.devicePixelRatio || 1)) { this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); }
 
   show(world, look = 'clear') {
-    this.w = world; this.lookName = look; this.L = LOOKS[look]; this.trees.clear(); this.cars = [];
+    this.w = world; this.lookName = look; this.L = LOOKS[look]; this.trees.clear(); this.cars = []; this.theirs = null;
     this.set = dress(world);
     const r = rng('sky' + world.seed);
     this.clouds = Array.from({ length: this.L.clouds }, () => ({ b: r.range(0, 360), y: r.range(0.08, 0.72), s: r.range(0.6, 1.5), k: r.int(3, 5), seed: r.int(0, 999) }));
     this.stars = this.L.night ? Array.from({ length: 160 }, () => [r.range(0, 360), r.range(0, 1), r.range(0.4, 1.4)]) : [];
     this.hills = [r.range(0, 6), r.range(0, 6), r.range(0, 6)];
     this.air = rng('birds' + world.seed); this.flock = null; this.due = this.air.range(6, 26);
+  }
+  // Somebody's own painted board, on two stakes, just before you get there. `car` is where the car stops and which way it's pointing, and `turn` is how far round you look for the landmark you've
+  // come to, and `side` which side of the middle that leaves it on. If there isn't one that's null, and it's the board you look round at. It goes as near as there's room for it, off the road and with nothing in front of it, by the landmark or else
+  // on the right if it can. What comes back is how far round to look.
+  putUp(text, car, turn = null, side = 0) {
+    const m = mesh('painted', text), w = m.board.w / 2, mid = turn ?? 0; let best = null;
+    for (const reach of turn === null ? [44] : [30, 60]) for (let d = 7.5; !best && d <= 21; d += 0.75) for (let o = -reach; o <= reach; o += 3) {
+      const a = mid + o, cost = Math.max(0, Math.abs(o) - 14) * 0.1 + (turn === null && a < 0 ? 4 : 0); if (best?.cost <= cost) continue;
+      const b = (car.h + a) * RAD, it = { x: car.x + Math.sin(b) * d, y: car.y - Math.cos(b) * d, face: car.h + a + 180, m }; if (this.set.room(it, w, car)) best = { cost, o, it };
+    }
+    this.theirs = best?.it ?? null; return mid + (best ? Math.sign(best.o) * Math.min(turn === null ? 24 : Math.sign(best.o) === side ? 3 : 10, Math.max(0, Math.abs(best.o) - 17)) : 0); // and never so far that the landmark's behind the mirror, or out of sight
   }
   // Ground point to screen.
   at(x, y, z) {
@@ -233,7 +244,7 @@ export class Scene {
       if (f < -B || f > max + B || Math.abs(px * this.cs + py * this.sn) > f * side + B * 1.5) continue;
       for (const it of this.set.grid.get((ci + i) * 4096 + cj + j) ?? []) push(it);
     }
-    for (const it of o.cars ?? []) push(it);
+    for (const it of o.cars ?? []) push(it); if (this.theirs) push(this.theirs);
     list.sort((a, b) => b[0] - a[0]);
     for (const [, it, f] of list) {
       const haze = this.hazeAt(f);
@@ -302,6 +313,12 @@ export class Scene {
   }
   board(b, world, dark, air, it) { // a painted sign, always turned enough to read
     const c = this.c, p = this.at(...world(b.at)); if (!p) return; const k = this.f / p[2], w = b.w * k, h = b.h * k; if (h < 1.5) return;
+    if (b.lines) { // painted by hand on a couple of planks, and not quite level
+      const wood = hex(b.bg), ink = hex(b.fg), n = b.lines.length + 1; c.save(); c.translate(p[0], p[1]); c.rotate(-0.03);
+      for (let i = 0; i < n; i++) { const e = (i % 2 ? 0.02 : -0.01) * w; c.fillStyle = css(mix(mix(wood, [120, 84, 48], i % 2 * 0.14), air, dark)); c.fillRect(w / -2 + e, h * (i / n - 0.5), w, h / n - Math.max(0, 0.03 * k)); }
+      const size = Math.min(h / b.lines.length * 0.86, w * 2.05 / Math.max(...b.lines.map(l => l.length))); c.fillStyle = css(mix(ink, air, dark)); c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (size > 4) { c.font = `${size}px 'Patrick Hand', cursive`; b.lines.forEach((l, i) => c.fillText(l, 0, h * ((i + 0.5) / b.lines.length - 0.5) * 0.94, w * 0.94)); } c.restore(); return;
+    }
     const lit = b.glow && this.L.glow ? dark * 0.3 : dark, bg = css(mix(hex(b.bg), air, lit)), fg = css(mix(hex(b.fg), air, lit));
     c.fillStyle = bg; if (b.round) { c.beginPath(); c.arc(p[0], p[1], w / 2, 0, 7); c.fill(); } else c.fillRect(p[0] - w / 2, p[1] - h / 2, w, h);
     if (h > 5) { c.strokeStyle = fg; c.lineWidth = Math.max(0.6, 0.12 * k); if (b.round) { c.beginPath(); c.arc(p[0], p[1], w * 0.43, 0, 7); c.stroke(); } else c.strokeRect(p[0] - w / 2 + 0.2 * k, p[1] - h / 2 + 0.2 * k, w - 0.4 * k, h - 0.4 * k); c.fillStyle = fg; c.font = `900 ${Math.min(h * 0.62, w * 1.45 / b.text.length)}px Overpass, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.text, p[0], p[1] + h * 0.04); }
@@ -367,6 +384,11 @@ export function dress(w) {
   const stake = q => file(stood, squares(q), q), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const free = q => ![...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => gap(x, y) < 0.3 || wet(x, y)) && !squares(q).some(k => stood.get(k)?.some(o => overlap(o, q)));
   const place = it => { const q = plot(it); if (!free(q)) return false; put(it); stake(q); return true; }; // puts it there, if there's room
+  // Is there room for a board w metres to each side of its middle, and is it in plain sight from the car?
+  set.room = (it, w, car) => {
+    const q = plot(it, [-w, w, 0, 0], 0.3), b = bearing(it.x - car.x, it.y - car.y) * RAD, to = (d, s) => [car.x + Math.sin(b) * d + Math.cos(b) * s, car.y - Math.cos(b) * d + Math.sin(b) * s], far = Math.hypot(it.x - car.x, it.y - car.y) - 0.5, sight = [to(1, -0.4), to(1, 0.4), to(far, w), to(far, -w)];
+    return ![...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => ['road', 'rail', 'river'].some(what => gap(x, y, what) < 0.3) || wet(x, y) || set.pads.some(n => Math.hypot(n.x - x, n.y - y) < 40 && inside(n.pts, x, y))) && ![q, sight].some(p => squares(p).some(k => stood.get(k)?.some(o => overlap(o, p))));
+  };
   const resample = (pts, step) => {
     const out = []; let run = 0; const L = pts.map(p => [p[0] * M, p[1] * M]);
     for (let i = 0; i < L.length - 1; i++) { const [ax, ay] = L[i], [bx, by] = L[i + 1], l = Math.hypot(bx - ax, by - ay); if (!l) continue; const nx = -(by - ay) / l, ny = (bx - ax) / l; for (; run < l; run += step) { const t = run / l; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny]); } run -= l; }

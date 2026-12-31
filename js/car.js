@@ -43,7 +43,7 @@ function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet();
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = 0; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
@@ -325,7 +325,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   trip.step(dt);
   hear();
   if (phase !== 'drive') return;
-  jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs();
+  jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs(); board();
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); hear(); unsure(); }
   if (spoke) spoke.read -= dt; if (later.length && !unread() && !spoke?.tip) next();
   if (spoke && (spoke.left -= dt) < 0) { const { then } = spoke; spoke.then = null; if (then) then(); else if (!spoke.hold || !unanswered()) hush(); else if ($('chip').hidden) tuck(); }
@@ -354,12 +354,24 @@ let there = 0, aside = 0, got = null; // how long you've been looking, how far r
 let lit = 0, gone = 0; // when that was, and how many have been heard
 function show() { const t = built.fireworks && got?.mask & 1 && (phase === 'there' || phase === 'end') ? idle - lit : -1; return t < LAST || moving.matches ? t : -1; }
 function bangs() { while (FIREWORKS[gone]?.[0] + 0.35 < show()) { sound.bang(FIREWORKS[gone][3]); gone++; } } // a moment after you see it
+// How far round to look for the landmark that's there, if it's a landmark: a little to one side, and more for something with a top to it, which the mirror would be over.
+function facing(p) {
+  const w = built.w, m = !w.nodes[trip.to].town && w.marks.find(m => m.node === trip.to && !m.gone && !m.fresh); if (!m) return null;
+  const off = norm(bearing(m.x * M - p.x, m.y * M - p.y) - p.h), side = Math.sign(off) || 1; return [off - (TALL.has(m.kind) ? 18 : 12) * side, side];
+}
+// Once they're on the last road there, whichever that is, there's a board by the end of it. It's too far off to see when it goes up. Whoever's listening hears what it says when it's near enough to read.
+let lookAt = 0, posted = null;
+function board() {
+  if (!built.board || trip.node !== trip.to || trip.spin) return;
+  if (posted !== trip.e.id) { const p = trip.poseAt(15); posted = trip.e.id; lookAt = scene.putUp(built.board, p, ...facing(p) ?? []); }
+  if (scene.theirs && trip.left < 45 && once('board')) aloud(`A painted board: ${built.board.replace('|', ' ')}.`);
+}
 const TALL = new Set(['church', 'pump', 'lookout', 'mast', 'light']);
 const ease = k => { k = Math.min(1, k); return k * k * (3 - 2 * k); };
 function arrived() {
   phase = 'there'; there = gone = 0; lit = idle; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
   const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7, best: mask === 7 && !trip.gentle && trip.spare > kept.best[built.id] }; // the ones it had already, whether that's the set, and whether there's never been as long to spare
-  const w = built.w, p = trip.pose(), m = !w.nodes[trip.to].town && w.marks.find(m => m.node === trip.to && !m.gone && !m.fresh), off = m ? norm(bearing(m.x * M - p.x, m.y * M - p.y) - p.h) : 0; aside = m ? off - (TALL.has(m.kind) ? 18 : 12) * (Math.sign(off) || 1) : 0; // a little to one side, and more for something with a top to it, which the mirror would be over
+  aside = posted === null ? facing(trip.pose())?.[0] ?? 0 : lookAt;
   on.arrived?.(built, mask, trip.gentle ? null : trip.spare); if (show() >= 0) { $('sign').hidden = true; room(0, 0); } // there's more to see up there than what the town's called
 }
 export const looking = () => inCar() && phase === 'there';

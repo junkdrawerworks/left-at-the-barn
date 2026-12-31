@@ -737,6 +737,21 @@ test('nothing stands on a road, on the track, in the water or in somebody’s ho
   }
   assert.deepEqual(wrong, []); for (const [k, least] of Object.entries({ house: 900, shop: 60, pole: 900, bale: 2000, heifer: 2000, crossbuck: 60, mailbox: 250, railing: 200, 'town board': 150, sign: 150, oak: 2000 })) assert.ok(count[k] > least, `${count[k]} of ${k}`); // and it's not because there's nothing there
 });
+test('there’s a painted board just before you get there, off the road and in plain sight, but not at home, at his old house or at the cemetery', () => {
+  const none = b => b.id.endsWith('-home') || ['the house', 'home', 'flowers', 'roses'].includes(b.circle); let n = 0, without = 0, aside = 0; const wrong = [], words = new Map();
+  for (const b of [...sets, ...days('2026-12-29', 40).map(daySpec), ...any(1, 20), ...any(2, 20)].map(trip)) {
+    assert.equal(!b.board, none(b), `${b.id}: “${b.note}” ${b.board}`); if (!b.board) continue; words.set(b.note, b.board); assert.ok(b.board.split('|').every(l => l.length < 11 && l === l.toUpperCase()), b.board);
+    const { w, setup } = b, s = eye(w, b.look), { things, off } = survey(w), to = w.nodes[setup.to]; assert.equal(s.theirs, null, 'and not till they’re nearly there');
+    for (const { edge } of to.arms) { // whichever way they come
+      const e = w.edges[edge], t = new Trip(w, { from: e.a === to.id ? e.b : e.a, first: edge, to: to.id }), car = t.poseAt(15), m = !to.town && w.marks.find(m => m.node === to.id && !m.gone && !m.fresh), way = p => norm(Math.atan2(p.x - car.x, car.y - p.y) * 180 / Math.PI - car.h), mark = m && way({ x: m.x * 135, y: m.y * 135 }), side = Math.sign(mark) || 1, turn = m ? mark - 12 * side : null, look = s.putUp(b.board, car, turn, side), it = s.theirs; n++; if (!it) { without++; continue; }
+      const a = it.face * Math.PI / 180, half = it.m.board.w / 2, ends = [-half, half].map(u => [it.x + u * Math.cos(a), it.y + u * Math.sin(a)]), d = Math.hypot(it.x - car.x, it.y - car.y), at = `${b.id}, by road ${edge}: ${b.board}`; if (Math.abs(norm(way(it) - look)) > 29) aside++;
+      if (ends.some(p => ['a road', 'the river', 'the track'].some(x => off(p, x) < 0) || w.lakes.some(l => inside(l.pts, p[0] / 135, p[1] / 135)))) wrong.push(`${at} is in the way`); if (d < 7 || d > 22) wrong.push(`${at} is ${d.toFixed(0)} m off`);
+      if (things.some(o => o.name !== 'covered' && Math.hypot(o.it.x - it.x, o.it.y - it.y) < 1.5)) wrong.push(`${at} is up against something`); if (m && !(norm(mark - look) * side > 8.9 && norm(mark - look) * side < 22.1)) wrong.push(`${at}, and what they came for is ${norm(mark - look).toFixed(0)}° off`);
+      for (let k = 1; k < 20; k++) { const x = car.x + (it.x - car.x) * k / 20, y = car.y + (it.y - car.y) * k / 20, h = things.find(({ name, it: h }) => ['house', 'shop', 'barn', 'church'].includes(name) && Math.hypot(h.x - x, h.y - y) < 3); if (h) wrong.push(`${at} is behind a ${h.name}`); }
+    }
+  }
+  assert.deepEqual(wrong, []); assert.ok(n > 200 && without <= n * 0.02 && aside <= n * 0.05, `${n} ways in, ${without} without room for one, and ${aside} out of the corner of your eye`); assert.ok(new Set(words.values()).size > 38);
+});
 test('a junction is one piece of road, from the mouth of each road to the next, and the car stays on it', () => {
   const kinds = new Set(); let n = 0, least = 9;
   for (const w of worlds.slice(0, 12)) { const set = dress(w); for (const node of w.nodes) {
