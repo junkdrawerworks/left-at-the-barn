@@ -366,7 +366,7 @@ function freight(dt) {
 
 // ---- The road in words ----
 // With that switched on in the menu, there's a strip under the windshield with whatever they're going by on it, and it's read out as well. Each thing's up for long enough to read, and what comes
-// meanwhile goes up after it, two at a time if they'll fit. What there was to know about a junction is no use once they've turned.
+// meanwhile goes up after it, two at a time if they'll fit. While they're stopped at a junction over the map it stays up, and once they've turned what there was to know about it is no use.
 let passing = null, coming = [], up = null; // `up` is what's on it now
 function worded() {
   passing = kept.words && phase === 'drive' ? new Passing(built.w, { heading: built.compass, mountains: built.look !== 'fog', lakes: !['fog', 'night'].includes(built.look), seen: d => scene.hazeAt(d) < 0.85, sight: sight() }) : null;
@@ -376,7 +376,7 @@ export function setWords() { if (inCar()) { worded(); resize(); } }
 function goingBy(text, gone = false) { aloud(text); if (passing) coming.push({ text, gone }); }
 function turned() { coming = coming.filter(l => !l.gone); if (up?.gone) up.read = 0; }
 function strip(dt) {
-  const el = $('words'); if (up) { up.read -= dt; if ((up.left -= dt) < 0) { up = null; el.textContent = ''; } } if (!coming.length || up?.read > 0) return;
+  const el = $('words'); if (up) { up.read -= dt; if (trip.v || !unanswered()) up.left -= dt; if (up.left < 0) { up = null; el.textContent = ''; } } if (!coming.length || up?.read > 0) return;
   const { text, gone } = coming.shift(), [then] = coming; el.textContent = text; up = { gone }; if (then) { el.textContent = `${text} ${then.text}`; if (el.scrollHeight > el.clientHeight) el.textContent = text; else { coming.shift(); up.gone ||= then.gone; } }
   const n = el.textContent.length, slow = trip.relaxed ? 2 : 1; up.read = (0.6 + n * 0.03) * slow; up.left = (6 + n * 0.05) * slow;
 }

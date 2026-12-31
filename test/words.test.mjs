@@ -138,6 +138,10 @@ const slowly = (page, secs, well = true) => page.evaluate(async ([secs, well]) =
 { // Nobody could see a lake in the dark, so nobody's told there's one. What's lit up is another matter
   for (const [id, secs, lake] of [['vesper-4', 45, false], ['barlow-3', 40, true]]) { const page = await open('#' + id, { ...PHONE, extra: on }); await listen(page); await page.tap('#go'); await settled(page); await slowly(page, secs); await wait(page); const said = await page.evaluate(() => told.join(' ') + shown.join(' ')); assert.equal(/A lake/.test(said), lake, `${id}: ${said}`); assert.match(said, /A lighthouse on the left\./); await page.context().close(); }
 }
+{ // Stopped at a junction with the map to look at, it's still up when they look back, however long that takes
+  const page = await open('#barlow-1', { ...PHONE, extra: () => localStorage.setItem('left-at-the-barn.v1', JSON.stringify({ words: true, relaxed: true, drove: 1, honked: true })) }); await page.tap('#go'); await settled(page); await slowly(page, 90, false); await wait(page); assert.equal(await strip(page), 'A highway goes left and right. Gravel straight on.');
+  await page.tap('#calls [data-way=left]'); await slowly(page, 6); await wait(page); assert.match(await strip(page), /^Onto a highway, heading west\./); await page.context().close();
+}
 { // There's room for it on anything, with two lines of it, and nothing's in its way
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 553], [390, 844], [667, 375], [844, 390], [768, 1024], [1280, 800]]) for (const id of ['barlow-1', 'ridge-3']) {
     const page = await open('#' + id, { viewport: { width, height }, hasTouch: true, extra: on }), where = `${id} at ${width}x${height}`; await page.tap('#go'); await settled(page);
