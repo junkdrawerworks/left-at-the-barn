@@ -24,7 +24,7 @@ const setOff = page => page.evaluate(() => barn.car.setOff()); // with the clock
 if (!process.argv[2] || process.argv[2] === 'docs') {
   { const page = await open('barlow-2'); await setOff(page); await drive(page, 1, 58); await save(page, 'docs/phone-junction.png'); await page.context().close(); }
   { const page = await open('vesper-2'); await setOff(page); await drive(page, 1, 70); await save(page, 'docs/phone-night.png'); await page.context().close(); }
-  { const page = await open('', undefined, 2, { last: 'lakes-1', done: { 'barlow-1': 7, 'barlow-2': 7, 'barlow-3': 5, 'barlow-4': 6, 'lakes-1': 3 } }); await page.evaluate(() => scrollTo(0, document.querySelector('h2').offsetTop - 14)); await page.waitForTimeout(150); await save(page, 'docs/phone-glovebox.png'); await page.context().close(); }
+  { const page = await open('', undefined, 2, { last: 'lakes-1', done: { 'barlow-1': 7, 'barlow-2': 7, 'barlow-3': 7, 'barlow-4': 7, 'lakes-1': 3 }, best: { 'barlow-1': 11, 'barlow-2': 8, 'barlow-4': 14 } }); await page.evaluate(() => scrollTo(0, document.querySelector('h2').offsetTop - 14)); await page.waitForTimeout(150); await save(page, 'docs/phone-glovebox.png'); await page.context().close(); }
 }
 // The link preview: the view out of the windshield, the name on a road sign, and a corner of the map.
 {

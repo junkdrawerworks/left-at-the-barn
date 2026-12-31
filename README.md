@@ -9,7 +9,7 @@
   &nbsp;
   <img src="docs/phone-night.png" alt="A night drive with headlights on the road and a dog asleep in the mirror. The map is worn through at the folds and some of the names are gone" width="250">
   &nbsp;
-  <img src="docs/phone-glovebox.png" alt="The glovebox: a list of road maps, each with a painted cover and four trips, some of them stamped" width="250">
+  <img src="docs/phone-glovebox.png" alt="The glovebox: a list of road maps, each with a painted cover and four trips. Barlow County has all its stamps, so it's stamped Driven, and there's a fifth trip on it, the drive home" width="250">
 </p>
 
 ## How it plays
