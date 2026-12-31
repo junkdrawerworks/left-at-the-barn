@@ -1,5 +1,5 @@
 // The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
-import { makeWorld, KINDS, other, ways, norm, distances } from './world.js';
+import { makeWorld, KINDS, other, ways, hears, norm, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
 import { rng } from './rng.js';
 import { TOWNS } from './names.js';
@@ -9,6 +9,9 @@ export const LEVELS = ['Sunday drive', 'Back roads', 'Good luck'];
 // From this Monday the day's county has a mix of landmarks on its corners and a name of its own, and before it they're as they were when it first went online: a day
 // that's been driven keeps its county. It has to be still to come when it goes online, or that week's trips would change under people. If it isn't, move it on to a Monday that is.
 export const MIXED = '2027-01-11';
+// And from this one on, and on any road with twelve letters, the trip's chosen going by what the driver does now: Straight will do for a bend, and
+// fog's slower. Every day before it, and every road somebody's shared already, is the trip it was. Whatever else changes which trip it is can go by the same two.
+export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
 // tools/scout.mjs, which checks each can be done on time with everyone asleep).
@@ -111,23 +114,23 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   const w = makeWorld(spec.world); w.signs = spec.signs ?? 2; w.routesOn = true;
   const r = rng('trip' + spec.id + w.seed), due = spec.due ?? 15 * 60; let trip = null, spare = null, short = null;
   const leave = (p, met) => due - Math.ceil(Math.max(spec.nod ? p.minutes * 1.3 + 6 : p.minutes * 1.2 + 2.5, met.minutes + 2)); // time to be surprised by a barrier, and a couple of minutes to think
-  const enough = p => p.calls > spec.want.calls - 2 && p.turns > 1; // within a junction of what was asked for, and it isn't straight on all the way
+  const fog = spec.look === 'fog', enough = p => p.calls > spec.want.calls - 2 && p.turns > 1; // within a junction of what was asked for, and it isn't straight on all the way
   for (const s of spec.from === undefined ? candidates(w, r, spec.want) : [spec]) {
-    const setup = { from: s.from, first: s.first, to: s.to, ...(spec.nod ? { behind: w.edges[s.first].len * 0.3, slept: true } : { behind: 0.12 }) }; // woken with most of the road still ahead, and what's on it
+    const setup = { from: s.from, first: s.first, to: s.to, ...(spec.nod ? { behind: w.edges[s.first].len * 0.3, slept: true } : { behind: 0.12 }), ...(fog && spec.newer && { fog }) }; // woken with most of the road still ahead, and what's on it
     if (!par(w, setup)) continue;
     const since = spec.old ? spec.since ?? age(w, r, setup) : null, back = since && change(w, since), p = par(w, setup), met = since ? surprised(w, setup) : p;
     if (p && met) {
       Object.assign(setup, { start: leave(p, met), due }); trip = { setup, met, since }; if (spec.from !== undefined) break;
-      const good = !oneWord(w, setup) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)); if (good && enough(par(w, setup, null, true))) break; // and an old map has something shut
+      const good = !oneWord(w, setup, spec.newer ? hears : ways) && since?.shut.length !== 0 && (!spec.nod || passes(w, setup)); if (good && enough(par(w, setup, null, true))) break; // and an old map has something shut
       if (good) short ??= trip; spare ??= trip; trip = null;
     }
     back?.();
   }
   if (!trip) { trip = (spec.world.mix ? null : short) ?? (last ? spare : null); if (trip?.since) change(w, trip.since); } // a road somebody may have shared stays in its county, though the only trips in it are short
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
-  const { since } = trip, fog = spec.look === 'fog', setup = fog ? { ...trip.setup, fog } : trip.setup; // it's picked as if you could see, so a road that's been shared is the same trip it was, and then it's timed for the fog
+  const { since } = trip, late = fog && !trip.setup.fog, setup = late ? { ...trip.setup, fog } : trip.setup; // a road that's been shared was picked as if you could see, so it still is, and then it's timed for the fog
   const known = path => { const t = driven(w, setup, path); return { minutes: t.clock - t.start }; }; // the tracks are softer that slowly, so the good way can be another one, with no going on from the barrier it comes to. The way past it on a clear day still is one
-  const p = par(w, setup, null, true), met = !since ? p : fog ? surprised(w, setup) ?? known(trip.met.path) : trip.met; setup.start = leave(p, met); // the one trip that's worth being sure about
+  const p = par(w, setup, null, true), met = !since ? p : late ? surprised(w, setup) ?? known(trip.met.path) : trip.met; setup.start = leave(p, met); // the one trip that's worth being sure about
   if (spec.from === undefined) spec = { ...spec, ...instead(w, spec, setup.to) };
   const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
@@ -200,12 +203,12 @@ function passes(w, { from, first, behind }) {
   }
 }
 // Would the same word at every junction do it, all three stamps, with one of the others where there's no road that way? Then you'd never need the map.
-function oneWord(w, setup) {
+function oneWord(w, setup, means) {
   return ['left', 'straight', 'right'].some(word => [['straight', 'right', 'left'], ['left', 'right', 'straight']].some(others => {
     const path = [setup.first], been = new Set(setup.slept ? [] : [setup.from]);
     for (let e = setup.first, n = other(w.edges[e], setup.from); n !== setup.to; n = other(w.edges[e], n)) {
       if (been.has(n)) return false; been.add(n);
-      const o = ways(w, n, e), way = [word, ...others].find(k => o[k] !== undefined && !w.edges[o[k]].closed); if (!way) return false; path.push(e = o[way]);
+      const o = means(w, n, e), way = [word, ...others].find(k => o[k] !== undefined && !w.edges[o[k]].closed); if (!way) return false; path.push(e = o[way]);
     }
     const t = driven(w, setup, path); return !!t && Object.values(t.stamps).every(Boolean);
   }));
@@ -266,7 +269,7 @@ const NAMES = TOWNS.map(t => t + ' County').filter(name => !MAPS.some(m => m.tit
 export function daySpec(key) {
   const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = errand(day);
   r.pick(ERRANDS); const world = worldFor('day' + key, r, k, key >= MIXED); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
-  return { ...k, id: 'day-' + key, world, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: 'day-' + key, world, newer: key >= NEWER, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
   const r = rng('any' + level + seed); r.pick(ERRANDS); // still drawn, for the same reason
@@ -274,9 +277,9 @@ export function randomSpec(seed, level) {
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
   const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
-  return { ...k, id: `any-${level}-${seed}`, world: worldFor('any' + level + seed, r, k, seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
 }
-// The roads anybody had shared before counties were mixed have six letters or fewer after the number, and new ones have eight.
+// The roads anybody had shared before counties were mixed have six letters or fewer after the number. After that they had eight, and new ones have twelve.
 function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
 
 // The set trips.

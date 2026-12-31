@@ -15,7 +15,7 @@
 ## How it plays
 
 - **Read the note, then the map.** It says where you're going and when you're due. Where you're headed is circled. On the easy ones, so is where you start. Tap the note to fold it away and see the road.
-- **Call the turns.** Say left, straight or right any time before the junction. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
+- **Call the turns.** Say left, straight or right any time before the junction. With nothing dead ahead, straight takes a road that only bends a little. Say nothing and the driver stops to ask, somebody behind honks, and the driver picks.
 - **Barns, churches, grain elevators, rivers, tracks and bridges are all where the map says.** So are the curves. A water tower has its town's name on it, and the dash has a compass and the miles since the last junction. Tap the miles to count from where you are.
 - **Three stamps on every trip:** there on time, slept the whole way, and never lost (no turning round, no asking, no leaving the driver to pick, no passing the same corner twice). They don't have to come from the same drive. One you've earned before is still on the card at the end, faded.
 - **What wakes them:** gravel, railroad tracks taken fast, turning round, asking, being honked at, and sitting still too long. Go easy on the gravel and over the tracks. If they do wake, the driver says what did it, and so does the card. They settle again on a smooth road.

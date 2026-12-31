@@ -75,7 +75,7 @@ await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisi
 
 // Today's trip, a random road, a link to either, and a link to nothing.
 await page.tap('#today'); s = await state(); assert.match(s.id, /^day-\d{4}-\d\d-\d\d$/); const url = page.url(); await page.tap('#go'); await drive(300); s = await state(); assert.equal(s.phase, 'end'); assert.equal(s.kept.days[s.id.slice(4)], 7); await page.goBack(); await page.waitForTimeout(150);
-for (let i = 0; i < 3; i++) { await page.locator('#levels button').nth(i).tap(); await settled(page); assert.match((await state()).id, new RegExp(`^any-${i}-[a-z0-9]{8}$`)); await page.tap('#go'); await drive(400); assert.equal((await state()).phase, 'end'); await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); }
+for (let i = 0; i < 3; i++) { await page.locator('#levels button').nth(i).tap(); await settled(page); assert.match((await state()).id, new RegExp(`^any-${i}-[a-z0-9]{12}$`)); await page.tap('#go'); await drive(400); assert.equal((await state()).phase, 'end'); await page.goBack(); await page.waitForTimeout(150); assert.ok(await page.isVisible('#home')); }
 await page.goto('about:blank'); await page.goto(url); await page.waitForFunction(() => window.barn); assert.match((await state()).id, /^day-/); await page.tap('#menu'); await page.locator('#page .list button').last().tap(); await page.waitForTimeout(200); assert.ok(await page.isVisible('#home'), 'out to the glovebox from a link');
 await page.goto('about:blank'); await page.goto(base + '#%E0%A4%A'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
 await page.goto('about:blank'); await page.goto(base + '#nowhere-9'); await page.waitForFunction(() => window.barn); assert.ok(await page.isVisible('#home'));
@@ -117,7 +117,7 @@ const lateOne = await page.evaluate(() => {
   const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path; I.stop();
   for (let k = 0; k < 9000; k++) {
     if (t.ready && t.node !== t.to) {
-      const o = t.ways(), good = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]), bad = ['left', 'straight', 'right'].find(x => o[x] === undefined);
+      const o = t.ways(), good = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]), bad = ['left', 'straight', 'right'].find(x => t.hears()[x] === undefined);
       if (!t.call) car.call(good); if (bad && t.asked && t.left < 3) { car.call(bad); car.tick(1 / 30); const said = document.getElementById('bubble').textContent, pressed = document.querySelector('#calls [aria-pressed=true]')?.dataset.way; for (let i = 0; i < 60; i++) car.tick(1 / 30); return { good, said, pressed, on: path.indexOf(t.e.id) > 0, v: t.v }; }
     }
     car.tick(1 / 30);

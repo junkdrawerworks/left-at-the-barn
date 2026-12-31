@@ -1,5 +1,5 @@
 // One trip: where the car is, what the clock says, and whether anybody's still asleep. Nothing here draws anything.
-import { along, bearing, norm, ways, other, distances } from './world.js';
+import { along, bearing, norm, ways, hears, other, distances } from './world.js';
 
 export const M = 135;             // metres of scenery to a mile of map, so a county takes minutes to cross and not hours
 export const MPH = 0.4375;        // metres a second
@@ -41,13 +41,14 @@ export class Trip {
   get ahead() { // the junction the car's coming to: its ways out, and how far each turns. It's asked about thirty times a second, so it's worked out once
     if (this.corner?.node === this.node && this.corner.e === this.e) return this.corner;
     const { w, node, e } = this, o = ways(w, node, e.id), { arms } = w.nodes[node], a = arms.find(x => x.edge === e.id), turn = {}; for (const b of arms) turn[b.edge] = Math.abs(norm(b.bearing - a.bearing - 180));
-    return this.corner = { node, e, ways: o, turn };
+    return this.corner = { node, e, ways: o, hears: hears(w, node, e.id), turn };
   }
   ways() { return this.ahead.ways; }
+  hears() { return this.ahead.hears; } // and which of them each word means to the driver
   open() { return Object.fromEntries(Object.entries(this.ways()).filter(([, e]) => !this.w.edges[e].closed)); }
   next() { // the road after this one, if it's settled
     if (this.node === this.to) return null;
-    const o = this.ways(), e = this.ready ? o[this.call] : Object.values(o)[0]; // at a bend there's only the one
+    const o = this.hears(), e = this.ready ? o[this.call] : Object.values(o)[0]; // where it's no junction there's only the one
     return e !== undefined && !this.w.edges[e].closed ? e : null;
   }
   tell(type, data) { this.events.push({ type, ...data }); }
@@ -60,9 +61,10 @@ export class Trip {
   say(way) {
     if (this.state === 'arrived') return;
     // Told in time and already going round: it's too late for another way, and nobody can say whether that's a change of mind or meant for the next one.
-    if (way !== this.call && this.state === 'drive' && this.asked && this.v > 0 && this.left <= TURN && this.next() !== null && this.open()[way] !== undefined) { this.tell('going', { way: this.call }); return; }
+    const to = this.hears()[way], on = this.next();
+    if (this.state === 'drive' && this.asked && this.v > 0 && this.left <= TURN && on !== null && to !== undefined && to !== on && !this.w.edges[to].closed) { this.tell('going', { way: this.call }); return; }
     // What the driver was already doing, if it's too late to stop: they carry on with it when the new way's no good.
-    const keep = this.asked && this.next() !== null && this.v > 0 && this.left < LINE + this.v * this.v / 28 ? this.call : null;
+    const keep = this.asked && on !== null && this.v > 0 && this.left < LINE + this.v * this.v / 28 ? this.call : null;
     const was = this.left < LINE ? this.pose(0).h : null;
     this.call = way; this.calls++;
     if (this.state === 'over') this.go();
@@ -71,7 +73,7 @@ export class Trip {
   }
   check(keep = null) { // close enough to see the junction: is there a road that way, and is it open?
     if (!this.call || this.node === this.to) return true;
-    const e = this.ways()[this.call], no = e === undefined ? 'noway' : this.w.edges[e].closed ? 'closed' : null;
+    const e = this.hears()[this.call], no = e === undefined ? 'noway' : this.w.edges[e].closed ? 'closed' : null;
     if (!no) return true;
     this.tell(no, { way: this.call, keep }); this.call = keep;
     this.waited = Math.min(this.waited, this.waited < 7 ? 6 : 7); // the driver's own pick can come round again, six seconds on, but whoever honked has made their point

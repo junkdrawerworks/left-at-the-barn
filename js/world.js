@@ -8,6 +8,7 @@ import { TOWNS, LAKES, RIVERS, RAILS } from './names.js';
 
 export const CELL = 2.2, PAD = 1.3;
 export const STRAIGHT = 33; // degrees off dead ahead that still count as straight on
+const BEND = 50; // and where nothing does, as far round as the driver will take it to mean a road that only bends
 const q = v => Math.round(v * 4096) / 4096; // every browser's sines agree to this many places
 const RAD = Math.PI / 180;
 export const norm = d => ((d % 360) + 540) % 360 - 180; // degrees, -180 to 180
@@ -412,4 +413,10 @@ export function ways(w, node, came) {
     out[Math.abs(rel) <= STRAIGHT ? 'straight' : rel < 0 ? 'left' : 'right'] = a.edge;
   }
   return out;
+}
+// And what the driver takes each word to mean. Where nothing's dead ahead and there's one road that only bends, Straight will do for it, and so will Left or Right.
+export function hears(w, node, came) {
+  const o = ways(w, node, came); if (o.straight !== undefined) return o;
+  const { arms } = w.nodes[node], inn = arms.find(a => a.edge === came), near = arms.filter(a => Math.abs(norm(a.bearing - inn.bearing - 180)) <= BEND);
+  return near.length === 1 ? { ...o, straight: near[0].edge } : o;
 }

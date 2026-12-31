@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { makeWorld, KINDS, ways, other, norm, distances, inside } from '../js/world.js';
+import { makeWorld, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH } from '../js/trip.js';
-import { MAPS, LEVELS, MIXED, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
+import { MAPS, LEVELS, MIXED, NEWER, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
@@ -308,9 +308,29 @@ test('a call made early holds until the junction', () => {
   const { b, t } = start(), way = follow(b, t); t.say(way); const seen = until(t, (t, s) => s.some(e => e.type === 'turned')); assert.ok(seen.some(e => e.type === 'confirm' && e.way === way)); assert.equal(t.e.id, b.par.path[1]); assert.equal(t.call, null);
 });
 test('a way that isn’t there is turned down', () => {
-  const b = buildTrip(tripSpec('barlow', 1)), t = new Trip(b.w, b.setup); t.go(); until(t, t => t.ready); const way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined); assert.ok(way); t.say(way); until(t, (t, s) => s.some(e => e.type === 'noway')); assert.equal(t.call, null);
+  const b = buildTrip(tripSpec('barlow', 2)), t = new Trip(b.w, b.setup); t.go(); until(t, t => t.ready); const way = ['left', 'straight', 'right'].find(k => t.hears()[k] === undefined); assert.ok(way); t.say(way); until(t, (t, s) => s.some(e => e.type === 'noway')); assert.equal(t.call, null);
 });
-test('and so is a road that’s shut', () => {
+// Whichever way you come into every junction there is on the maps, sixty of the days and sixty random roads.
+const corners = then => { for (const b of [...sets, ...days('2026-12-29', 60).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20)].map(trip)) for (const n of b.w.nodes) if (n.arms.length > 2) for (const a of n.arms) then(b.w, n, a, n.arms.filter(o => o !== a).map(o => ({ e: o.edge, off: norm(o.bearing - a.bearing - 180) }))); };
+test('Straight will do for a road that only bends, when it’s the only one and nothing’s dead ahead', () => {
+  const n = { bend: 0, two: 0, none: 0 };
+  corners((w, node, a, out) => {
+    const strict = ways(w, node.id, a.edge), { straight, ...sides } = hears(w, node.id, a.edge), near = out.filter(o => Math.abs(o.off) <= 50), kind = strict.straight !== undefined ? null : near.length === 1 ? 'bend' : near.length ? 'two' : 'none'; n[kind]++;
+    assert.deepEqual(sides, Object.fromEntries(Object.entries(strict).filter(([k]) => k !== 'straight')), 'Left and Right are what they were'); assert.equal(straight, kind === 'bend' ? near[0].e : strict.straight);
+  });
+  assert.ok(n.bend > 100 && n.none > 100, JSON.stringify(n)); // and two that bend as little as each other is an argument, so there it's still no
+  // On the good way, it's been driven: every bend like that with Straight, and the same again with Left or Right.
+  let bends = 0; const on = new Set();
+  for (const b of sets.map(trip)) { const t = new Trip(b.w, b.setup); t.go(); until(t, t => { if (t.asked && !t.call) { const way = follow(b, t), o = t.hears(), bend = t.ways().straight === undefined && o.straight === o[way]; if (bend) { bends++; on.add(b.id); } t.say(bend ? 'straight' : way); if (bend) assert.deepEqual(t.take(), [], `${b.id}: nothing to say about it`); } return t.state === 'arrived'; }, 700); assert.deepEqual([t.roads.join(), t.stamps], [b.par.path.join(), { time: true, nap: true, way: true }], b.id); }
+  assert.ok(on.size >= 7, `${bends} on ${[...on]}`);
+});
+test('and changing your mind between the two of them, going into it, is no change at all', () => {
+  const b = trip(tripSpec('barlow', 3)), at = t => t.node !== t.to && t.ready && t.ways().straight === undefined && t.hears().straight === t.hears()[follow(b, t)]; let n = 0;
+  for (const [first, then] of [[0, 1], [1, 0]]) for (const left of [60, 20, 8, 3]) { const t = new Trip(b.w, b.setup), said = []; t.go(); until(t, t => { if (!t.call && t.node !== t.to && t.ready) { const two = [follow(b, t), 'straight']; t.say(at(t) ? two[first] : two[0]); } return at(t) && t.left < left; }); const way = [follow(b, t), 'straight'][then], on = t.next(), h = t.pose().h; t.say(way); said.push(...t.take().map(e => e.type)); assert.equal(t.next(), on); assert.equal(t.call, way); assert.equal(t.pose().h, h); said.push(...until(t, t => t.e.id === on).map(e => e.type)); assert.ok(!said.some(k => ['going', 'noway', 'closed', 'junction', 'wait'].includes(k)), `${left} m: ${said}`); n++; }
+  assert.equal(n, 8);
+});
+test('a road that’s shut is turned down too, and so is a bend', () => {
+  for (const b of sets.map(trip)) for (const n of b.w.nodes) if (n.arms.length > 2) for (const a of n.arms) { const t = new Trip(b.w, { from: other(b.w.edges[a.edge], n.id), first: a.edge, to: -1 }); if (t.ways().straight !== undefined || t.hears().straight === undefined) continue; const e = b.w.edges[t.hears().straight], was = e.closed; e.closed = true; t.say('straight'); t.asked = true; t.check(); assert.deepEqual(t.take().map(e => e.type), ['closed']); assert.equal(t.call, null); if (!was) delete e.closed; }
   const { t } = start(), [way, e] = Object.entries(t.ways())[0]; t.w.edges[e].closed = true; t.say(way); until(t, (t, s) => s.some(x => x.type === 'closed')); assert.equal(t.call, null); assert.equal(t.open()[way], undefined);
 });
 // Every set trip, driven the good way. At each junction, `lead` seconds short of it, one more thing is called: a way with no
@@ -320,9 +340,9 @@ const lateCall = (lead, shut, then) => {
   for (const m of MAPS) m.trips.forEach((_, i) => {
     const b = buildTrip(tripSpec(m.id, i)), t = new Trip(b.w, b.setup); let tried = null, opened = null; t.go();
     for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) {
-      const good = t.node !== t.to && t.ready ? follow(b, t) : null, o = t.ways(); if (good && !t.call) t.say(good);
+      const good = t.node !== t.to && t.ready ? follow(b, t) : null, o = t.hears(); if (good && !t.call) t.say(good);
       if (good && t.asked && tried !== t.node && t.v > 0 && t.left / t.v < lead) {
-        tried = t.node; const way = ['left', 'straight', 'right'].find(k => (shut ? k !== good && o[k] !== undefined && !b.w.edges[o[k]].closed : o[k] === undefined));
+        tried = t.node; const way = ['left', 'straight', 'right'].find(k => (shut ? o[k] !== o[good] && o[k] !== undefined && !b.w.edges[o[k]].closed : o[k] === undefined));
         if (way) { n++; if (shut) (opened = b.w.edges[o[way]]).closed = true; t.take(); t.say(way); then(t, way, good, b.id); }
       }
       const was = t.e; t.tick(1 / 30); if (opened && t.e !== was) { delete opened.closed; opened = null; }
@@ -334,7 +354,7 @@ const lateCall = (lead, shut, then) => {
 test('a wrong call too late to stop for changes nothing', () => {
   for (const shut of [false, true]) for (const lead of [0.1, 0.3, 0.5, 0.75]) {
     const n = lateCall(lead, shut, (t, way, good, id) => { assert.deepEqual(t.take(), [{ type: shut ? 'closed' : 'noway', way, keep: good }], id); assert.equal(t.call, good, id); });
-    assert.ok(n > 45, `${n} junctions tried`);
+    assert.ok(n > 40, `${n} junctions tried`);
   }
 });
 test('and one there’s room to stop for is asked about again', () => {
@@ -357,7 +377,7 @@ test('told another way as they go into the turn, the driver goes on round it', (
       }
       assert.equal(t.state, 'arrived', b.id); assert.equal(t.stamps.way, true, b.id + ' still went the good way');
     });
-    assert.ok(n > 45, `${n} junctions tried`);
+    assert.ok(n > 40, `${n} junctions tried`);
   }
 });
 test('any sooner than that they do as they’re told, and stopped halfway in they come round to it', () => {
@@ -371,8 +391,8 @@ test('no way on: the driver stops where the road does, and waits to be told', ()
   assert.equal(t.v, 0); assert.ok(t.left >= 0 && t.left < 12); assert.equal(t.e.id, b.par.path[0]); t.say(good); until(t, t => t.e.id === b.par.path[1], 5);
 });
 test('after a wrong call at the line there’s time for another before the driver picks, and nobody honks twice', () => {
-  const b = buildTrip(tripSpec('barlow', 1)); for (const [at, more] of [[3, ['honk']], [8, []], [12.9, []]]) { // so many seconds after they've stopped
-    const t = new Trip(b.w, b.setup); t.go(); const before = until(t, t => t.waited > at), honks = before.filter(e => e.type === 'honk').length, way = ['left', 'straight', 'right'].find(k => t.ways()[k] === undefined), nap = t.nap, from = t.t;
+  const b = buildTrip(tripSpec('barlow', 2)); for (const [at, more] of [[3, ['honk']], [8, []], [12.9, []]]) { // so many seconds after they've stopped
+    const t = new Trip(b.w, b.setup); t.go(); const before = until(t, t => t.waited > at), honks = before.filter(e => e.type === 'honk').length, way = ['left', 'straight', 'right'].find(k => t.hears()[k] === undefined), nap = t.nap, from = t.t;
     t.say(way); assert.equal(t.take().at(-1).type, 'noway'); const seen = until(t, t => t.call, 11).map(e => e.type).filter(k => k === 'honk' || k === 'picked'); assert.deepEqual(seen, [...more, 'picked'], `told wrong at ${at} s`); assert.equal(honks + more.length, 1);
     if (at > 7) { assert.ok(Math.abs(t.t - from - 6) < 0.1, `${(t.t - from).toFixed(1)} s to think again`); assert.ok(nap - t.nap < 14, 'and it’s only the sitting there that wears the nap'); }
   }
@@ -479,10 +499,10 @@ test('waking them loses the stamp for good, though they settle again', () => { c
 }
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
-const oneWord = (b, way, others = ['straight', 'right', 'left']) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 400 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = t.open(); t.say([way, ...others].find(k => o[k] !== undefined)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean); };
+const oneWord = (b, way, others = ['straight', 'right', 'left'], hears = true) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 600 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = hears ? t.hears() : t.ways(); t.say([way, ...others].find(k => o[k] !== undefined && !b.w.edges[o[k]].closed)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean) && t.roads.join(); };
 test('somebody who only ever says one thing doesn’t do well', () => {
-  const did = sets.map(trip).map(b => [b.id, ['left', 'straight', 'right'].filter(way => oneWord(b, way))]).filter(([, words]) => words.length);
-  assert.ok(did.length <= 3 && did.every(([, words]) => words.length === 1), 'one word did for ' + JSON.stringify(did));
+  const did = sets.map(trip).map(b => [b.id, new Set(['left', 'straight', 'right'].map(way => oneWord(b, way)).filter(Boolean))]).filter(([, went]) => went.size);
+  assert.ok(did.length <= 3 && did.every(([, went]) => went.size === 1), 'one word did for ' + did.map(([id, went]) => `${id} (${went.size})`)); // at a bend two words can be the same road
 });
 test('the four trips on a map are four different drives', () => {
   for (const m of MAPS) {
@@ -495,8 +515,10 @@ test('the four trips on a map are four different drives', () => {
   }
 });
 test('and never at all on today’s trip, or on any road', () => { // whichever of the others they'd rather
-  const all = [...days('2026-12-29', 84).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20), ...['rv97', 'rv142', 'sp267'].map(s => randomSpec(s, 0))].map(trip); // and three counties where one word would do for every trip there is
-  const did = all.filter(b => ['left', 'straight', 'right'].some(way => oneWord(b, way) || oneWord(b, way, ['left', 'right', 'straight']))).map(b => b.id); assert.deepEqual(did, []);
+  const all = [...days('2026-12-29', 112).map(daySpec), ...any(0, 20), ...any(1, 20), ...any(2, 20), ...['rv97', 'rv142', 'sp267'].map(s => randomSpec(s, 0)), ...[0, 1, 2].flatMap(level => Array.from({ length: 30 }, (_, i) => randomSpec('twelveletter'.slice(0, -2) + String(i).padStart(2, '0'), level)))].map(trip); // and three counties where one word would do for every trip there is
+  // The ones from before Straight did for a bend were chosen when it didn't, and they've stayed as they were.
+  assert.equal(new Date(NEWER + 'T12:00:00Z').getUTCDay(), 1); assert.deepEqual([all.filter(b => b.newer).length, all.filter(b => b.id.startsWith('day') && !b.newer).map(b => b.id)], [90 + 92, days('2026-12-29', 20).map(d => 'day-' + d)]);
+  const did = all.filter(b => ['left', 'straight', 'right'].some(way => oneWord(b, way, undefined, b.newer) || oneWord(b, way, ['left', 'right', 'straight'], b.newer))).map(b => b.id); assert.deepEqual(did, []);
   assert.ok(all.every(b => b.par.turns > 0 && b.par.calls > 1));
 });
 
