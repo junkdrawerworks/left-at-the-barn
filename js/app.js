@@ -45,16 +45,18 @@ function nextTrip(just) {
 
 // ---- The first screen ----
 const TODAY = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 2.500L45.500 24 24 45.500 2.500 24z" fill="none" stroke="currentColor" stroke-width="3.200" stroke-linejoin="round"/><path d="M19 35V25a5 5 0 0 1 5-5h4" fill="none" stroke="currentColor" stroke-width="4.200"/><path d="M27 13.500v13l8-6.500z" fill="currentColor"/></svg>'.replace(/(\.\d)00/g, '$1');
+const LEDE = $('lede').textContent, ALL = 'That’s every map driven. For somewhere you’ve never been, there’s Any road, down at the bottom.';
+const driven = m => m.trips.every((_, i) => kept.done[`${m.id}-${i + 1}`] === 7); // all twelve stamps there are on its four trips
 let shown = null; // the day the glovebox was laid out for
 function home() {
   const t = shown = today(), spec = daySpec(t), T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
-  $('unkept').hidden = keeping();
+  $('unkept').hidden = keeping(); $('lede').textContent = MAPS.every(driven) ? ALL : LEDE;
   const next = nextTrip(), box = $('maps'); box.replaceChildren();
   for (const m of MAPS) {
     const card = el('section', 'map'), cover = el('div', 'cover'), inner = el('div', 'in'); card.style.setProperty('--c', m.color); cover.style.backgroundImage = `url(covers/${m.id}.webp)`;
-    const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971')); inner.append(el('p', '', m.blurb));
+    const h = el('h3', '', m.title); h.id = 'm-' + m.id; card.setAttribute('aria-labelledby', h.id); cover.append(h, el('small', '', m.edition ?? '1971'), ...(driven(m) ? [el('b', 'driven', 'Driven')] : [])); inner.append(el('p', '', driven(m) ? m.driven : m.blurb));
     m.trips.forEach((x, i) => { const id = `${m.id}-${i + 1}`, b = button('', id === next ? 'next' : '', e => pick(e, id)); b.dataset.id = id; b.append(el('span', '', x.title + (id === next ? '  ' : ''))); /* the spaces are the gap before the tag, and go if it's on a line of its own */ b.insertAdjacentHTML('beforeend', row(kept.done[id] ?? 0)); inner.append(b); });
     card.append(cover, inner); box.append(card);
   }

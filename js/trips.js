@@ -16,10 +16,11 @@ export const MIXED = '2027-01-11';
 export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
-// tools/scout.mjs, which checks each can be done on time with everyone asleep).
+// tools/scout.mjs, which checks each can be done on time with everyone asleep). `driven` is what its card says, in place of `blurb`, once they all have
+// their three stamps.
 export const MAPS = [
   {
-    id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.',
+    id: 'barlow', title: 'Barlow County', color: '#c8341f', blurb: 'Nice day, dry roads, and signs at every junction.', driven: 'All twelve. You could do it without the map now.',
     world: { seed: 'barlow', cols: 4, rows: 4, routes: 2, towns: 5, gravel: 0.2, woods: 3, put: { 1: 'church', 14: 'barn' } },
     all: { signs: 2, look: 'clear', mark: true, sleeper: 'baby', due: 15 * 60 },
     trips: [
@@ -30,7 +31,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'lakes', title: 'Two Lakes', color: '#2b6f86', blurb: 'It’s raining, and nobody can see the lakes.',
+    id: 'lakes', title: 'Two Lakes', color: '#2b6f86', blurb: 'It’s raining, and nobody can see the lakes.', driven: 'All twelve. It’s stopped raining, and there are the lakes.',
     world: { seed: 'lakes', cols: 4, rows: 5, lake: 2, routes: 2, towns: 6, gravel: 0.2, ridge: 3, put: { 11: 'school' } },
     all: { signs: 2, look: 'rain', sleeper: 'dog', due: 11 * 60 },
     trips: [
@@ -41,7 +42,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'ridge', title: 'Bobcat Ridge', color: '#7a4b2c', blurb: 'Fog and gravel. You can hear the lookout but you can’t see it.',
+    id: 'ridge', title: 'Bobcat Ridge', color: '#7a4b2c', blurb: 'Fog and gravel. You can hear the lookout but you can’t see it.', driven: 'All twelve. The fog’s lifted, and there’s the lookout.',
     world: { seed: 'ridge', cols: 5, rows: 4, gravel: 0.32, woods: 8, ridge: 0, towns: 5, put: { 3: 'orchard', 14: 'lookout', 11: 'barn' } },
     all: { signs: 1, look: 'fog', sleeper: 'cat', due: 10 * 60 },
     trips: [
@@ -52,7 +53,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, they’ve built one, and not everything beside them is still standing.',
+    id: 'pickett', title: 'Pickett County', color: '#8a6a1c', edition: '1958', blurb: 'Your uncle’s map, from 1958. Roads have closed since, they’ve built one, and not everything beside them is still standing.', driven: 'All twelve. You know the roads better than the map.',
     world: { seed: 'pickett', cols: 5, rows: 5, ridge: 1, towns: 7, put: { 7: 'silo', 5: 'church', 9: 'diner' } },
     all: { signs: 1, look: 'gold', old: true, sleeper: 'grandpa', due: 18 * 60, since: { shut: [5, 24], built: 19, gone: [19, 24], fresh: [11, 18] } }, // the radio mast and the orchard are gone, and there's a campground and a giant cow
     trips: [
@@ -63,7 +64,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'percolator', title: 'Percolator County', color: '#5d6b2f', blurb: 'Early start. The coffee went on the map, right where you need it.',
+    id: 'percolator', title: 'Percolator County', color: '#5d6b2f', blurb: 'Early start. The coffee went on the map, right where you need it.', driven: 'All twelve. Have a coffee. Not over the map.',
     world: { seed: 'percolator', cols: 5, rows: 5, ridge: 0, towns: 6, gravel: 0.26, put: { 7: 'barn', 11: 'church', 14: 'pump', 16: 'gas' } },
     all: { signs: 1, look: 'morning', wear: 'coffee', sleeper: 'baby', due: 8 * 60 },
     trips: [
@@ -74,7 +75,7 @@ export const MAPS = [
     ],
   },
   {
-    id: 'vesper', title: 'Vesper County', color: '#3a3f7a', blurb: 'After dark, on a map that’s coming apart at the folds. Hardly any signs.',
+    id: 'vesper', title: 'Vesper County', color: '#3a3f7a', blurb: 'After dark, on a map that’s coming apart at the folds. Hardly any signs.', driven: 'All twelve, and hardly a sign to go by.',
     world: { seed: 'vesper', cols: 5, rows: 5, ridge: 2, towns: 7, put: { 17: 'diner' } },
     all: { signs: 0, look: 'night', wear: 'worn', sleeper: 'dog', due: 21 * 60 },
     trips: [
