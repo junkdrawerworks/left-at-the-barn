@@ -642,6 +642,21 @@ test('waking them loses the stamp for good, though they settle again', () => { c
 }
 
 // One word at every junction, and where there's no road that way, whatever the driver would've picked. Is that all it takes?
+test('a drive that’s been put away and got out again goes on just as if it hadn’t been', () => {
+  const calls = ['left', 'straight', 'right']; let there = 0, got = 0;
+  for (const id of ['barlow-0', 'ridge-1', 'lakes-1', 'vesper-2', 'percolator-3', 'pickett-2']) for (const at of [40, 700, 1500, 2600]) {
+    const [map, n] = id.split('-'), b = trip(tripSpec(map, +n)), r = rng('away' + id + at), fresh = () => new Trip(b.w, b.setup), on = fresh(); let back = null; on.go(); // the odd wrong turn, a change of pace, Ask and Turn round
+    for (let i = 0; i < 9000 && on.state !== 'arrived'; i++) {
+      if (i === at) { const kept = JSON.stringify(on.pack()); back = fresh(); assert.equal(back.unpack(JSON.parse(kept)), true, `${id} at ${at}`); assert.equal(JSON.stringify(back.pack()), kept); on.take(); }
+      const both = [on, back].filter(Boolean), roll = r.int(0, 1500), way = r.pick(calls), pace = r.pick(Object.keys(PACE)), o = on.node === on.to ? {} : on.ways(), { path } = b.par, good = Object.keys(o).find(w => o[w] === path[path.indexOf(on.e.id) + 1]);
+      for (const t of both) { if (t.asked && !t.call) t.say(good ?? way); if (roll === 1) t.setPace(pace); if (roll === 2) t.say(way); if (roll === 3 && t.state === 'drive') t.ask(); if (roll === 4 && t.state === 'drive') t.uturn(); if (t.state === 'over' && roll < 99) t.go(); t.tick(1 / 30); }
+      if (back) assert.deepEqual(back.take(), on.take(), `${id}, kept at ${at}, and then at ${i}`);
+    }
+    if (on.state === 'arrived') there++; if (back) { assert.deepEqual(back.pack(), on.pack(), `${id} at ${at}`); assert.deepEqual(back.stamps, on.stamps); got++; }
+  }
+  assert.ok(there > 5 && got > 20, `${there} there, ${got} got out again`);
+  const b = trip(tripSpec('barlow', 0)), t = new Trip(b.w, b.setup), was = JSON.stringify(t.pack()); for (const bad of [null, undefined, 7, 'x', [], {}, { ...t.pack(), e: 'x' }, { ...t.pack(), s: 1e9 }, { ...t.pack(), state: 'parked' }]) assert.equal(t.unpack(bad), false); assert.equal(JSON.stringify(t.pack()), was, 'and one that’s no good changes nothing');
+});
 const oneWord = (b, way, others = ['straight', 'right', 'left'], hears = true) => { const t = new Trip(b.w, b.setup); t.go(); for (let i = 0; i < 30 * 600 && t.state !== 'arrived'; i++) { if (t.asked && !t.call) { const o = hears ? t.hears() : t.ways(); t.say([way, ...others].find(k => o[k] !== undefined && !b.w.edges[o[k]].closed)); } t.tick(1 / 30); t.take(); } return t.state === 'arrived' && Object.values(t.stamps).every(Boolean) && t.roads.join(); };
 test('somebody who only ever says one thing doesn’t do well', () => {
   const did = sets.map(trip).map(b => [b.id, new Set(['left', 'straight', 'right'].map(way => oneWord(b, way)).filter(Boolean))]).filter(([, went]) => went.size);

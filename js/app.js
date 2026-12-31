@@ -1,6 +1,6 @@
 // The glovebox (the first screen), the sheets, and getting from one to the other.
 import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec, homeSpec } from './trips.js';
-import { kept, keep, takeIn, keeping, row, count } from './store.js';
+import { kept, keep, takeIn, keeping, row, count, DRIVE, keptDrive } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld, KINDS } from './world.js';
@@ -86,7 +86,7 @@ function redraw() { // with whatever was picked out in it still picked out
 const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
 addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
 const others = () => { takeIn(); redraw(); }; // and it shows what's been earned in another tab, or while this page was put by for the Back button
-addEventListener('storage', others); addEventListener('pageshow', e => { if (e.persisted) others(); });
+addEventListener('storage', e => { if (e.key !== DRIVE) others(); }); addEventListener('pageshow', e => { if (e.persisted) others(); });
 
 // The road above it, with nobody navigating.
 const hero = { scene: new Scene($('hero')), trip: null, was: 0, raf: 0, seen: true };
@@ -133,14 +133,14 @@ function pick({ currentTarget: b }, id, replace) {
   requestAnimationFrame(() => setTimeout(() => { if (picked === b) go(id, replace); }));
 }
 function unpick() { picked?.classList.remove('down'); picked = null; }
-function enter(id) {
+function enter(id, was) { // `was` is the drive that was going on when the page was loaded again
   unpick(); const spec = specFor(id); if (!spec) { nowhere(id); return; }
   sound.setSound(kept.sound); sound.again();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
   const day = dayIn(b.id); if (day) b.title = dayTitle(day);
-  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); car.openTrip(b, { first: !kept.drove }); document.title = `${b.title} · Left at the Barn`;
-  $('go').focus({ preventScroll: true });
+  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); const on = car.openTrip(b, { first: !kept.drove, was }); document.title = `${b.title} · Left at the Barn`;
+  if (on) menu(true); else $('go').focus({ preventScroll: true }); // paused, with a button to drive on
 }
 function leave() { // and you're at the trip you've come back from, or today's
   const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
@@ -304,8 +304,8 @@ async function share(btn, b, mask, why, day) { // what the card says, which is h
 // ---- Off we go ----
 soundOn(false);
 const link = inHash(), first = specFor(link)?.id, was = here; // a reload is still where it was
-if (first) { if (was.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first); } else if (link) nowhere(link); else { home(); heroStart(); }
-if (was.sheet || was.on) back(null, 1000, was.sheet && was.on ? 2 : 1); // but the sheet it had open is gone, and so's the drive
+if (first) { if (was.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first, was.trip === first ? keptDrive(first) : null); } else if (link) nowhere(link); else { home(); heroStart(); }
+if (was.sheet || was.on) back(null, 1000, was.sheet && was.on ? 2 : 1); // but the sheet it had open is gone, and if they were driving it's as if Back had stopped them
 car.lettering();
 if (location.protocol === 'https:' || location.hostname === 'localhost') { try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch { /* a framed copy: no offline there */ } }
 globalThis.barn = { car, go, specFor, kept }; // for the tests, and the tools that take the pictures

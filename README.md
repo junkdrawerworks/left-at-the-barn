@@ -28,7 +28,7 @@
 - **Today's trip** is the same for everyone. It's easy on Monday and harder every day until Sunday, with an errand to suit the hour and the weather. About one week in three it's fog on Tuesday and not rain, a hole in the map on Thursday and not coffee, dusk on Saturday or a wet Sunday. The last five days are in a row under it, so you can go back to one you missed. **Any road** makes up a new county every time, and each has its own mix of landmarks: one might have four windmills and no church. A link to an old day's trip still opens it, and offers you today's at the end.
 - **The map is paper.** Drag it, pinch it or tap the magnifying glass to look closer, turn it round to face the way you're going, draw on it, or put a penny where you think you are and slide it along as you go. Tap the penny to pick it up. The key, down by the pencil, says what everything on it is, and has an index of the towns with the square each one's in: Mercy B5.
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
-- **One stray Back doesn't lose the drive.** While you're driving, the first one opens the menu and the second one leaves.
+- **One stray Back doesn't lose the drive.** While you're driving, the first one opens the menu and the second one leaves. If the page loads again halfway, you're back where you were, stopped, with your pencil lines and your penny.
 - **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you, and slows it down at Easy, so going gently won't make you late. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
 - **Buzz**, in the menu on an Android phone. Two knocks at the tracks, harder the faster you take them and none at Easy, a patter over a plank bridge, a long buzz if somebody honks, and a tap as each stamp lands. Chrome can do it. An iPhone can't, and Firefox has it switched off, so there's no switch on those. It won't while the phone's on silent, and it starts off if the phone's been asked for less motion.
 - On a computer: the arrow keys call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and - go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu. Tab to the map, and Enter puts a penny down where the cross is.
@@ -71,7 +71,7 @@ Before a trip is offered, `par()` in `js/trip.js` drives every sensible way ther
 - `js/mirror.js`: who's in the back.
 - `js/car.js`: the screen you play on. `js/app.js`: the glovebox, the menu, links and the Back button.
 - `js/lines.js`: what everybody says. `js/sound.js`: every sound, made in code. `js/buzz.js`: what you feel on a phone that can do it.
-- `js/store.js`: your stamps.
+- `js/store.js`: your stamps, and the drive you're in the middle of.
 - `js/edge-guard.js`: keeps a drag near the side of a phone's screen from counting as Back.
 - `fonts/`: Overpass (drawn from the lettering on American road signs), Patrick Hand and Gelasio (SIL Open Font License), served from here so nothing loads from elsewhere.
 - `sw.js`: keeps a copy for using offline, and opens from it when the connection isn't answering. `FILES` in it is a fingerprint of the files it keeps. `npm test` fails until it matches, so a release never leaves the copy half old.

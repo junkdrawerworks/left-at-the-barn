@@ -10,6 +10,7 @@ const slip = async () => { await cdp.send('Input.dispatchTouchEvent', { type: 't
 const start = async () => { await load(); await page.locator('.map button').first().tap(); await page.tap('#go'); };
 
 const HOME = { home: true, id: null, phase: null, hash: '', sheet: false }, ON = { home: false, id: 'barlow-1', phase: 'drive', hash: '#barlow-1', sheet: false }, MENU = { ...ON, sheet: true }, NOTE = { ...ON, phase: 'plan' };
+const again = async () => { await page.reload(); await page.waitForFunction(() => window.barn); await wait(250); };
 const go = async (which, want, what) => { await (which === 'Back' ? page.goBack() : page.goForward()); await wait(200); assert.deepEqual(await at(page), want, what); }, ticks = () => page.evaluate(async () => { const t = barn.car.inside.trip, was = t.t; await new Promise(r => setTimeout(r, 200)); return t.t > was; }), menu = n => page.locator('#page .list button').nth(n).tap();
 
 // From the glovebox, one Back from the note is home again. Once they're driving, the first only opens the menu, with the car stopped, and it's the next that's home. One more is off the site.
@@ -48,7 +49,7 @@ await load('#barlow-1'); await page.tap('#go'); await glovebox(page); assert.dee
 
 // A slip off the edge of the screen: still in the car and still going, and at its address, so a reload is the same trip.
 await start(); await slip(); await go('Back', ON, 'a slip');
-await page.reload(); await page.waitForFunction(() => window.barn); await wait(250); assert.equal((await at(page)).id, 'barlow-1', 'a reload after a slip'); await go('Back', HOME, 'and one Back from there is home');
+await again(); assert.deepEqual(await at(page), MENU, 'a reload after a slip'); await go('Back', HOME, 'and one Back from there is home');
 // But the menu's own way out isn't a slip, however soon after one.
 await start(); await slip(); await glovebox(page); assert.equal((await at(page)).home, true, 'out by the menu, a moment after a slip');
 await start(); await slip(); await page.tap('#menu'); await menu(0); await wait(150); assert.deepEqual(await at(page), ON, 'the menu closes'); await wait(1000); await go('Back', MENU); await go('Back', HOME);
@@ -63,8 +64,15 @@ await start(); await page.tap('#menu'); await go('Back', ON); await go('Forward'
 // Forward from the glovebox gets back into the car, at the note. The drive's over, so Forward onto that is the note as well, and then Back is home.
 await go('Forward', NOTE); await go('Forward', NOTE); await go('Back', HOME);
 await start(); await driveOn(page, 300); await wait(500); await page.tap('#after .big'); await wait(150); await page.goForward(); await wait(300); assert.equal((await at(page)).id, 'barlow-2', 'nor is it the trip before'); await go('Back', HOME);
-// A reload with the menu open, whoever opened it: the menu's gone, and one Back is home.
-for (const up of [() => page.tap('#menu'), () => page.goBack()]) { await start(); await up(); await wait(100); await page.reload(); await page.waitForFunction(() => window.barn); await wait(250); assert.deepEqual(await at(page), NOTE); await go('Back', HOME, 'one Back, after a reload with the menu open'); }
+// A reload at the note is the note, and at the card it's the note. On the way, the drive's still there and it's stopped, whether or not there was a menu open and whoever opened it: Drive on and it's as it was, or one Back is home.
+await load(); await page.locator('.map button').first().tap(); await page.waitForFunction(() => barn.car.inCar()); await again(); assert.deepEqual(await at(page), NOTE); await go('Back', HOME);
+await start(); await driveOn(page, 300); await wait(300); await again(); assert.deepEqual(await at(page), NOTE); await go('Back', HOME);
+for (const up of [async () => {}, () => page.tap('#menu'), () => page.goBack(), async () => { await page.goBack(); await wait(100); await menu(2); }]) {
+  await start(); await up(); await wait(100); await again(); assert.deepEqual(await at(page), MENU); assert.equal(await page.textContent('#page .list button'), 'Drive on'); assert.equal(await ticks(), false); await go('Back', HOME, 'one Back, after a reload'); await page.goBack(); assert.equal(page.url(), 'about:blank');
+  await start(); await up(); await wait(100); await again(); await menu(0); await wait(100); assert.deepEqual(await at(page), ON); assert.equal(await ticks(), true); await go('Back', MENU); await go('Back', HOME); await go('Forward', NOTE, 'it went when they left');
+}
+// On a link as well, and somebody who goes off to another page and comes back is where they were.
+await load('#barlow-1'); await page.tap('#go'); await again(); assert.deepEqual(await at(page), MENU); await page.goBack(); assert.equal(page.url(), 'about:blank'); await page.goForward(); await page.waitForFunction(() => window.barn); await wait(250); assert.deepEqual(await at(page), MENU, 'back from another page'); await menu(3); await wait(300); assert.deepEqual(await at(page), HOME);
 // An address typed in with How it works open: it opens the trip. So does one typed in on the road, and Back from that is the note of the one they were on.
 await load(); await page.tap('#how'); await page.evaluate(() => { location.hash = '#barlow-2'; }); await wait(200); assert.deepEqual(await at(page), { ...NOTE, id: 'barlow-2', hash: '#barlow-2' }); await glovebox(page); assert.equal((await at(page)).home, true);
 await start(); await page.evaluate(() => { location.hash = '#barlow-2'; }); await wait(200); assert.equal((await at(page)).id, 'barlow-2'); await page.tap('#go'); await go('Back', { ...MENU, id: 'barlow-2', hash: '#barlow-2' }); await go('Back', NOTE); await go('Back', HOME);

@@ -14,6 +14,8 @@ const roll = far => (far < BRAKE / 9 ? 3 * Math.max(0, far) : Math.sqrt(2 * BRAK
 const TURN = 10; // and it's going into its turn from here
 // How fast sleep wears off on gravel, and comes back on a smooth road, in points a second out of 100.
 const RATTLE = { easy: 0.6, cruise: 2.5, step: 4.2 }, SOOTHE = { easy: 0.8, cruise: 0.7, step: 0.4 };
+// All there is to a drive that's under way, but for where it's going and what's the same every time. (The road it's on and the one before that are kept as their numbers.)
+const SO_FAR = ['dir', 's', 'v', 'state', 'pace', 'call', 'asked', 'clock', 'nap', 'low', 'awake', 'woke', 'woken', 'lost', 'calm', 'stirred', 'miles', 'tracks', 'uturns', 'asks', 'picks', 'circled', 'repeat', 'waited', 'still', 't', 'eased', 'gentle', 'roads', 'nodes', 'track', 'spin', 'veer', 'calls', 'passed', 'rough'];
 export const bump = v => (v <= 8 ? 3 : 3 + (v - 8) * 2); // a rail crossing at v metres a second
 
 export class Trip {
@@ -191,6 +193,17 @@ export class Trip {
     this.e = this.w.edges[next]; this.dir = this.e.a === n ? 1 : -1; this.s = Math.max(0, over); this.passed = 0;
     this.track.push([this.w.nodes[n].x, this.w.nodes[n].y]);
     if (big) { this.call = null; this.asked = false; this.waited = 0; this.tell('turned', { way, node: n }); }
+  }
+
+  // ---- Putting it away, and getting it out again ----
+  pack() { return { ...Object.fromEntries(SO_FAR.map(k => [k, this[k]])), e: this.e.id, prev: this.prev && { e: this.prev.e.id, dir: this.prev.dir } }; }
+  unpack(d) { // -> false, with nothing changed, if it isn't one of those or it's of somewhere else
+    const { edges, nodes } = this.w, num = Number.isFinite, all = (l, ok) => Array.isArray(l) && l.every(ok), road = e => Number.isInteger(e) && e in edges, way = v => v === 1 || v === -1;
+    const like = k => { const was = this[k]; return k === 'call' ? [null, 'left', 'straight', 'right'].includes(d[k]) : typeof was === 'number' ? num(d[k]) : typeof was === typeof d[k]; };
+    const good = d && SO_FAR.every(like) && road(d.e) && way(d.dir) && d.s >= 0 && d.s <= edges[d.e].len && ['drive', 'over'].includes(d.state) && Object.hasOwn(PACE, d.pace) && d.passed >= 0 && (d.prev === null || (road(d.prev?.e) && way(d.prev.dir)))
+      && all(d.roads, road) && d.roads.length && all(d.nodes, n => Number.isInteger(n) && n in nodes) && all(d.track, p => all(p, num) && p.length === 2) && d.track.length && all(d.woken, w => w === null || typeof w === 'string') && all(d.lost, l => [l?.n, l?.from, l?.to].every(num));
+    if (!good) return false;
+    for (const k of SO_FAR) this[k] = d[k]; this.e = edges[d.e]; this.prev = d.prev && { e: edges[d.prev.e], dir: d.prev.dir }; return true;
   }
 
   // ---- Where that is, for drawing ----

@@ -1,5 +1,5 @@
 // What's kept on this device, and nowhere else: the stamps you've earned, the most minutes you've had to spare earning all three on a trip (`best`), the days you've
-// driven, and your settings.
+// driven, and your settings. By itself, under a name of its own, there's the drive you're in the middle of.
 const KEY = 'left-at-the-barn.v1';
 const blank = () => ({ done: {}, days: {}, best: {}, sound: true, relaxed: false, honked: false, last: null, drove: 0 });
 // There's a `buzz` as well once they've switched it on or off. Till then it goes by the phone (see js/buzz.js).
@@ -29,6 +29,13 @@ export function keep({ done, days, best, drove, ...rest }) {
   takeIn(); merge({ done, days, best, drove }); Object.assign(kept, rest);
   try { localStorage.setItem(KEY, JSON.stringify(kept)); held = true; } catch { held = false; }
 }
+
+// The drive that's going on, so that loading the page again doesn't lose it. There's only ever the one, the last there was, and it goes when it's over. What's in it is for js/car.js to say, and
+// to make sense of. It's nothing to do with the stamps: without it, or if it can't be read, a trip opens at the note.
+export const DRIVE = 'left-at-the-barn.drive';
+export const keepDrive = d => { try { localStorage.setItem(DRIVE, JSON.stringify(d)); } catch { /* there's no room, or it's not allowed */ } };
+export const keptDrive = id => { try { const d = JSON.parse(localStorage.getItem(DRIVE)); return isObj(d) && d.id === id ? d : null; } catch { return null; } };
+export const dropDrive = id => { if (keptDrive(id)) try { localStorage.removeItem(DRIVE); } catch { /* it wasn't kept, then */ } };
 
 // The three stamps, as bits: got there on time, never woke anybody, never went wrong.
 export const STAMPS = [

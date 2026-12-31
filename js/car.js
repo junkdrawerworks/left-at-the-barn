@@ -8,7 +8,7 @@ import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
 import { sinceThen, inWords } from './paper.js';
 import { Rails } from './train.js';
-import { STAMPS, stamp, bits, kept, keep } from './store.js';
+import { STAMPS, stamp, bits, kept, keep, keepDrive, dropDrive } from './store.js';
 import * as buzz from './buzz.js';
 import * as sound from './sound.js';
 
@@ -29,19 +29,20 @@ export const driving = () => inCar() && phase === 'drive';
 export const settled = (at = performance.now()) => at - changed > 450;
 
 // ---- Getting in ----
-export function openTrip(b, opts = {}) {
-  built = b; first = !!opts.first; car.hidden = false; car.classList.remove('done');
+export function openTrip(b, opts = {}) { // -> whether they're back in the drive there `was`
+  if (built) dropDrive(built.id); built = b; first = !!opts.first; car.hidden = false; car.classList.remove('done');
   setup(); scene.show(b.w, b.look);
   map.resize(); map.show(b.w, copy());
   car.dataset.look = b.look;
-  resize(); start();
-  sound.paper();
+  const { was } = opts, back = !!was && resume(was); if (!back) dropDrive(b.id);
+  resize(); if (back) map.put(was.view, was.lying); start();
+  sound.paper(); return back;
 }
 // This trip's copy of the map, opened to show where you're leaving from, if you know, and where you're going. If the note says how to find that, there's no circle and it's opened no differently for it.
 const ends = found => [...(built.nod ? [] : [built.setup.from]), ...(found ? [built.setup.to] : [])].map(n => built.w.nodes[n]);
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: ends(!built.where), ...(built.where && { circle: null }) });
-export function again() { const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
-export function closeTrip() { stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
+export function again() { dropDrive(built.id); const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
+export function closeTrip() { if (built) dropDrive(built.id); stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); buzz.still(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
@@ -68,12 +69,31 @@ export function ring() {
   map.open(); aloud(`Circled on the map: ${built.place}.`);
 }
 export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
+function away() { phase = 'drive'; changed = performance.now(); car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false; }
 export function setOff() {
   if (phase !== 'plan') return;
-  phase = 'drive'; changed = performance.now(); car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false;
-  sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
+  away(); sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
   if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(line(built.nod ? LINES.up : BACK[built.sleeper].off));
   $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
+}
+
+// ---- Keeping their place ----
+// The drive's put away every second as they go, and when the page is on its way out, so if it's loaded again they're back where they were. It's gone once they're there, or they start again, or they
+// go to the glovebox. `of` is the trip and the length of every road, in case they've moved in a new version of the game.
+const of = () => JSON.stringify([built.setup, built.w.edges.map(e => +e.len.toFixed(3))]); let savedAt = 0;
+export function save() {
+  if (!driving()) return; const { strokes, penny, xs } = map.copy; savedAt = performance.now();
+  keepDrive({ id: built.id, of: of(), trip: trip.pack(), copy: { strokes, penny, xs }, view: map.going ?? map.view, lying: map.lying, zero, since: $('since').textContent, first, told: [...told], tips: [...tips], chats, last, nagAt, coming: !!rails.coming, over: rails.over });
+}
+addEventListener('pagehide', save);
+function resume(d) { // -> false if there's anything about it that can't be right, and then it's as if there'd been nothing kept
+  const num = Number.isFinite, all = (l, ok) => Array.isArray(l) && l.every(ok), spot = p => all(p, num) && p.length === 2, words = l => all(l, s => typeof s === 'string'), { copy: c, view: v } = d;
+  if (d.of !== of() || !c || !v || !all(c.strokes, s => all(s, spot) && s.length > 1) || !(c.penny === null || spot(c.penny)) || !all(c.xs, x => [x?.x, x?.y, x?.h].every(num)) || ![v.x, v.y, v.k, v.rot, d.zero, d.nagAt].every(num) || ![null, 'open', 'flat'].includes(d.lying)) return false;
+  if (!words(d.told) || !words(d.tips) || !words([d.last, d.since]) || !all(d.chats, num) || !(d.over === null || [d.over?.id, d.over?.s].every(num)) || !trip.unpack(d.trip)) return false;
+  first = !!d.first; told = new Set(d.told); tips = new Set(d.tips); chats = d.chats; nagAt = d.nagAt; if (!d.coming) rails.coming = null; rails.over = d.over; // a train that was going over has gone
+  Object.assign(map.copy, { strokes: c.strokes, penny: c.penny, xs: c.xs }, trip.circled && { circle: built.copy.circle, see: ends(true) });
+  away(); zero = d.zero; $('since').textContent = d.since; signs(); calls(); paces(); turnable(); dials(true); if (unanswered()) { $('calls').classList.add('asking'); say(line(LINES.junction), { hold: true }); } else last = d.last;
+  return true;
 }
 
 // A phone's screen goes dark after half a minute with nobody touching it, and there's plenty of road with nothing to touch.
@@ -322,12 +342,13 @@ function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = 
 // ---- The loop ----
 function start() { stop(); was = performance.now(); paused = false; map.enabled = true; raf = requestAnimationFrame(frame); }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
-export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) { sound.quiet(); buzz.still(); } else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
+export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) { save(); sound.quiet(); buzz.still(); } else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
   const lap = now - was, dt = Math.min(0.1, Math.max(0, lap / 1000)); was = now;
   if (paused || document.hidden) { skip = 5; return; }
+  if (now - savedAt > 1000) save();
   const live = phase === 'drive' || phase === 'there', up = (show() >= 0 && !moving.matches) || (!!rails.train && phase === 'end');
   if (live) tick(dt); else { idle += dt; if (phase === 'end') freight(dt); } if (show() >= 0 && !moving.matches) bangs();
   // Parked, the view hardly changes, so it's drawn a few times a second. Stopped on the way it's about twenty, unless there's somebody coming, and on the move it's every frame.
@@ -397,6 +418,7 @@ function board() {
 const TALL = new Set(['church', 'pump', 'lookout', 'mast', 'light']);
 const ease = k => { k = Math.min(1, k); return k * k * (3 - 2 * k); };
 function arrived() {
+  dropDrive(built.id);
   phase = 'there'; there = gone = 0; lit = idle; hush(); later = []; aired = []; $('heard').textContent = ''; unsure(); screenOn(false); sound.quiet(); sound.door(); car.dataset.blink = ''; car.classList.remove('lit');
   const mask = bits(trip.stamps), day = built.id.startsWith('day-') && built.id.slice(4), before = (day ? kept.days[day] : kept.done[built.id]) ?? 0; got = { mask, before, all: before !== 7 && (before | mask) === 7, best: mask === 7 && !trip.gentle && trip.spare > kept.best[built.id] }; // the ones it had already, whether that's the set, and whether there's never been as long to spare
   aside = posted === null ? facing(trip.pose())?.[0] ?? 0 : lookAt;

@@ -152,9 +152,11 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
   await page.tap('#go'); await page.waitForFunction(() => ac.state === 'running'); await driveOn(page, 6, false); const before = await page.evaluate(() => puffs); await page.tap('[data-way=left]'); assert.ok(await page.evaluate(() => puffs) > before, 'a call you can hear'); assert.equal(await page.evaluate(() => ears), 1); assert.deepEqual(grumbles, [], 'all the way');
   // Somebody goes by the other way, and the tyres scrub as you turn round.
   await page.evaluate(() => { Math.random = () => 0.4; }); await driveOn(page, 60); assert.ok(await page.evaluate(() => falls.includes(350)), 'a car goes by'); await page.evaluate(() => { falls = []; const { car } = barn, t = car.inside.trip; for (let k = 0; k < 900 && !(t.canTurn() && !t.rough); k++) car.tick(1 / 30); car.round(); }); assert.ok(await page.evaluate(() => falls.includes(500)), 'turning round');
-  // With the sound off there's none, and none's asked for: switched back on, by the button or in the menu, it's there from then on.
+  // Loaded again halfway, it's quiet until they drive on. With the sound off there's none, and none's asked for: switched back on, by the button or in the menu, it's there from then on.
+  const again = async () => { await page.reload(); await page.waitForFunction(() => window.barn?.car.inCar()); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => ears), 0, 'loaded again'); await page.locator('#page').getByText('Drive on').tap(); };
+  await again(); await page.waitForFunction(() => window.ac?.state === 'running');
   for (const on of ['the button', 'the menu']) {
-    if (await page.getAttribute('#sound', 'aria-pressed') === 'true') await page.tap('#sound'); await page.reload(); await page.waitForFunction(() => window.barn?.car.inCar()); await page.tap('#go'); await driveOn(page, 2, false); assert.equal(await page.evaluate(() => ears), 0, 'switched off');
+    if (await page.getAttribute('#sound', 'aria-pressed') === 'true') await page.tap('#sound'); await again(); await driveOn(page, 2, false); assert.equal(await page.evaluate(() => ears), 0, 'switched off');
     if (on === 'the button') await page.tap('#sound'); else { await page.tap('#menu'); await page.getByText('Sound', { exact: true }).tap(); } await page.waitForFunction(() => window.ac?.state === 'running', null, { timeout: 3000 }).catch(() => assert.fail(`${on} didn’t bring the sound back`));
   }
   assert.deepEqual(grumbles, [], 'switching it off and on'); await page.context().close();
