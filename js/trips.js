@@ -1,4 +1,4 @@
-// The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
+// The glovebox: six maps, with four trips and a drive home on each, one trip a day, and as many random ones as anybody wants.
 import { makeWorld, KINDS, other, ways, hears, norm, compass, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
 import { describe } from './paper.js';
@@ -140,7 +140,7 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   const known = path => { const t = driven(w, setup, path); return { minutes: t.clock - t.start }; }; // the tracks are softer that slowly, so the good way can be another one, with no going on from the barrier it comes to. The way past it on a clear day still is one
   const p = [18, 12, 6, 0].reduce((p, least) => p ?? par(w, setup, null, true, least), null), met = !since ? p : late ? surprised(w, setup) ?? known(trip.met.path) : trip.met; setup.start = leave(p, met); // the one trip that's worth being sure about. Now and then the only way there comes a little nearer to waking them in fog than it did, and it still does, or that road would be in another county
   if (spec.from === undefined) spec = { ...spec, ...instead(w, spec, setup.to) };
-  const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
+  const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it and the drive home, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that
   const wear = wearFor(w, r, p.path, setup, spec.wear), where = spec.find ? describe(w, setup.to, rng('find' + spec.id), wear, spec.nod ? null : setup.from) : null; // on Good luck, how to find where you're going, if there's a way to say it
   const copy = { title, edition: spec.old ? '1958' : spec.edition ?? '1971', circle: mine[0], start: mine[1] ?? null, circles, wear };
