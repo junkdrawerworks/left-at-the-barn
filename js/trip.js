@@ -6,8 +6,9 @@ export const MPH = 0.4375;        // metres a second
 export const MINUTES = MPH / M * 60; // minutes on the dashboard clock for each second you wait
 export const SPEED = { hwy: 55 * MPH, road: 42 * MPH, gravel: 33 * MPH };
 export const PACE = { easy: 0.55, cruise: 1, step: 1.4 };
+export const PULL = 5.2;          // and how fast it gets there, in metres a second each second
 export const FOG = 0.7; // in fog, Cruise is this much of what it is on any other day. It only takes longer: a mile of gravel, a mile of smooth road and the tracks do to the sleeper what they always do
-const TOWN = 27 * MPH, BRAKE = 4.6, PULL = 5.2, LINE = 12; // the car stops 12 m short of a junction
+const TOWN = 27 * MPH, BRAKE = 4.6, LINE = 12; // the car stops 12 m short of a junction
 const EASE = 2.6, ease = (v, far) => Math.sqrt(v * v + 2 * EASE * Math.max(0, far)); // how fast to be going with `far` metres left to come down to v, off the gas and hardly on the brake
 const roll = far => (far < BRAKE / 9 ? 3 * Math.max(0, far) : Math.sqrt(2 * BRAKE * (far - BRAKE / 18))); // and to pull up at the door: the foot comes off the brake for the last half a metre
 const TURN = 10; // and it's going into its turn from here

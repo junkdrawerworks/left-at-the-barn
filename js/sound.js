@@ -40,6 +40,9 @@ export const pencil = say((secs = 0.06) => puff(3800, 0.035, secs, { q: 1.4 }));
 export const coin = say(() => { tone(2350, 0.05, 0.3); tone(3520, 0.03, 0.22, { at: 0.012 }); });
 export const stamp = say(i => { tone(150, 0.32, 0.12, { to: 60 }); puff(900, 0.2, 0.07); tone([523, 659, 784][i] ?? 784, 0.07, 0.5, { type: 'triangle', at: 0.05 }); });
 export const bang = say(k => { tone(74, 0.2 * k, 0.5, { to: 38 }); puff(210, 0.3 * k, 0.45); for (let i = 0; i < 6; i++) puff(3200, 0.02 * k, 0.03, { at: 0.35 + i * 0.06 + Math.random() * 0.05 }); }); // a firework, a field or two away
+export const horn = say(() => { for (const [at, len] of [[0, 0.8], [1.05, 1.3]]) for (const f of [247, 311, 370, 466]) { tone(f, 0.03, len, { type: 'sawtooth', at }); tone(f * 2, 0.012, len, { type: 'triangle', at }); } }); // a train's, a way off: a chord, and not the one a car makes
+export const ding = say(() => { tone(1180, 0.045, 0.35, { type: 'triangle' }); tone(1770, 0.02, 0.22); }); // the bell at the tracks
+export const clack = say(() => { for (const at of [0, 0.09, 0.3, 0.39]) { puff(240, 0.22, 0.09, { at }); puff(900, 0.12, 0.05, { at, q: 1.4 }); } puff(150, 0.2, 0.55, { type: 'lowpass', up: 0.2 }); }); // and each car of it going over them
 export const chime = say(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.075, 0.7, { type: 'triangle', at: i * 0.1 })));
 export const door = say(() => { tone(110, 0.35, 0.14, { to: 50 }); puff(700, 0.25, 0.1); });
 export const breath = say((who, k = 1) => { if (who === 'grandpa') { puff(340, 0.4 * k, 1, { q: 5, to: 230 }); puff(620, 0.14 * k, 0.8, { at: 1.15, to: 400 }); } else { puff(680, 0.09 * k, 0.9, { to: 460 }); puff(560, 0.065 * k, 0.9, { at: 1.1, to: 360 }); } });

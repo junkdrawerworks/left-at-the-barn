@@ -9,6 +9,7 @@ import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } fr
 import { MAPS, LEVELS, MIXED, NEWER, tripSpec, homeSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { sinceThen, inWords } from '../js/paper.js';
+import { Rails, due } from '../js/train.js';
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
@@ -342,6 +343,37 @@ test('once they’re there, an old map’s put right with what had changed along
   assert.deepEqual(said, ['Since 1958: one road shut, one built, the radio mast’s gone, and there’s a giant cow.', 'Since 1958: one road shut, one built, the radio mast’s gone, and there’s a giant cow.', 'Since 1958: one road shut.', null, 'Since 1958: one road shut, the radio mast’s gone, and there’s a giant cow.']);
   const w = { marks: [{ kind: 'church' }, { kind: 'church' }, { kind: 'diner' }, { kind: 'graves' }] }, say = (shut, built, gone, fresh) => inWords(w, { shut, built, gone: gone.map(kind => ({ kind })), fresh: fresh.map(kind => ({ kind })) });
   assert.equal(say([1], [1], [], []), 'Since 1958: one road shut and one built.'); assert.equal(say([], [1], ['church'], []), 'Since 1958: one road built, and a church’s gone.'); assert.equal(say([1, 1], null, ['church', 'church'], ['orchard', 'silo']), 'Since 1958: two roads shut, two landmarks gone, and two new.'); assert.equal(say([], null, ['graves', 'diner'], []), 'Since 1958: the cemetery and the diner are gone.'); assert.equal(say([], null, ['church', 'church'], ['orchard']), 'Since 1958: two churches are gone, and there’s an orchard.');
+});
+
+// ---- A train, now and then ----
+// One drive of `b` the good way at `pace`. `meddle` is told when one's just set off. It's how near the car ever was to the middle of the tracks while there was a train in the road, and what there was to see.
+const freight = (b, pace, meddle = () => {}) => {
+  const t = new Trip(b.w, b.setup), rails = new Rails(b.w, b.id), { path } = b.par, out = { where: null, near: Infinity, rang: 0 }; t.go(); t.setPace(pace);
+  for (let k = 0; k < 30 * 400 && t.state !== 'arrived'; k++) {
+    if (t.ready && !t.call && t.node !== t.to) { const o = t.ways(), next = path[path.indexOf(t.e.id) + 1]; t.say(Object.keys(o).find(x => o[x] === next) ?? 'straight'); }
+    t.tick(1 / 30); if (t.take().some(e => e.type === 'rail')) rails.passed(t); const was = JSON.stringify([t.clock, t.nap, t.v, t.s]), where = rails.tick(1 / 30, t); assert.equal(JSON.stringify([t.clock, t.nap, t.v, t.s]), was, 'the trip doesn’t know');
+    if (where) { assert.equal(out.where, null, `${b.id}: another one`); out.where = where; meddle(t, where); } const { train } = rails; if (!train) { assert.equal(rails.shut, null); if (out.where) break; continue; }
+    out.cars = train.cars.length; if (rails.shut !== null) out.rang++; const c = b.w.edges[train.edge].crossings.find(c => c.kind === 'rail'); if (!(train.nose > -7 && train.tail < 7)) continue; assert.equal(rails.shut, train.edge, 'the lights are on while it’s in the road');
+    const p = t.spot(0); out.near = Math.min(out.near, Math.hypot(p[0] - c.x, p[1] - c.y) * 135);
+  }
+  return out;
+};
+test('now and then a train goes over just ahead of them or just behind, and whatever they do it’s never in their way', () => {
+  const trips = [...sets, ...days('2026-12-29', 90).map(daySpec), ...any(1, 50), ...any(2, 50)].map(trip), n = { ahead: 0, behind: 0, none: 0 }; let nearest = Infinity;
+  for (const b of trips) {
+    const easy = freight(b, 'easy'), cruise = freight(b, 'cruise'); n[cruise.where ?? 'none']++; assert.equal(!!easy.where, !!cruise.where, `${b.id}: it’s the same train, however fast they’re going`); if (!cruise.where) continue; assert.equal(easy.cars, cruise.cars);
+    // Flat out all the way; flat out the moment it's seen; pulled over; turned round there and then, and back again.
+    const all = [easy, cruise, freight(b, 'step'), freight(b, 'easy', t => t.setPace('step')), freight(b, 'cruise', t => t.setPace('step')), freight(b, 'cruise', t => t.pullOver()), freight(b, 'step', t => { t.uturn(); }), freight(b, 'easy', t => { t.uturn(); t.setPace('step'); })];
+    for (const [i, one] of all.entries()) { assert.ok(one.near > 13, `${b.id}, ${i}: ${one.near.toFixed(1)} m from it`); assert.ok(one.rang > 30, `${b.id}: the lights`); nearest = Math.min(nearest, one.near); }
+    // It's near enough to see: a boxcar 100 m off is a twelfth of the way across a phone, and there's some of it left to see through the fog or the dark.
+    const ahead = cruise.where === 'ahead'; assert.ok(cruise.near < (ahead ? 100 : 110), `${b.id}: ${cruise.near.toFixed(0)} m off`); if (ahead) assert.ok(eye(b.w, b.look).hazeAt(cruise.near) < 0.94, `${b.id}: ${cruise.near.toFixed(0)} m off, and lost in the ${b.look}`);
+  }
+  assert.ok(n.ahead > 25 && n.behind > 15 && n.none > n.ahead + n.behind, JSON.stringify(n)); assert.ok(nearest < 40, 'and it isn’t miles away either');
+});
+test('everybody has the same train on the same trip, and most trips have none', () => {
+  for (const id of ['barlow-1', 'day-2027-01-12', 'any-1-road3']) assert.deepEqual(due(id), due(id)); const all = days('2026-12-29', 365).map(d => due('day-' + d)), some = all.filter(Boolean); assert.ok(some.length > 140 && some.length < 225, `${some.length} of a year’s`);
+  for (const { cars } of some) { assert.equal(cars[0][0], 'engine'); assert.equal(cars.at(-1)[0], 'caboose'); assert.ok(cars.length === 4 || cars.length === 5); } assert.ok(new Set(some.map(t => JSON.stringify(t))).size > 60, 'and they’re not all alike');
+  const w = trip(tripSpec('barlow', 0)).w, r = new Rails(w, 'barlow-1'), b = trip(tripSpec('barlow', 0)), t = new Trip(w, b.setup); assert.equal(r.tick(1 / 30, t), null, 'nothing’s coming till they’ve set off');
 });
 
 // ---- One trip at a time ----

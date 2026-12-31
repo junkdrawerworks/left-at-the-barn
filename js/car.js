@@ -7,6 +7,7 @@ import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
 import { sinceThen, inWords } from './paper.js';
+import { Rails } from './train.js';
 import { STAMPS, stamp, bits, kept, keep } from './store.js';
 import * as sound from './sound.js';
 
@@ -44,7 +45,7 @@ function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet();
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; rails = new Rails(built.w, built.id); jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
@@ -153,7 +154,7 @@ function heard(e, all) {
       const n = built.w.nodes[e.node];
       if (first && once('turned')) tips.add('next'); if (trip.repeat && !spoke?.tip && once('same')) tell(line(LINES.same)); else if (free() && n.town) hush();
       break; }
-    case 'rail': jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
+    case 'rail': rails.passed(trip); jolt = Math.min(1.6, e.hit / 14); sound.thump(Math.min(1, 0.3 + e.hit / 30)); if (!trip.awake) { const lines = overTracks(e); if (lines === LINES.railHard ? !spoke?.tip && !unread() && !posed() : free()) say(line(lines)); } break;
     case 'bridge': if (!e.covered) { sound.planks(); if (free() && trip.soon > 2.2) say(line(LINES.bridge)); } break; // a covered one's there to be seen, and heard, before its middle
     case 'gravel': if (free() && !tips.has('gravel') && once('gravel' + trip.e.id)) say(line(LINES.gravel)); break;
     case 'smooth': if (free() && trip.nap < 80) say(line(LINES.smooth)); break;
@@ -278,17 +279,29 @@ function draw() {
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
   const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
-  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k, show: show() }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
+  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars: [...cars, ...rails.train?.cars ?? []], ringing: rails.shut, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k, show: show() }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
   const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 16 ? 'nearly awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
-  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, bump: shake * 0.45, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
+  drawMirror(c, built.sleeper, { nap: trip.nap, awake: trip.awake, t: still ? 0.5 : t, look: { top: hex(L.top), low: hex(L.low), land: hex(L.land[0]), road: hex(trip.rough ? L.gravel : L.road) }, spin: Math.tan(swing * Math.PI / 180), tail, train: scene.rear(p, rails.train?.cars ?? []), bump: shake * 0.45, flash: still ? trip.t - flashAt < 0.9 : [0, 1, 4, 5].includes(Math.floor((trip.t - flashAt) * 8)) });
+}
+// A train, now and then. It never gets in the way, so the trip isn't told about it.
+let rails = null, dingAt = 0, wheels = 0;
+function freight(dt) {
+  const where = rails.tick(dt, trip), { train } = rails;
+  if (where) { dingAt = 0.2; wheels = 0; sound.horn(); aloud(`A freight train goes over the tracks ${where === 'ahead' ? 'ahead' : 'behind you'}.`); }
+  if (rails.shut !== null && (dingAt -= dt) < 0) { dingAt = 0.5; sound.ding(); }
+  while (train?.nose > train?.cars[wheels]?.back) { wheels++; sound.clack(); }
 }
 function traffic(dt) { // somebody coming the other way
-  for (const o of cars) { o.u -= (trip.v + 17) * dt; if (o.u > trip.left - 14) { o.gone = true; continue; } if (!o.by && o.u < 5) { o.by = true; sound.pass(under); } place(o); }
+  for (const o of cars) {
+    const shut = rails.shut === trip.e.id, gap = o.u - trip.far('rail') - 10; if (!shut) o.waits = undefined; else o.waits ??= gap > 16; // they wait for a train, unless they're too near the tracks to stop and there's time to be over them
+    o.v = Math.min((o.v ?? 17) + 5 * dt, 17, o.waits ? Math.sqrt(18 * Math.max(0, gap)) : 17); o.u -= (trip.v + o.v) * dt;
+    if (o.u > trip.left - 14) { o.gone = true; continue; } if (!o.by && o.u < 5) { o.by = true; sound.pass(under); } place(o);
+  }
   cars = cars.filter(o => !o.gone && o.u > -12);
   if ((carAt -= dt) > 0) return; carAt = 7 + Math.random() * 14;
-  if (trip.e.cls === 'gravel' || trip.left < 150 || trip.v < 5 || cars.length) return;
+  if (trip.e.cls === 'gravel' || trip.left < 150 || trip.v < 5 || cars.length || rails.train) return;
   const o = { u: Math.min(trip.left - 30, 280), m: mesh('car', Math.floor(Math.random() * 5)) }; if (o.u < 110) return; place(o); cars.push(o);
 }
 function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = h * Math.PI / 180; o.x = x * M - Math.cos(a) * 2.1; o.y = y * M - Math.sin(a) * 2.1; o.face = h + 180; }
@@ -302,10 +315,10 @@ function frame(now) {
   raf = requestAnimationFrame(frame);
   const lap = now - was, dt = Math.min(0.1, Math.max(0, lap / 1000)); was = now;
   if (paused || document.hidden) { skip = 5; return; }
-  const live = phase === 'drive' || phase === 'there', up = show() >= 0 && !moving.matches;
-  if (live) tick(dt); else idle += dt; if (up) bangs();
+  const live = phase === 'drive' || phase === 'there', up = (show() >= 0 && !moving.matches) || (!!rails.train && phase === 'end');
+  if (live) tick(dt); else { idle += dt; if (phase === 'end') freight(dt); } if (show() >= 0 && !moving.matches) bangs();
   // Parked, the view hardly changes, so it's drawn a few times a second. Stopped on the way it's about twenty, unless there's somebody coming, and on the move it's every frame.
-  const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length; beat += dt; if (beat < (!live && !up ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
+  const still = phase === 'drive' && !trip.v && !trip.spin && !jolt && !cars.length && !rails.train; beat += dt; if (beat < (!live && !up ? 0.08 : still ? 0.045 : 0)) return; beat = 0;
   if (phase !== 'drive' || still || lap > 250) skip = 5; else if (skip) skip--; else timed(lap); // before it's drawn and not after: changing the size wipes the glass
   draw(); if (live) dials();
 }
@@ -322,11 +335,11 @@ function timed(lap) {
 let hum = 0;
 function hear() { const all = trip.take(), when = e => (e.type === 'arrived' ? 2 : e.type === 'woke' ? 1 : 0); for (const e of all.sort((a, b) => when(a) - when(b))) heard(e, all); } // whoever's woken up comes after what woke them
 export function tick(dt) { // one frame's worth of driving (the tests call this too)
-  if (phase === 'there') { idle += dt; traffic(dt); jolt = Math.max(0, jolt - dt * 2.4); if ((there += dt) > (moving.matches ? 0.8 : 1.9) * (show() >= 0 ? 2.2 : 1)) card(); return; }
+  if (phase === 'there') { idle += dt; freight(dt); traffic(dt); jolt = Math.max(0, jolt - dt * 2.4); if ((there += dt) > (moving.matches ? 0.8 : 1.9) * (show() >= 0 ? 2.2 : 1)) card(); return; }
   trip.step(dt);
   hear();
   if (phase !== 'drive') return;
-  jolt = Math.max(0, jolt - dt * 2.4); traffic(dt); signs(); board();
+  jolt = Math.max(0, jolt - dt * 2.4); freight(dt); traffic(dt); signs(); board();
   if (asking === 2 && trip.state === 'over' && trip.v === 0 && !trip.spin) { trip.ask(); hear(); unsure(); }
   if (spoke) spoke.read -= dt; if (later.length && !unread() && !spoke?.tip) next();
   if (spoke && (spoke.left -= dt) < 0) { const { then } = spoke; spoke.then = null; if (then) then(); else if (!spoke.hold || !unanswered()) hush(); else if ($('chip').hidden) tuck(); }
@@ -407,4 +420,4 @@ function showBest() {
   resize(); // the card's grown
 }
 // For the tests and the tools that take the pictures.
-export const inside = { say, get trip() { return trip; }, get built() { return built; }, get phase() { return phase; }, scene, map, draw, dials: () => dials(true), signs, stop };
+export const inside = { say, get trip() { return trip; }, get built() { return built; }, get phase() { return phase; }, get rails() { return rails; }, scene, map, draw, dials: () => dials(true), signs, stop };

@@ -378,6 +378,33 @@ for (const viewport of [PHONE.viewport, { width: 1280, height: 800 }]) { // An o
   const said = await page.evaluate(() => document.getElementById('end-title').getAttribute('aria-describedby').split(' ').map(id => document.getElementById(id).textContent)); assert.equal(said.at(-1), s.says, 'and it’s read out');
   await page.click('#after .plain'); await settled(page); s = await look(); assert.deepEqual([s.new, s.says, s.paint === before], [0, null, true]); await page.evaluate(() => barn.go('barlow-1', true)); await card(page); s = await look(); assert.deepEqual([s.new, s.says], [0, null]); await page.context().close();
 }
+for (const [id, where, viewport] of [['pickett-1', 'ahead', PHONE.viewport], ['percolator-4', 'behind', { width: 1280, height: 800 }]]) { // A train goes over, with the lights going, and it's in the windshield or in the mirror. Whoever's coming the other way waits for it. It's said once for anybody listening, and it's gone by the next time
+  const page = await open('#' + id, { ...having({}), viewport }); await settled(page); await page.evaluate(() => {
+    const { scene } = barn.car.inside, render = scene.render, stop = CanvasGradient.prototype.addColorStop, tint = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'fillStyle'), box = CanvasRenderingContext2D.prototype.fillRect; window.seen = { lamps: 0, train: 0, cars: [] }; Math.random = () => 0.02; // there's somebody coming as often as there can be
+    scene.render = function (p, o) { const t = o.cars.filter(c => c.long), others = o.cars.filter(c => !c.long); window.seen.train = t.length; window.seen.cars.push(...others.map(c => ({ u: Math.hypot(c.x - p.x, c.y - p.y), near: Math.min(99, ...t.map(x => Math.hypot(c.x - x.x, c.y - x.y) - (x.long / 2))) }))); return render.call(this, p, o); };
+    CanvasGradient.prototype.addColorStop = function (at, c) { if (at === 0 && c.startsWith('rgba(255,65,48') && window.looking) window.seen.lamps++; return stop.call(this, at, c); };
+    CanvasRenderingContext2D.prototype.fillRect = function (...a) { if (this.canvas.id === 'mirror' && this.fillStyle === 'rgba(43, 40, 38, 0.8)') window.seen.mirror = (window.seen.mirror ?? 0) + 1; return box.apply(this, a); }; window.looking = true;
+  });
+  const drive = until => page.evaluate(until => { const { car } = barn, I = car.inside, t = I.trip, { path } = I.built.par, done = Function('I', 'return ' + until); Object.assign(window.seen, { lamps: 0, mirror: 0, cars: [] }); let said = '', k = 0; for (; k < 9000 && I.phase === 'drive' && !done(I); k++) { if (t.ready && !t.call && t.node !== t.to) { const o = t.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1])); } car.tick(1 / 30); if (I.rails.train) I.draw(); const h = document.getElementById('heard').textContent; if (!said.endsWith(h)) said += h; } return { ...window.seen, cars: window.seen.cars.map(c => c.near), k, said, phase: I.phase, on: !!I.rails.train, nose: I.rails.train?.nose ?? null }; }, until);
+  await page.click('#go'); await page.evaluate(() => barn.car.inside.stop()); await drive('I.trip.far("rail") < 170'); const lamps = () => page.evaluate(() => { window.seen.lamps = 0; barn.car.inside.draw(); return window.seen.lamps; }); assert.equal(await lamps(), 0, 'the lights are off till there’s one coming'); let s = await drive('I.rails.train'); assert.equal(s.on, true); s = await drive('I.rails.train.nose > 5'); assert.equal(s.lamps > 10, where === 'ahead', `${s.lamps} times a light was on in front of them`);
+  assert.equal(s.mirror > 0, where === 'behind', 'in the mirror'); assert.ok(s.train >= 4); const near = [...s.cars]; s = await drive('I.rails.shut === null'); near.push(...s.cars); assert.ok(near.every(d => d > 5), `somebody’s ${Math.min(...near).toFixed(1)} m from it`); s = await drive('false'); assert.equal(s.lamps, 0, 'and they stop when it’s gone'); assert.equal(s.phase, 'there');
+  const twice = await page.evaluate(() => { barn.car.again(); return barn.car.inside.rails.train; }); assert.equal(twice, null); await settled(page); await page.click('#go'); await page.evaluate(() => barn.car.inside.stop()); await drive('I.rails.train'); s = await drive('false'); assert.equal((s.said.match(/freight train/g) ?? []).length, 1); assert.match(s.said, new RegExp(`A freight train goes over the tracks ${where}`));
+  if (where === 'ahead') { await page.emulateMedia({ reducedMotion: 'reduce' }); await page.evaluate(() => barn.car.again()); await settled(page); await page.click('#go'); await page.evaluate(() => barn.car.inside.stop()); await drive('I.rails.train?.nose > -20'); const lit = []; for (let i = 0; i < 8; i++) lit.push((await drive(`I.rails.train.nose > ${-19 + i * 3}`)).k && await lamps()); assert.equal(new Set(lit).size, 1, `for anybody who’d rather, they’re steady: ${lit}`); assert.ok(lit[0] >= 2); }
+  await page.context().close();
+}
+{ // Somebody coming the other way stops for it, and goes on once it's over
+  const page = await open('#vesper-1', having({})); await settled(page); const got = await page.evaluate(() => {
+    const { car } = barn, I = car.inside, { scene } = I, render = scene.render, { path } = I.built.par, out = { near: Infinity, slow: 17, after: 0 }; Math.random = () => 0.5; car.again(); car.setOff(); I.stop();
+    scene.render = function (p, o) {
+      const train = o.cars.filter(c => c.long); for (const c of o.cars.filter(c => !c.long)) {
+        for (const x of train) { const a = x.face * Math.PI / 180, dx = c.x - x.x, dy = c.y - x.y; out.near = Math.min(out.near, Math.hypot(Math.max(0, Math.abs(dx * Math.sin(a) - dy * Math.cos(a)) - x.long / 2), Math.max(0, Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) - 1.5))); }
+        if (I.rails.shut !== null) out.slow = Math.min(out.slow, c.v); else out.after = Math.max(out.after, c.v);
+      } return render.call(this, p, o);
+    };
+    for (let k = 0; k < 9000 && I.phase === 'drive'; k++) { const { trip } = I; if (trip.ready && !trip.call && trip.node !== trip.to) { const o = trip.ways(); car.call(Object.keys(o).find(x => o[x] === path[path.indexOf(trip.e.id) + 1])); } car.tick(1 / 30); if (I.rails.train) I.draw(); } return out;
+  });
+  assert.ok(got.slow < 1, `down to ${got.slow.toFixed(1)}`); assert.ok(got.near > 3, `${got.near.toFixed(1)} m from it`); assert.ok(got.after > 8, `off again at ${got.after.toFixed(1)}`); await page.context().close();
+}
 { // It's the same for a day's trip
   const page = await open('#day-2027-01-05', { ...having({ days: { '2027-01-05': 3 }, done: { 'barlow-1': 7 } }), at: '2027-01-05T10:00:00' }), c = await card(page, WOKE); assert.deepEqual([c.head, c.stamps], ['That’s all three now.', [NOW, WAS, NOW]]); await page.context().close();
 }

@@ -61,6 +61,11 @@ export class Scene {
     return [this.W / 2 + this.f * r / f, this.hor + this.f * (this.up - z) / f, f];
   }
   across(b) { const d = norm(b - this.h); return Math.abs(d) > 78 ? null : this.W / 2 + Math.tan(d * RAD) * this.f; } // where a bearing is on the glass
+  // What there is of a train in the mirror, as [from, to, bottom, top, colour], with the middle of the glass and the skyline at nought. It's the same way round as it'd be if you looked.
+  rear(pose, cars) {
+    const sn = Math.sin(pose.h * RAD), cs = Math.cos(pose.h * RAD), K = 120;
+    return cars.flatMap(it => { const dx = it.x - pose.x, dy = it.y - pose.y, d = dy * cs - dx * sn; if (d < 12 || !(it.fade > 0)) return []; const r = dx * cs + dy * sn, long = it.long / 2 * Math.abs(Math.sin((it.face - pose.h) * RAD)); return [[(r - long) * K / d, (r + long) * K / d, 2.3 * K / d, -2 * K / d, css(mix(hex(it.m.paint), this.L.haze, this.hazeAt(d)), it.fade)]]; });
+  }
   hazeAt(d) { return 1 - Math.exp(-Math.pow(Math.max(0, d) / this.L.far, 1.35)); } // nothing for what's behind you: you can be past the middle of a covered bridge and still in it
 
   // Any flat shape on the ground (or any planar shape at all, as [x, y, z]), cut off at the glass.
@@ -95,7 +100,7 @@ export class Scene {
   render(pose, o = {}) {
     const { c, W, H, L } = this;
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
-    this.t = o.t ?? 0; this.read = o.read; // the signpost that's up on the windshield to be read, if there is one
+    this.t = o.t ?? 0; this.ringing = o.ringing ?? null; this.still = o.still; this.read = o.read; // the signpost that's up on the windshield to be read, if there is one
     this.h = pose.h; this.sn = Math.sin(pose.h * RAD); this.cs = Math.cos(pose.h * RAD);
     this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, H * 0.86);
     this.sunB = 90 + ((o.clock ?? 840) - 360) / 4; // east at six, south at noon, west at six
@@ -255,7 +260,7 @@ export class Scene {
         c.drawImage(this.tree(it.tree, Math.min(9, Math.round(haze * 9))), p[0] - w / 2, p[1] - h, w, h);
       } else if (it.wire) this.wire(it, haze);
       else if (it.rail) this.guard(it, haze);
-      else if (haze < 0.97 || L.glow || it.m.lamps || it.m.beam || it.town || it.mark !== undefined) this.mesh(it, haze, f); // past that the haze has it, but for a light, its shape against the sky at night, and anything that's on the map
+      else if (haze < 0.97 || L.glow || it.m.lamps || it.m.beam || it.town || it.mark !== undefined) { if (it.fade < 1) c.globalAlpha = it.fade; this.mesh(it, haze, f); c.globalAlpha = 1; } // past that the haze has it, but for a light, its shape against the sky at night, and anything that's on the map
     }
   }
   wire(it, haze) { // a pole, and the wires on to the next one
@@ -296,7 +301,7 @@ export class Scene {
     if (it.sign) this.signpost(it, dark, air);
     if (it.town) this.name(it, dark, air);
     if (m.lamps) for (const [x, y, z, color, r, when] of m.lamps) {
-      if (when === 'blink' ? this.t % 1 > 0.5 : when === 'day' ? (this.t * 1.6 + (x > 0 ? 0.5 : 0)) % 1 > 0.5 || !it.ring : !(L.glow || L.far < 60)) continue;
+      if (when === 'blink' ? this.t % 1 > 0.5 : when === 'day' ? it.edge !== this.ringing || (!this.still && (this.t * 1.6 + (x > 0 ? 0.5 : 0)) % 1 > 0.5) : !(L.glow || L.far < 60)) continue;
       const p = this.at(...world([x, y, z])); if (!p) continue;
       const s = Math.max(1.2, r * this.f / p[2]), g = c.createRadialGradient(p[0], p[1], 0, p[0], p[1], s * 3.2), v = hex(color); g.addColorStop(0, css(v, 0.95)); g.addColorStop(0.28, css(v, 0.6)); g.addColorStop(1, css(v, 0)); c.fillStyle = g; c.fillRect(p[0] - s * 3.2, p[1] - s * 3.2, s * 6.4, s * 6.4);
     }
@@ -442,7 +447,7 @@ export function dress(w) {
   for (const e of w.edges) for (const c of e.crossings) {
     const x = c.x * M, y = c.y * M, dx = Math.sin(c.road * RAD), dy = -Math.cos(c.road * RAD), nx = -dy, ny = dx, h = (e.cls === 'hwy' ? 4.6 : 3.8) + 0.3;
     if (c.kind === 'rail') { // the lights stand back from the track, however slantwise it comes over
-      for (const s of [-1, 1]) for (let t = 6; ; t += 0.5) { const p = along(e, c.s + s * t / M), it = { x: p.x * M + p.dy * s * (h + 1.3), y: p.y * M - p.dx * s * (h + 1.3), face: bearing(p.dx * s, p.dy * s), m: mesh('crossbuck') }; if (gap(it.x, it.y, 'rail') < 1.5 && t < 30) continue; put(it); stake(plot(it)); break; }
+      for (const s of [-1, 1]) for (let t = 6; ; t += 0.5) { const p = along(e, c.s + s * t / M), it = { x: p.x * M + p.dy * s * (h + 1.3), y: p.y * M - p.dx * s * (h + 1.3), face: bearing(p.dx * s, p.dy * s), m: mesh('crossbuck'), edge: e.id }; if (gap(it.x, it.y, 'rail') < 1.5 && t < 30) continue; put(it); stake(plot(it)); break; }
       continue;
     }
     if (c.covered) { const it = { x, y, face: c.road, m: mesh('covered'), tunnel: true }; put(it); stake(plot(it)); keep(x, y, 16); continue; }

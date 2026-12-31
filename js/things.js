@@ -54,6 +54,8 @@ const tower = (m, x, y, half, top, h, c, w = 0.28) => { // four legs and their b
   for (let i = 0; i < 3; i++) for (const [a, b, d, e] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) { m.strut(P(a, b, i / 3), P(d, e, (i + 1) / 3), w * 0.55, c); m.strut(P(d, e, i / 3), P(a, b, (i + 1) / 3), w * 0.55, c); m.strut(P(a, b, (i + 1) / 3), P(d, e, (i + 1) / 3), w * 0.55, c); }
 };
 
+const wheels = (m, long) => { for (const s of [-1, 1]) m.box(0, s * (long / 2 - 2), 0.15, 2.1, 2.7, 0.85, '#2b2826', null); };
+
 export const MESH = {
   barn() {
     const m = new Mesh(), P = [[0, 1], [0.62, 0.62], [1, 0]];
@@ -184,6 +186,22 @@ export const MESH = {
   heifer(v) { const m = new Mesh(), c = v % 3 ? '#f6efdc' : '#a5653f', b = v % 3 ? '#33302f' : '#8c5230'; for (const [x, y] of [[-0.7, -0.25], [-0.7, 0.25], [0.7, -0.25], [0.7, 0.25]]) m.box(x, y, 0, 0.2, 0.2, 0.8, c); m.box(0, 0, 0.7, 2, 0.8, 0.95, c); m.panel(-0.3, 0.95, 0.7, 0.6, 0.42, b); if (v % 2) m.box(1.3, 0, 0.35, 0.5, 0.4, 0.5, c); else m.box(1.35, 0, 1.2, 0.6, 0.45, 0.5, c); m.r = 2; m.tall = 2; return m; },
   car(v) { const m = new Mesh(), c = ['#3f7f8c', '#d9a441', '#b8412f', '#e9e2d2', '#5a6b4f'][v % 5]; m.box(0, 0, 0.35, 1.9, 4.6, 0.7, c); m.box(0, -0.3, 1.05, 1.6, 2.2, 0.62, '#54666e', c); for (const x of [-0.6, 0.6]) m.panel(x, 0.6, 0.36, 0.26, 2.33, '#fff6cf', { glow: '#fff6cf' }); m.panel(0, 0.42, 1.8, 0.14, 2.33, '#c9cfcf'); for (const s of [-1, 1]) for (const y of [-1.4, 1.4]) m.side(s, y, 0, 0.8, 0.7, s * 0.97, '#2b2826'); m.lamps = [[-0.6, 2.4, 0.75, '#fff3c0', 0.5], [0.6, 2.4, 0.75, '#fff3c0', 0.5]]; m.r = 3; m.tall = 2; return m; },
   closed() { const m = new Mesh(); for (const x of [-3.2, 3.2]) { m.strut([x, 0, 0], [x, 0, 2], 0.22, '#8b6844'); } for (const z of [0.7, 1.5]) for (let i = 0; i < 6; i++) m.face([[4 - i * 1.33, 0.1, z], [2.67 - i * 1.33, 0.1, z], [2.67 - i * 1.33, 0.1, z + 0.5], [4 - i * 1.33, 0.1, z + 0.5]], i % 2 ? '#fbf8ec' : '#e07b2c', { two: true }); m.board = { at: [0, 0.2, 2.9], w: 5.4, h: 1.5, text: 'ROAD CLOSED', bg: '#fbf8ec', fg: '#2f2a26' }; m.lamps = [[-3.2, 0.1, 2.2, '#ffab2e', 0.5, 'blink'], [3.2, 0.1, 2.2, '#ffab2e', 0.5, 'blink']]; m.r = 5; m.tall = 4; return m; },
+  // A freight train, a car at a time, each pointing the way it's going.
+  engine() {
+    const m = new Mesh(), c = '#2f6067', y = '#efc04a'; wheels(m, 13); m.box(0, 0, 0.95, 3, 13, 0.4, '#2b2826'); m.box(0, -2.2, 1.35, 2.2, 8.2, 2.5, c, '#27464b').box(0, 3, 1.35, 3, 2.2, 3.3, c, '#27464b').box(0, 5, 1.35, 2.5, 1.8, 1.9, c, '#27464b');
+    for (const s of [-1, 1]) { m.side(s, -2.2, 2, 8.2, 0.55, s * 1.13, y); m.side(s, 3, 2, 2.2, 0.55, s * 1.53, y); m.side(s, 3, 3.2, 1.3, 0.9, s * 1.53, '#cfe0e0', LIT); m.side(s, -4.6, 2.8, 2.4, 0.8, s * 1.13, '#27464b'); } m.panel(0, 3.35, 2.4, 0.9, 4.13, '#cfe0e0', LIT); m.panel(0, 2, 2.5, 0.55, 5.93, y);
+    m.lamps = [[0, 6, 3.1, '#fff3c0', 0.8]]; m.paint = c; m.tall = 5; return m;
+  },
+  boxcar(v) { const m = new Mesh(), [c, d] = [['#93402f', '#7c3426'], ['#4f6f56', '#415d48'], ['#b88338', '#9c6d2c']][v % 3]; wheels(m, 12); m.box(0, 0, 1, 3, 12, 3.3, c, '#77706a'); for (const s of [-1, 1]) { m.side(s, 0, 1.15, 2.8, 2.9, s * 1.53, d); for (const y of [-4.2, 4.2]) m.side(s, y, 3.2, 1.7, 0.5, s * 1.53, WHITE); } m.paint = c; return m; },
+  tanker(v) {
+    const m = new Mesh(), c = ['#34373c', '#d8d1bf', '#8d9aa0'][v % 3], n = 10, P = (i, r, y) => { const a = i / n * Math.PI * 2; return [Math.cos(a) * r, y, 2.6 + Math.sin(a) * r]; }; wheels(m, 11.5); m.box(0, 0, 0.95, 2.4, 11.5, 0.3, '#2b2826');
+    for (let i = 0; i < n; i++) m.face([P(i, 1.45, 5.2), P(i, 1.45, -5.2), P(i + 1, 1.45, -5.2), P(i + 1, 1.45, 5.2)], c); for (const s of [-1, 1]) { const ring = Array.from({ length: n }, (_, i) => P(i, 1.45, s * 5.2)); m.face(s < 0 ? ring : ring.reverse(), c); } m.tube(0, 0, 3.9, 0.7, 0.7, 0.7, c, 8, c); m.paint = c; return m;
+  },
+  hopper(v) { const m = new Mesh(), c = ['#666b73', '#7f5b45', '#476472'][v % 3], X = 1.5, Y = 5.7; wheels(m, 11.5); m.box(0, 0, 0.95, 2, 11.5, 0.3, '#2b2826'); for (const s of [-1, 1]) { const p = [[s * X, -Y, 2.7], [s * X, -3.6, 1.2], [s * X, 3.6, 1.2], [s * X, Y, 2.7], [s * X, Y, 4], [s * X, -Y, 4]]; m.face(s > 0 ? p : p.reverse(), c); const q = [[X, s * 3.6, 1.2], [-X, s * 3.6, 1.2], [-X, s * Y, 2.7], [X, s * Y, 2.7]], r = [[X, s * Y, 2.7], [-X, s * Y, 2.7], [-X, s * Y, 4], [X, s * Y, 4]]; for (const f of [q, r]) m.face(s > 0 ? f : f.reverse(), c); for (let y = -4.5; y <= 4.5; y += 1.8) m.side(s, y, 1.9, 0.22, 2.1, s * 1.53, '#3b3836'); } m.box(0, 0, 3.8, 2.7, 10.6, 0.6, '#2f2b2a'); m.paint = c; return m; },
+  caboose() {
+    const m = new Mesh(), c = '#bb3a2c'; wheels(m, 9); m.box(0, 0, 0.95, 3, 9, 0.3, '#2b2826'); m.box(0, 0, 1.25, 2.8, 7, 2.4, c, '#5a4f49').box(0, 0.4, 3.65, 2.4, 2.4, 1.1, c, '#5a4f49');
+    for (const s of [-1, 1]) { for (const y of [-2.2, 2.2]) m.side(s, y, 2.1, 0.9, 0.9, s * 1.43, '#f3e6bb', LIT); m.side(s, 0.4, 3.9, 1.5, 0.6, s * 1.23, '#f3e6bb', LIT); m.strut([s * 1.3, -4.4, 1.2], [s * 1.3, -4.4, 3.6], 0.1, '#e9e2d2'); } m.lamps = [[1.2, -4.5, 2.6, '#ff4130', 0.35]]; m.paint = c; return m;
+  },
   painted(text) { // somebody's own sign, on two stakes. The lines on it are divided by |
     const m = new Mesh(), lines = String(text).split('|'), w = Math.max(2.1, Math.max(...lines.map(l => l.length)) * 0.4 + 0.6), h = lines.length > 1 ? 1.8 : 1.1;
     for (const x of [-0.32, 0.32]) m.strut([x * w, 0, 0], [x * w, 0, 1], 0.13, '#8b6844'); m.board = { at: [0, 0.05, 0.75 + h / 2], w, h, lines, bg: '#c99a5b', fg: '#2f2a26' }; m.r = 3; m.tall = 3; return m;
