@@ -29,6 +29,7 @@ export const LINES = {
   cantturn: ['Not here. Give me some road.'],
   // What woke them, said first, and then who's awake.
   woke: { tracks: ['That was the tracks.', 'Those tracks did it.'], gravel: ['That was the gravel.', 'That’s gravel for you.'], honk: ['That was somebody honking at us.', 'Somebody had to honk.'], turn: ['That was the U-turn.', 'That’s turning round for you.'], ask: ['That was all the talking.', 'We should’ve whispered.'], still: ['We sat here too long.', 'That’s what stopping does.'] },
+  perfect: ['Not a wrong turn, not a peep.', 'Who needs a blue dot?', 'That’s how it’s done.', 'You could do this for a living.', 'They slept through a good one.'], // the top of the card, when it's all three
   same: ['We’ve been here before.', 'Haven’t we seen this already?', 'This looks familiar.'],
 };
 // By who's in the back.

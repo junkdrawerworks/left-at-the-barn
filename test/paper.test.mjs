@@ -155,7 +155,7 @@ const print = page => page.evaluate(() => document.getElementById('map').toDataU
 }
 { // Found without it, it's circled when you get there, and all three stamps are yours
   const page = await open('#any-2-freshroad036', { viewport: { width: 1280, height: 800 } }); await settled(page); await page.focus('#ring'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => document.activeElement.id), 'go', 'and a keyboard’s on to the next thing'); await page.evaluate(() => barn.car.again()); await settled(page);
-  await page.click('#go'); await driveOn(page, 600); await settled(page); assert.match(await page.innerText('#end'), /Not a wrong turn, not a peep/); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.circle?.note), await page.evaluate(() => barn.car.inside.built.circle)); await page.context().close();
+  await page.click('#go'); await driveOn(page, 600); await settled(page); assert.ok(await page.evaluate(async () => (await import('./js/lines.js')).LINES.perfect.includes(document.getElementById('end-title').textContent))); assert.equal(await page.evaluate(() => barn.car.inside.map.copy.circle?.note), await page.evaluate(() => barn.car.inside.built.circle)); await page.context().close();
 }
 { // A road somebody shared before then is circled, as it always was
   const page = await open('#any-2-longroad1', PHONE); await settled(page); assert.deepEqual(await page.evaluate(() => [!!barn.car.inside.map.copy.circle, document.getElementById('ring')]), [true, null]); await page.context().close();
