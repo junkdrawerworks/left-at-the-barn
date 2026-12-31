@@ -17,7 +17,7 @@ export const bearing = (dx, dy) => atan2(dx, -dy) / RAD; // 0 north, 90 east
 export const dirOf = b => [sin(b * RAD), -cos(b * RAD)];
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 
-// What each thing is called out loud, and how many of them a county gets.
+// What each thing is called out loud, and how many of them a county gets, unless it has a mix of its own.
 export const KINDS = {
   barn: { name: 'red barn', the: 'the red barn', max: 3 },
   church: { name: 'church', the: 'the church', max: 3 },
@@ -36,6 +36,16 @@ export const KINDS = {
   orchard: { name: 'orchard', the: 'the orchard', max: 1 },
   light: { name: 'lighthouse', the: 'the lighthouse', max: 1 },
 };
+
+// How many of each a county gets if it has a mix of its own (`mix: 'own'` in its spec). Three or four kinds of landmark aren't in it at all, and the places
+// they'd have had go to a few of the others, up to four of a kind, so there's as much to steer by. The lighthouse comes with the lake. It goes by the seed and
+// nothing else, so it's settled before the roads are.
+export function ownMix(seed) {
+  const r = rng('mix' + seed), n = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.max])), kinds = r.shuffle(Object.keys(n).filter(k => k !== 'light')), out = kinds.splice(0, r.int(3, 4)), more = kinds.slice(0, 4);
+  let spare = 0; for (const k of out) { spare += n[k]; n[k] = 0; }
+  for (; spare; spare--) { const room = l => l.filter(k => n[k] < 4), few = room(more); n[r.pick(few.length ? few : room(kinds))]++; }
+  return n;
+}
 
 export function makeWorld(spec) {
   const s = { cols: 5, rows: 5, towns: 6, routes: 3, gravel: 0.22, river: true, rail: true, lake: true, woods: 4, ridge: 0, marks: 1, diagonals: 3, ...spec };
@@ -232,7 +242,7 @@ function build(s, r) {
   world.towns = towns.map(t => t.id);
 
   // Things to steer by: on the corners of junctions first, then along the roads.
-  const left = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.max]));
+  const left = s.mix === 'own' ? ownMix(s.seed) : Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.max]));
   if (!world.lakes.length) left.light = 0;
   const marks = world.marks = [];
   const clear = (x, y, near, skip) => {
@@ -241,7 +251,7 @@ function build(s, r) {
     for (const l of world.lakes) if (hypot(l.x - x, l.y - y) < 1.1 && inside(l.pts, x, y)) return false;
     return !marks.some(m => m !== skip && hypot(m.x - x, m.y - y) < 0.5);
   };
-  // Which kind is next: near enough whichever there's most left of, which leaves the corners to barns, churches and windmills. A county with `mix` in its
+  // Which kind is next: near enough whichever there's most left of, which leaves the corners to barns, churches and windmills. A county with a `mix` in its
   // spec fills them evenly: every kind's as likely as the rest, but for a little extra for the barn, and none has a second corner until they've all had one.
   const corners = k => marks.filter(m => m.kind === k && m.node !== undefined).length, even = k => r() + (k === 'barn' ? 0.5 : 0) - 2 * corners(k), most = k => left[k] + r.range(-1.6, 1.6);
   const some = (last, by = most) => { const k = Object.keys(left).filter(k => left[k] > 0 && k !== 'light' && k !== last).map(k => [k, by(k)]).sort((a, b) => b[1] - a[1]); return k[0]?.[0]; };

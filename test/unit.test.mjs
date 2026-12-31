@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { makeWorld, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
+import { makeWorld, ownMix, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, NEWER, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
@@ -14,8 +14,8 @@ import { Scene, LOOKS, dress, tin, signFor } from '../js/scene.js';
 import { specs, print } from './prints.mjs';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
-const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix: true }))].map(makeWorld);
-const sets = MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level));
+const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[true, 'own'].flatMap(mix => [0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix })))].map(makeWorld);
+const sets = MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level)), fresh = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('freshroad' + String(i).padStart(3, '0'), level)); // the ones people make now have twelve letters
 const made = new Map(), trip = spec => made.get(spec.id) ?? made.set(spec.id, buildTrip(spec)).get(spec.id); // each made once, for the tests that only look
 
 test('the sums that lay out a county are right', () => {
@@ -91,8 +91,10 @@ test('all three stamps can be earned on every set trip', () => {
   });
 });
 
+const till = days('2026-12-29', 750).filter(d => d < NEWER), year = [...till, ...days(NEWER, 365)]; // every day so far, and a year of what's to come
 test('all three stamps can be earned every day', () => {
-  for (const key of days('2026-12-29', 42)) { const b = buildTrip(daySpec(key)), t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, key); assert.deepEqual(b.setup, buildTrip(daySpec(key)).setup, 'the same for everybody'); }
+  for (const key of year) { const b = trip(daySpec(key)), t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, key); }
+  for (const key of days(NEWER, 14)) { const b = trip(daySpec(key)); assert.deepEqual(buildTrip(daySpec(key)).setup, b.setup, 'the same for everybody'); }
 });
 
 test('a new errand every day for a week, and somebody else asleep in the back every day', () => {
@@ -145,6 +147,20 @@ test('you’re sent to all sorts of places, and there’s one of everything befo
   for (const k of Object.keys(KINDS)) if (k !== 'light') assert.ok(often[k] >= 4 && often[k] <= (k === 'barn' ? 55 : 30), `${k}: ${JSON.stringify(often)}`); // the barn's a bit likelier, and the lighthouse is by its lake
   const again = all.filter((b, i) => i && b.place === all[i - 1].place).length; assert.ok(again < 22, `${again} days in a year sent you where the day before had`);
   for (const { id, w } of all) { const at = w.marks.filter(m => m.node !== undefined).map(m => m.kind); assert.equal(new Set(at).size, at.length, `${id}: ${at}`); }
+});
+test('every county from then on has a mix of its own: three or four kinds of landmark aren’t there, and there are more of the others', () => {
+  const all = Object.values(KINDS).reduce((t, k) => t + k.max, 0), kinds = Object.keys(KINDS), out = {}, four = new Set();
+  for (let i = 0; i < 600; i++) {
+    const n = ownMix('any' + i), none = kinds.filter(k => !n[k]), more = kinds.filter(k => n[k] > KINDS[k].max); assert.deepEqual(n, ownMix('any' + i)); assert.ok(none.length === 3 || none.length === 4, `${none}`); assert.ok(!none.includes('light') && n.light === 1, 'the lighthouse comes with the lake');
+    assert.equal(kinds.reduce((t, k) => t + n[k], 0), all, 'as many to go round as ever'); assert.ok(more.length > 0 && kinds.every(k => n[k] <= 4 && (!n[k] || n[k] >= KINDS[k].max))); for (const k of none) out[k] = (out[k] ?? 0) + 1; for (const k of kinds) if (n[k] === 4) four.add(k);
+  }
+  assert.ok(kinds.every(k => k === 'light' || (out[k] > 90 && out[k] < 190)), `any of them can be the one that’s missing: ${JSON.stringify(out)}`); assert.equal(four.size, kinds.length - 1, 'and any of them can be the one there are four of');
+  // And that's how the counties come out, with as much in them to steer by.
+  const count = ({ w }) => Object.groupBy(w.marks, m => m.kind), own = days(NEWER, 365).map(daySpec).map(trip), was = days(NEWER, 60).map(daySpec).map(s => ({ w: makeWorld({ ...s.world, mix: true }) })), each = l => l.reduce((t, b) => t + b.w.marks.length, 0) / l.length; assert.ok(Math.abs(each(own) - each(was)) < 1, `${each(own)} landmarks in a county, and ${each(was)}`);
+  for (const b of own) { const n = count(b), has = ownMix(b.w.seed); assert.equal(b.w.spec.mix, 'own'); assert.ok(kinds.filter(k => k !== 'light' && !n[k]).length >= 3, b.id); for (const k in n) assert.ok(n[k].length <= has[k], `${b.id}: ${n[k].length} of ${k}`); }
+  assert.ok(own.filter(b => Object.values(count(b)).some(l => l.length === 4)).length > 250, 'most have four of something'); assert.ok(own.every((b, i) => !i || Object.keys(count(b)).sort().join() !== Object.keys(count(own[i - 1])).sort().join()), 'and none’s like the day before');
+  // Nothing anybody has already is any different: the maps in the glovebox, the days till then, and the roads people have shared.
+  assert.ok(sets.every(s => !s.world.mix)); assert.ok(till.every(d => daySpec(d).world.mix === (d >= MIXED ? true : undefined))); assert.deepEqual(['sixsix', 'eightlet', 'elevenlette', 'twelveletter'].flatMap(seed => [0, 1, 2].map(level => randomSpec(seed, level).world.mix)), [undefined, undefined, undefined, true, true, true, true, true, true, 'own', 'own', 'own']);
 });
 test('no trip’s much shorter than its day asks for, or straight on all the way', () => {
   for (const b of [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => Array.from({ length: 100 }, (_, i) => randomSpec('longroad' + i, level)))].map(trip)) assert.ok(b.par.calls >= b.want.calls - 1 && b.par.turns >= 2, `${b.id}: ${b.par.calls} junctions of ${b.want.calls}, ${b.par.turns} turns`);
@@ -235,7 +251,7 @@ const ahead = ({ w, setup }) => {
   }
 };
 test('when you’ve nodded off you wake with something to go by still to come', () => {
-  for (const b of [...sets, ...days('2026-12-29', 365).map(daySpec), ...any(2, 200)].filter(s => s.nod).map(trip)) {
+  for (const b of [...sets, ...year.map(daySpec), ...any(2, 200), ...fresh(2, 200)].filter(s => s.nod).map(trip)) {
     const t = new Trip(b.w, b.setup), first = b.w.edges[b.setup.first]; assert.ok(ahead(b).length > 0, `${b.id}: nothing before the first junction`); assert.ok(Math.abs(t.s / first.len - 0.3) < 1e-9 && t.nodes.length === 0, b.id);
     if (b.id.startsWith('day') || b.id.startsWith('any')) continue; t.go(); until(t, t => t.asked); assert.ok(t.t > 5, `${b.id}: asked after ${t.t.toFixed(1)} s`);
   }
