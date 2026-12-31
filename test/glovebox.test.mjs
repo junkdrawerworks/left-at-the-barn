@@ -62,8 +62,8 @@ const days = page => page.evaluate(() => (document.getElementById('days').hidden
 { // None from before the first day there was, and nothing at all for somebody who's never driven
   for (const [at, kept, want] of [['2026-12-28', { drove: 1 }, null], ['2026-12-29', { drove: 1 }, null], ['2026-12-31', { drove: 1 }, ['Tue -', 'Wed -']], ['2027-01-20', { drove: 0 }, null], ['2027-01-20', { drove: 0, days: { '2026-12-30': 1 } }, ['Fri -', 'Sat -', 'Sun -', 'Mon -', 'Tue -']]]) { const page = await open('', having(kept, { at: at + 'T10:00:00Z', timezoneId: 'UTC' })); assert.deepEqual(await days(page), want, `${at} ${JSON.stringify(kept)}`); await page.context().close(); }
 }
-{ // They come and go above the maps, and the maps stay where you were looking at them
-  const page = await open('', having({ drove: 1 }, { at: '2026-12-29T23:59:00Z', timezoneId: 'UTC' })), where = () => page.evaluate(() => Math.round(document.querySelector('[data-id=lakes-2]').getBoundingClientRect().top)); await page.evaluate(() => scrollTo(0, 900)); const was = await where(); assert.equal(await days(page), null);
+{ // They come and go above the maps, and the maps stay where you were looking at them. Chromium sees to that by itself and older Safaris don't, so here it isn't let
+  const page = await open('', having({ drove: 1 }, { at: '2026-12-29T23:59:00Z', timezoneId: 'UTC' })), where = () => page.evaluate(() => Math.round(document.querySelector('[data-id=lakes-2]').getBoundingClientRect().top)); await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' }); await page.evaluate(() => scrollTo(0, 900)); const was = await where(); assert.equal(await days(page), null);
   await page.clock.setSystemTime(new Date('2026-12-30T00:01:00Z')); await page.evaluate(() => { dispatchEvent(new Event('focus')); }); await page.waitForTimeout(100); assert.deepEqual(await days(page), ['Tue -']); assert.equal(await where(), was); await page.context().close();
 }
 
