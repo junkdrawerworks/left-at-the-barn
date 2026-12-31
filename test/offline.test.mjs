@@ -30,7 +30,9 @@ await page.goto(base);
 const text = f => readFile(join(root, f), 'utf8'), size = async f => { const b = await readFile(join(root, f)); assert.equal(b.toString('latin1', 1, 4), 'PNG', f); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; };
 const here = `https://${(await text('CNAME')).trim()}/`, og = Object.fromEntries([...(await text('index.html')).matchAll(/<meta property="og:(\w+)" content="([^"]*)"/g)].map(m => [m[1], m[2]]));
 assert.deepEqual([og.url, og.image], [here, here + 'og.png'], 'the address in CNAME'); assert.equal(await size('og.png'), '1200x630');
-const icons = JSON.parse(await text('manifest.webmanifest')).icons.filter(i => i.type === 'image/png'); assert.ok(icons.length >= 3);
+const manifest = JSON.parse(await text('manifest.webmanifest')), icons = manifest.icons.filter(i => i.type === 'image/png'); assert.ok(icons.length >= 3);
+// Under its icon on a phone it's a name short enough to be shown whole, and everywhere else it's the game's own.
+assert.ok(manifest.short_name.length <= 12, `“${manifest.short_name}” would be cut short under the icon`); assert.deepEqual([manifest.name, og.title, await page.title()], Array(3).fill('Left at the Barn'));
 for (const i of icons) assert.equal(await size(i.src), i.sizes, i.src);
 
 // Fits a phone: nothing scrolls sideways.
