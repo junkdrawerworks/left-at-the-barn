@@ -214,7 +214,7 @@ export function resize() {
   skyline = 0.47 + 0.53 * top / (b.height || 1); // the road's where it always is in the part you can see
   for (const id of ['mirror', 'compass']) { const cv = $(id), r = cv.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1); cv.width = Math.round((cv.offsetWidth || r.width) * d); cv.height = Math.round((cv.offsetHeight || r.height) * d); cv.d = d; }
   map.buttons = [...car.querySelectorAll('#tools button:not([data-tool=rub])')].map(b => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2 - lap.x, r.y + r.height / 2 - lap.y]; });
-  if (!$('sign').hidden) room($('sign').offsetWidth + 6, $('sign').offsetHeight + 5); seat(); // the phone's been turned over with something being said
+  if (!$('sign').hidden) fit(); seat(); // the phone's been turned over with something being said
   map.resize(); for (const [k, v] of [['--x', map.ox], ['--y', map.oy]]) $('aim').style.setProperty(k, `${v}px`); if (trip) draw();
 }
 let shown = {}, skyline = 0.47;
@@ -248,11 +248,15 @@ function signs() {
   if (el.dataset.k === key) return; el.dataset.k = key;
   const list = near && trip.node !== trip.to && w.signs ? signFor(w, n, n.arms.find(a => a.edge === trip.e.id)) : [];
   if (!near || (!list.length && !n.town)) { el.hidden = true; room(0, 0); seat(); return; }
-  el.innerHTML = (n.town ? '<b class="t" aria-hidden="true"></b>' : '') + list.map(s => `<div aria-hidden="true"><svg class="a" viewBox="0 0 24 24"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
+  el.innerHTML = (n.town ? '<b class="t" aria-hidden="true"></b>' : '') + list.map(s => `<div aria-hidden="true"><svg class="a" viewBox="0 0 24 24"><path d="${ARROW[s.way]}" fill="currentColor"/></svg>${s.town ? '<span class="n"></span>' : ''}${s.routes.map(badge).join('')}${s.head && `<span class="h">${s.head[1]}<i>${s.head.slice(2)}</i></span>`}${s.town ? `<span class="m">${s.miles}</span>` : ''}</div>`).join('');
   if (n.town) el.querySelector('.t').textContent = n.town.name; [...el.querySelectorAll('.n')].forEach((x, i) => { x.textContent = list.filter(s => s.town)[i].town; });
-  const says = `Signpost: ${[n.town?.name, ...list.map(s => [s.way === 'straight' ? 'Straight on' : s.way[0].toUpperCase() + s.way.slice(1), s.town, ...s.routes.map(r => 'Route ' + r), s.town && some(s.miles, 'mile')].filter(Boolean).join(', '))].filter(Boolean).join('. ')}.`;
+  const says = `Signpost: ${[n.town?.name, ...list.map(s => [s.way === 'straight' ? 'Straight on' : s.way[0].toUpperCase() + s.way.slice(1), s.town, ...s.routes.map((r, i) => `Route ${r}${s.routes[i + 1] ? '' : s.head}`), s.town && some(s.miles, 'mile')].filter(Boolean).join(', '))].filter(Boolean).join('. ')}.`;
   el.setAttribute('aria-label', says); aloud(says);
-  el.hidden = false; room(el.offsetWidth + 6, el.offsetHeight + 5); seat(); // what's said keeps clear of it
+  el.hidden = false; fit(); seat(); // what's said keeps clear of it
+}
+function fit() { // where there's no room for West, on a small phone, it's W, as it is on the compass
+  const el = $('sign'), wide = $('glass').clientWidth; el.classList.remove('tight'); if (el.offsetWidth > Math.min(wide * 0.58, wide - 150) || [...el.querySelectorAll('div')].some(row => row.scrollWidth > row.clientWidth)) el.classList.add('tight');
+  room(el.offsetWidth + 6, el.offsetHeight + 5);
 }
 function room(w, h) { car.style.setProperty('--sign-w', w + 'px'); car.style.setProperty('--sign-h', h + 'px'); } // how much of the windshield the signpost takes
 const moving = matchMedia('(prefers-reduced-motion: reduce)');

@@ -1,5 +1,5 @@
 // The glovebox: six maps and four trips on each, one trip a day, and as many random ones as anybody wants.
-import { makeWorld, KINDS, other, ways, hears, norm, distances } from './world.js';
+import { makeWorld, KINDS, other, ways, hears, norm, compass, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
 import { rng } from './rng.js';
 import { TOWNS } from './names.js';
@@ -84,7 +84,6 @@ export const MAPS = [
   },
 ];
 
-const compass = b => ['north', 'east', 'south', 'west'][((Math.round(b / 90) % 4) + 4) % 4];
 const roadName = e => (e.routes.length ? `Route ${e.routes[0]}` : e.cls === 'gravel' ? 'the gravel road' : 'the county road');
 // What there is at a junction, for saying where it is: what's there and on the map, or (`printed`) what the map says, there or not.
 export function placeName(w, id, printed = false) {

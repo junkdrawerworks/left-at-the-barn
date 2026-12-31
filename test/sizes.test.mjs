@@ -78,7 +78,7 @@ for (const [w, h, which] of [[320, 568, /-[12]$/], [360, 640, /-1$/], [390, 844,
       barn.go(id); barn.car.setOff(); const I = barn.car.inside, t = I.trip, { w } = I.built; I.stop();
       for (const n of w.nodes) for (const a of n.arms) {
         if (n.id === t.to) continue; const e = w.edges[a.edge]; t.e = e; t.dir = e.b === n.id ? 1 : -1; t.s = e.len - 50 / M; t.asked = true; I.signs(); const post = $('sign'), says = post.innerText; if (post.hidden || seen.has(says)) continue; seen.add(says);
-        const s = box('sign'), dash = box('dash').top; if (s.bottom > dash || s.width > innerWidth * 0.58 || post.scrollWidth > post.clientWidth) out.add(`the sign: ${says}`);
+        const s = box('sign'), dash = box('dash').top; if (s.bottom > dash || s.width > innerWidth * 0.58 || [...post.querySelectorAll('div')].some(row => row.scrollWidth > row.clientWidth)) out.add(`the sign: ${says}`);
         for (const text of lines) for (const back of text === 'River.' ? [false, true] : [false]) {
           I.say(text, { back }); const b = box('bubble'), at = `${text} beside ${says}`, up = getComputedStyle(post).visibility === 'visible', gap = dash - b.bottom; if (!up && asks.includes(text)) out.add(`no sign: ${at}`);
           if (gap < 5 || gap > 12 || b.left < 0 || b.right > box('glass').right || (back ? b.left < 30 : b.left > 13)) out.add(`where it is: ${at}`);
@@ -89,6 +89,22 @@ for (const [w, h, which] of [[320, 568, /-[12]$/], [360, 640, /-1$/], [390, 844,
     return [seen.size > 20, [...out]];
   }, (await set(page)).filter(id => which.test(id)));
   assert.deepEqual(wrong, [true, []], `at ${w}x${h}`); await page.context().close();
+}
+// A signpost with a heading on it, two numbers and as long a name as there is to every town: it all fits, and the heading's a letter and not a word only where there's no room for the word.
+for (const [w, h] of [[320, 568], [360, 640], [390, 844], [430, 932]]) {
+  const page = await phone(w, h), got = await page.evaluate(async () => {
+    const { TOWNS } = await import('./js/names.js'), $ = id => document.getElementById(id), c = document.createElement('canvas').getContext('2d'), out = new Set(); c.font = '800 15px Overpass'; const long = [...TOWNS].sort((a, b) => c.measureText(b).width - c.measureText(a).width)[0]; let words = 0, letters = 0;
+    for (const id of ['barlow-1', 'lakes-1', 'pickett-1']) {
+      barn.go(id); barn.car.setOff(); const I = barn.car.inside, t = I.trip, { w } = I.built; I.stop(); w.signs = 2;
+      for (const name of [null, long]) { if (name) for (const n of w.towns) w.nodes[n].town.name = name; for (const n of w.nodes) for (const a of n.arms) {
+        if (n.id === t.to || n.arms.length < 3) continue; const e = w.edges[a.edge]; t.e = e; t.dir = e.b === n.id ? 1 : -1; t.s = e.len - 50 / 135; t.asked = true; $('bubble').hidden = true; $('sign').dataset.k = ''; I.signs(); const post = $('sign'), heads = [...post.querySelectorAll('.h')], tight = post.classList.contains('tight'); if (!heads.length) continue;
+        for (const x of heads) { const said = x.innerText.trim(); if (tight) letters++; else words++; if (!(tight ? /^[NESW]$/ : /^(North|East|South|West)$/).test(said)) out.add(`“${said}”`); }
+        if (post.offsetWidth > innerWidth * 0.58 + 1 || [...post.querySelectorAll('div')].some(row => row.scrollWidth > row.clientWidth)) out.add(post.innerText); const says = post.getAttribute('aria-label'); if (!/Route \d+ (North|East|South|West)/.test(says)) out.add(says);
+      } }
+    }
+    return { words, letters, out: [...out] };
+  });
+  assert.deepEqual(got.out, [], `at ${w}x${h}`); assert.ok(got.words > 9 && (w > 390 || got.letters > 0), `at ${w}x${h}: ${got.words} words, ${got.letters} letters`); await page.context().close();
 }
 { // On the trip where you've both been asleep, the first thing there is to go by is there to be seen while the driver's still saying so. And turned over with something being said, it finds its place again.
   const page = await phone(390, 844, null, '#pickett-4'); await page.addStyleTag({ content: '#bubble { animation: none !important; }' }); const got = await page.evaluate(() => {

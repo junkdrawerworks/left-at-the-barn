@@ -10,7 +10,7 @@ import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/line
 import { rng } from '../js/rng.js';
 import { sin, cos, atan2 } from '../js/steady.js';
 import { MESH, mesh } from '../js/things.js';
-import { Scene, LOOKS, dress, tin } from '../js/scene.js';
+import { Scene, LOOKS, dress, tin, signFor } from '../js/scene.js';
 import { specs, print } from './prints.mjs';
 
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
@@ -63,6 +63,21 @@ test('signposts tell the truth', () => {
   for (const w of worlds) for (const n of w.nodes) for (const a of n.arms) if (a.to) {
     const far = distances(w, n.id); assert.equal(far.first[a.to.town], a.edge); assert.ok(w.nodes[a.to.town].town); assert.ok(Math.abs(a.to.miles - far.d[a.to.town]) <= 1);
   }
+});
+
+test('where one number goes two ways the sign says which way each of them sets off, and only there', () => {
+  const heads = b => ['north', 'east', 'south', 'west'].reduce((a, k, i) => (Math.abs(norm(b - i * 90)) < Math.abs(norm(b - a.i * 90)) ? { k, i } : a), { k: 'north', i: 0 }).k; let two = 0, plain = 0;
+  corners((w, n, a, out) => { for (const signs of [1, 2]) {
+    const on = out.flatMap(o => w.edges[o.e].routes), o = ways(w, n.id, a.edge), list = signFor({ ...w, signs }, n, a), said = {};
+    for (const s of list) {
+      const { routes } = w.edges[o[s.way]], twice = routes.filter(num => on.filter(x => x === num).length > 1); assert.deepEqual([...s.routes].sort(), [...routes].sort());
+      if (!twice.length) { plain++; assert.equal(s.head, ''); assert.equal(s.short, s.town || `Route ${routes[0]}`); continue; }
+      const arm = n.arms.find(x => x.edge === o[s.way]), way = heads(arm.bearing); two++; assert.equal(s.head, ' ' + way[0].toUpperCase() + way.slice(1)); assert.ok(twice.includes(s.routes.at(-1)), 'and the word’s by a number that needs it'); if (!s.town) assert.equal(s.short, `Route ${twice[0]}${s.head}`);
+      if (routes[0] === twice[0]) assert.match(leaving(w, { from: n.id, first: arm.edge }), new RegExp(`, heading ${way} on Route ${twice[0]}$`), 'as the note has it'); for (const num of twice) (said[num] ??= []).push(s.head);
+    }
+    for (const [num, all] of Object.entries(said)) assert.equal(new Set(all).size, all.length, `${w.seed} junction ${n.id}: two roads that are both ${num}${all[0]}`);
+  } });
+  assert.ok(two > 500 && plain > 5000, `${two} and ${plain}`);
 });
 
 test('all three stamps can be earned on every set trip', () => {

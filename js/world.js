@@ -12,6 +12,7 @@ const BEND = 50; // and where nothing does, as far round as the driver will take
 const q = v => Math.round(v * 4096) / 4096; // every browser's sines agree to this many places
 const RAD = Math.PI / 180;
 export const norm = d => ((d % 360) + 540) % 360 - 180; // degrees, -180 to 180
+export const compass = b => ['north', 'east', 'south', 'west'][((Math.round(b / 90) % 4) + 4) % 4]; // which way a road leaves a junction, for the note and for the signs
 export const bearing = (dx, dy) => atan2(dx, -dy) / RAD; // 0 north, 90 east
 export const dirOf = b => [sin(b * RAD), -cos(b * RAD)];
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);

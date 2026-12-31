@@ -1,5 +1,5 @@
 // The view through the windshield: a flat county in perspective, painted back to front on a plain canvas.
-import { inside, along, norm, bearing } from './world.js';
+import { inside, along, norm, bearing, compass } from './world.js';
 import { M } from './trip.js';
 import { mesh, beyond, paintTree, TREES, TREE_H, hex } from './things.js';
 import { rng, hash } from './rng.js';
@@ -299,7 +299,7 @@ export class Scene {
     this.stand(it, 2 + n * 0.75, 5.6, 1.5 * n, '#8f979a', dark, air, (k, w, h) => {
       if (w < 24) { it.sign.forEach((s, i) => c.fillRect(w * -0.44, h / -2 + (i * 1.5 + 0.55) * k, Math.min(w * 0.88, (s.short.length + 2) * 0.48 * k), 0.5 * k)); return; } // too small for words, so it's a line where they'd be
       if (it.key === this.read) return;
-      c.textAlign = 'left'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, w * -0.44, h / -2 + (i + 0.55) * 1.5 * k, w * 0.9));
+      c.textAlign = 'left'; c.font = `800 ${0.95 * k}px Overpass, sans-serif`; it.sign.forEach((s, i) => c.fillText(`${{ left: '←', straight: '↑', right: '→' }[s.way]} ${s.short}`, w * -0.44, h / -2 + (i + 0.55) * 1.5 * k, w * 0.88));
     });
   }
   // A green board on two posts, `z` metres up, w by h. It's for whoever's coming at it along its own road (`face`): from another
@@ -458,13 +458,13 @@ export function dress(w) {
   }
   return set;
 }
-// What the board before a junction says to someone coming in along this arm.
+// What the board before a junction says to someone coming in along this arm. Where one number goes two ways, it says which way each of them heads.
 export function signFor(w, n, arm) {
-  const out = [];
+  const out = [], on = n.arms.filter(a => a !== arm).flatMap(a => w.edges[a.edge].routes), twice = num => on.indexOf(num) !== on.lastIndexOf(num);
   for (const [way, sort] of [['left', -1], ['straight', 0], ['right', 1]]) for (const a of n.arms) {
     if (a === arm) continue; const rel = norm(a.bearing - arm.bearing - 180), k = Math.abs(rel) <= 33 ? 0 : Math.sign(rel); if (k !== sort) continue;
-    const e = w.edges[a.edge], town = w.signs > 1 && a.to ? w.nodes[a.to.town].town.name : '', num = e.routes[0];
-    if (!town && !num) continue; out.push({ way, town, miles: a.to?.miles, routes: e.routes, short: town || 'Route ' + num });
+    const e = w.edges[a.edge], town = w.signs > 1 && a.to ? w.nodes[a.to.town].town.name : '', both = e.routes.filter(twice), routes = [...e.routes.filter(num => !twice(num)), ...both], to = compass(a.bearing), head = both.length ? ' ' + to[0].toUpperCase() + to.slice(1) : '';
+    if (!town && !routes.length) continue; out.push({ way, town, miles: a.to?.miles, routes, head, short: town || `Route ${both[0] ?? routes[0]}${head}` });
   }
   return out;
 }
