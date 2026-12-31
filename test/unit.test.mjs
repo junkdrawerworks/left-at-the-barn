@@ -120,11 +120,25 @@ test('nobody has a birthday at the cemetery, and the Ferris wheel’s where ther
   assert.ok(graves > 10, `${graves} to the cemetery`);
 });
 test('whatever’s on the note, the county and the hour are what they’ve always been', () => { // a day that's been driven, or a road that's been shared, is the same drive it was
-  const kept = [...days('2026-12-29', 365).map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]), print = x => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 10), plain = kept.map(([id, { mix, ...world }, ...rest]) => [id, world, ...rest]);
-  assert.equal(print(plain), '5c46257735');
+  const was = days('2026-12-29', 365).filter(d => d < NEWER), what = s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs], print = x => createHash('sha1').update(JSON.stringify(x)).digest('hex').slice(0, 10);
+  const kept = [...was.map(daySpec), ...[0, 1, 2].flatMap(level => any(level, 100))].map(what), plain = kept.map(([id, { mix, ...world }, ...rest]) => [id, world, ...rest]); assert.equal(print(plain), 'ec94f4a95a');
   // The landmarks are mixed from a Monday on, and on roads with a long name. Nobody had either of those when it first went online, and what they did have is as it was.
-  const mixed = kept.filter(k => 'mix' in k[1]), long = days('2027-03-01', 365).map(daySpec).concat([0, 1, 2].flatMap(level => Array.from({ length: 20 }, (_, i) => randomSpec('longroad' + i, level)))).map(s => [s.id, s.world, s.due, s.look, s.wear, s.nod, s.signs]);
-  assert.equal(new Date(MIXED + 'T12:00:00Z').getUTCDay(), 1); assert.deepEqual(mixed.map(k => k[0]), days('2026-12-29', 365).filter(d => d >= MIXED).map(d => 'day-' + d)); assert.ok(long.every(k => k[1].mix === true)); assert.equal(print(long), '3713921c40');
+  const mixed = kept.filter(k => 'mix' in k[1]), long = [0, 1, 2].flatMap(level => Array.from({ length: 20 }, (_, i) => randomSpec('longroad' + i, level))).map(what);
+  assert.equal(new Date(MIXED + 'T12:00:00Z').getUTCDay(), 1); assert.deepEqual(mixed.map(k => k[0]), was.filter(d => d >= MIXED).map(d => 'day-' + d)); assert.ok(long.every(k => k[1].mix === true)); assert.equal(print(long), 'ab40d31612');
+});
+test('four days of the week are another kind of day about one week in three, and Monday’s always the easy one', () => {
+  const kind = ({ line, look, wear, old, nod, mark, signs, want, world, gravel }) => ({ line, look, wear, old, nod, mark, signs, want, size: [world.cols, world.rows], gravel }), week = from => days(from, 371).filter((_, i) => i % 7 === 0).map(key => ({ key, ...kind(daySpec(key)) })); // the same day of 53 weeks
+  const says = [[/^Signs at every junction\. Nice day/, 'clear', null, 53], [/^Raining/, 'rain', null, 36], [/^Fog/, 'fog', null, 17], [/^Early start/, 'morning', null, 53], [/their cup down/, 'clear', 'coffee', 36], [/tore a piece out/, 'clear', 'torn', 17], [/^An old map/, 'gold', null, 53], [/^After dark/, 'night', 'worn', 36], [/^Getting dark/, 'dusk', 'worn', 17], [/^You nodded off\. /, 'gold', null, 36], [/^You nodded off, and now it’s raining/, 'rain', null, 17]], seen = new Set();
+  for (const [i, versions] of [1, 2, 1, 2, 1, 2, 2].entries()) {
+    const all = week(days(NEWER, 7)[i]), lines = Object.groupBy(all, k => k.line); assert.equal(Object.keys(lines).length, versions, `${all[0].key}: ${Object.keys(lines)}`);
+    for (const [line, those] of Object.entries(lines)) { const [re, look, wear, often] = says.find(([re]) => re.test(line)); seen.add(re); assert.ok(those.every(k => k.look === look && (k.wear ?? null) === wear), line); assert.ok(Math.abs(those.length - often) < 3, `${line} ${those.length} weeks of 53`); }
+    // It's one in every three weeks, so there's never long to wait for it, and it's as hard a day as the other: as big a county, with as much to decide and as many signs.
+    if (versions > 1) for (let k = 0; k < 48; k++) { const near = new Set(all.slice(k, k + 5).map(x => x.line)); assert.equal(near.size, 2, `five weeks from ${all[k].key}, and only one kind`); }
+    const { line, look, wear, key, ...rest } = all[0]; for (const k of all) assert.deepEqual([k.old, k.nod, k.mark, k.signs, k.want, k.size, k.gravel], [rest.old, rest.nod, rest.mark, rest.signs, rest.want, rest.size, rest.gravel], k.key);
+  }
+  assert.equal(seen.size, says.length); assert.ok(daySpec(NEWER).mark && week(NEWER).every(k => k.mark && k.signs === 2 && k.look === 'clear'));
+  const before = new Set(days('2026-12-29', 365).filter(d => d < NEWER).map(d => daySpec(d).line)); assert.equal(before.size, 7, 'and till then there’s one kind of each');
+  for (const key of days(NEWER, 371).filter(d => /^(Fog|Somebody tore|Getting|.*raining)/.test(daySpec(d).line)).slice(0, 24)) { const b = trip(daySpec(key)); assert.equal(!!b.setup.fog, b.look === 'fog', key); assert.equal(!!b.copy.wear?.hole, b.wear === 'torn', key); assert.deepEqual(driven(b.w, b.setup, b.par.path).stamps, { time: true, nap: true, way: true }, key); }
 });
 test('you’re sent to all sorts of places, and there’s one of everything before there’s a second', () => {
   const all = days(MIXED, 364).map(daySpec).map(trip), went = Object.groupBy(all, b => (b.w.nodes[b.setup.to].town ? 'town' : b.w.marks.find(m => m.node === b.setup.to && !m.fresh).kind)), often = Object.fromEntries(Object.entries(went).map(([k, l]) => [k, l.length]));

@@ -10,7 +10,8 @@ export const LEVELS = ['Sunday drive', 'Back roads', 'Good luck'];
 // that's been driven keeps its county. It has to be still to come when it goes online, or that week's trips would change under people. If it isn't, move it on to a Monday that is.
 export const MIXED = '2027-01-11';
 // And from this one on, and on any road with twelve letters, the trip's chosen going by what the driver does now: Straight will do for a bend, and
-// fog's slower. Every day before it, and every road somebody's shared already, is the trip it was. Whatever else changes which trip it is can go by the same two.
+// fog's slower. Four days of the week have a second version from then as well. Every day before it, and every road somebody's shared already, is the
+// trip it was. Whatever else changes which trip it is can go by the same two.
 export const NEWER = '2027-01-18';
 
 // Each map's `trips` give the junction the car leaves, the road it leaves on, and the junction it's going to (found by
@@ -214,15 +215,27 @@ function oneWord(w, setup, means) {
 }
 
 // ---- One a day, the same for everybody: easy on Monday, harder every day until Sunday ----
-const WEEK = [ // by getDay(), Sunday first
-  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. Work out where you’ve got to.' },
+// By getDay(), Sunday first. Four of them have another version of themselves (`or`), that comes up about one week in three. It's
+// as big a county with as many signs and as many junctions on the way, so the week still gets harder as it goes.
+const WEEK = [
+  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. Work out where you’ve got to.',
+    or: { look: 'rain', line: 'You nodded off, and now it’s raining. Work out where you’ve got to.' } },
   { size: [4, 4], signs: 2, look: 'clear', mark: true, want: { calls: 4, turns: 2 }, line: 'Signs at every junction. Nice day for it.' },
-  { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.' },
+  { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.',
+    or: { look: 'fog', line: 'Fog. The signs are up, once you’re close enough to see them.' } },
   { size: [5, 5], signs: 2, look: 'morning', want: { calls: 5, turns: 3 }, gravel: 0.3, line: 'Early start, and a lot of gravel.' },
-  { size: [5, 5], signs: 1, look: 'clear', wear: 'coffee', want: { calls: 5, turns: 3 }, line: 'Somebody put their cup down on the map.' },
+  { size: [5, 5], signs: 1, look: 'clear', wear: 'coffee', want: { calls: 5, turns: 3 }, line: 'Somebody put their cup down on the map.',
+    or: { wear: 'torn', line: 'Somebody tore a piece out of the map.' } },
   { size: [5, 5], signs: 1, look: 'gold', old: true, want: { calls: 5, turns: 3 }, line: 'An old map. Things have changed.' },
-  { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.' },
+  { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.',
+    or: { look: 'dusk', line: 'Getting dark, on a map that’s wearing out.' } },
 ];
+const noon = key => Date.parse(key + 'T12:00:00Z'), daysTo = key => Math.max(0, Math.round((noon(key) - noon(DAY_ONE)) / 864e5)); // how many days there had been before that one
+// What kind of day it is, that many days on from the first. Which weeks have the other version is dealt out: it's one in every three, and which of the three is a different draw for each day of the week.
+function kindOf(day) {
+  const at = (new Date(noon(DAY_ONE)).getUTCDay() + day) % 7, { or, ...k } = WEEK[at], week = Math.floor((day + 1) / 7); // the first day was a Tuesday, and a week starts on a Monday
+  return or && day >= daysTo(NEWER) && week % 3 === rng(`version${at}/${Math.floor(week / 3)}`).int(0, 2) ? { ...k, ...or } : k;
+}
 export const SLEEPERS = ['baby', 'dog', 'grandpa', 'cat'];
 // What's written on the note, what's written by the circle, and the kinds of day it suits: nobody has a cookout in the rain, or a dance before breakfast.
 const ERRANDS = [
@@ -242,13 +255,14 @@ function instead(w, { id, look, circle }, to) {
   const at = w.nodes[to].town ? 'town' : w.marks.find(m => m.node === to).kind, dry = !['rain', 'night'].includes(look);
   const it = at === 'graves' ? (dry && rng('graves' + id).chance(0.5) ? ROSES : FLOWERS) : circle === 'the fair' && at !== 'ferris' && at !== 'town' ? SLIDES : null; return it && { note: it[0], circle: it[1] };
 }
+const hour = look => ({ night: 21, dusk: 20, gold: 18, morning: 9 }[look] ?? 14); // about when they're due, by the light
 const suits = look => ERRANDS.filter(e => e[2].split(' ').includes(look));
 // Today's is one that suits, and that nobody's been asked for in the last week: one of the few it's been longest since. That goes
 // by every day before it, so they're worked out from the first one on, and it's the same for everybody.
 const asked = [], lastAsked = new Map();
 function errand(day) {
   for (let d = asked.length; d <= day; d++) {
-    const r = rng('errands' + d), { look } = WEEK[(new Date(DAY_ONE + 'T12:00:00Z').getUTCDay() + d) % 7], since = e => d - (lastAsked.get(e) ?? -1e6);
+    const r = rng('errands' + d), { look } = kindOf(d), since = e => d - (lastAsked.get(e) ?? -1e6);
     const fit = r.shuffle(suits(look)).filter(e => since(e) > 7).sort((a, b) => since(b) - since(a)), e = r.pick(fit.slice(0, 3)); asked.push(e); lastAsked.set(e, d);
   }
   return asked[day];
@@ -266,9 +280,9 @@ function deal(what, list, day, apart) {
 // What the day's county is called. Named after the first of its towns, two in one week could be the same.
 const NAMES = TOWNS.map(t => t + ' County').filter(name => !MAPS.some(m => m.title === name));
 export function daySpec(key) {
-  const at = Date.parse(key + 'T12:00:00Z'), day = Math.max(0, Math.round((at - Date.parse(DAY_ONE + 'T12:00:00Z')) / 864e5)), k = WEEK[new Date(at).getUTCDay()], r = rng('day' + key), [note, circle] = errand(day);
+  const day = daysTo(key), k = kindOf(day), r = rng('day' + key), [note, circle] = errand(day);
   r.pick(ERRANDS); const world = worldFor('day' + key, r, k, key >= MIXED); r.pick(SLEEPERS); // these two were how the errand and the passenger were chosen. They're still drawn, or every day would be in another county, at another hour
-  return { ...k, id: 'day-' + key, world, newer: key >= NEWER, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: (k.look === 'night' ? 21 : k.look === 'gold' ? 18 : k.look === 'morning' ? 9 : 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: 'day-' + key, world, newer: key >= NEWER, title: 'Today’s trip', ...(key >= MIXED && { sheet: deal('counties', NAMES, day, 40) }), note, circle, sleeper: deal('passengers', SLEEPERS, day, 1), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
 }
 export function randomSpec(seed, level) {
   const r = rng('any' + level + seed); r.pick(ERRANDS); // still drawn, for the same reason
@@ -276,7 +290,7 @@ export function randomSpec(seed, level) {
     : level === 1 ? { size: [5, 5], signs: r.pick([1, 2]), look: r.pick(['clear', 'morning', 'rain', 'gold', 'dusk']), gravel: 0.3, wear: r.chance(0.3) ? 'coffee' : null, want: { calls: 5, turns: 3 } }
       : { size: [5, 5], signs: r.pick([0, 1]), look: r.pick(['fog', 'night', 'rain', 'dusk']), gravel: 0.3, ...r.pick([{ wear: 'torn' }, { wear: 'coffee worn' }, { old: true }, { old: true, wear: 'worn' }]), nod: r.chance(0.4), want: { calls: 6, turns: 4 } };
   const [note, circle] = rng('errand' + level + seed).pick(suits(k.look));
-  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: ({ night: 21, dusk: 20, gold: 18, morning: 9 }[k.look] ?? 14) * 60 + r.int(0, 3) * 15 };
+  return { ...k, id: `any-${level}-${seed}`, newer: seed.length > 11, world: worldFor('any' + level + seed, r, k, seed.length > 6), title: LEVELS[level], note, circle, sleeper: r.pick(SLEEPERS), due: hour(k.look) * 60 + r.int(0, 3) * 15 };
 }
 // The roads anybody had shared before counties were mixed have six letters or fewer after the number. After that they had eight, and new ones have twelve.
 function worldFor(seed, r, k, mix) { return { seed, ...(mix && { mix }), cols: k.size[0], rows: k.size[1], towns: Math.round(k.size[0] * k.size[1] * 0.25), routes: k.size[0] > 4 ? 3 : 2, gravel: k.gravel ?? 0.22, ridge: r.int(0, 3), woods: r.int(3, 6), lake: r.chance(0.7), river: r.chance(0.85), rail: r.chance(0.85) }; }
