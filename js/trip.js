@@ -23,7 +23,7 @@ export class Trip {
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
     this.nap = 100; this.low = 100; this.awake = false; this.woke = 0; this.woken = []; this.lost = []; this.calm = 0; this.stirred = false; // `woken` is what did it, each time, and `lost` is where the sleep's been going
-    this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.picks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0;
+    this.miles = 0; this.tracks = 0; this.uturns = 0; this.asks = 0; this.picks = 0; this.repeat = false; this.waited = 0; this.still = 0; this.t = 0; this.eased = 0; // `eased` is the minutes the clock's let them off for going Easy
     this.roads = [first]; this.nodes = slept ? [] : [from]; // every road they've been on, and every corner they've passed. Somebody who slept through the last junction can't be blamed for it
     this.track = [this.spot(0)]; this.events = []; this.spin = this.veer = 0; this.calls = 0;
     this.passed = this.crossed(); this.rough = this.e.cls === 'gravel'; // what's already behind the car, and what it's already on, isn't news
@@ -34,6 +34,7 @@ export class Trip {
   get care() { return this.fog && this.pace === 'cruise' ? FOG : 1; } // how much slower they're taking it for the fog
   get jarred() { const most = SPEED[this.e.cls]; return this.fog && this.v > most * 0.6 ? Math.max(this.v, Math.min(most, this.v / FOG)) : this.v; } // how fast a bump feels: in fog nobody sees one coming, so at Cruise it's as hard as on a clear day
   get rate() { return PACE[this.pace] * this.care; } // how fast they're going about it, next to a clear day at Cruise
+  get ticks() { return this.relaxed && this.pace === 'easy' ? PACE.easy / (this.fog ? FOG : 1) : 1; } // how fast the clock on the dash goes. With no hurry on, a mile at Easy takes no longer by it than one at Cruise
   get asksAt() { return this.fog ? Math.max(66, this.v * 4.2) : Math.max(75, this.v * 5.2); } // how many metres short of a junction the driver asks. In fog it's just before the signpost can be read, and not while it's all still white
   get soon() { return this.node !== this.to && this.ready && !this.asked ? Math.max(0, this.left - this.asksAt) / this.v : Infinity; } // and how many seconds off that is
   get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
@@ -115,7 +116,7 @@ export class Trip {
   }
   tick(dt) {
     if (this.state === 'parked' || this.state === 'arrived') return;
-    this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) this.clock += dt * MINUTES * (this.relaxed && this.pace === 'easy' ? PACE.easy : 1); // nobody's in a hurry, so a mile at Easy takes no longer by the clock than one at Cruise
+    this.t += dt; const waits = this.relaxed && this.v === 0; if (!waits) { const m = dt * MINUTES; this.clock += m * this.ticks; this.eased += m * (1 - this.ticks); }
     if (this.spin > 0) { this.spin = Math.max(0, this.spin - dt / 2.4); return; }
     this.veer = Math.sign(this.veer) * Math.max(0, Math.abs(this.veer) - 90 * dt);
     const n = this.w.nodes[this.node], arrive = this.node === this.to, next = this.next(), d = this.left;

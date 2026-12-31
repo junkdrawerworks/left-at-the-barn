@@ -209,6 +209,7 @@ test('and it never says you did worse than you did', () => {
   assert.equal(say(did([1, 5, 3], 23.9)), 'Yours was quicker.'); assert.equal(say(did([1, 5, 3], 23.9, 2)), 'Yours was quicker. The baby noticed.'); assert.equal(say(did([1, 5, 3], 23.9), { shortcut: false }), 'Yours was quicker.');
   assert.equal(say(did([1, 5, 3], 30), {}, { repeat: true }), 'There’s a way 4 minutes quicker, but it goes past the same corner twice.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 25.2 }), 'The short way’s rough. Taken gently, it’s about the same.'); assert.equal(say(did([1, 5, 3], 30), {}, { minutes: 28 }), 'The short way’s rough. Taken gently, it’s no quicker.'); assert.equal(say(did([1, 5, 3], 30), {}, { woke: 1 }), 'The short way’s rough. Even taken gently, it wakes the baby.');
   assert.equal(say(did([1, 2, 3], 24.95), { shortcut: false }), null); assert.equal(say(did([1, 2, 3], 24.2)), 'There’s a way 4 minutes quicker, if you go easy on the gravel.', 'the good way is never quicker than itself');
+  assert.equal(say({ ...did([1, 5, 3], 19), eased: 12 }), 'There’s a way 4 minutes quicker, if you go easy on the gravel.', 'a longer way’s no quicker for the clock having been slow at Easy');
 });
 
 // What goes past between setting off and the first junction: the landmarks that are on the map and still there, the bridges, the tracks and the towns.
@@ -324,7 +325,8 @@ test('with no hurry, somebody who goes Easy the whole way can still have all thr
   const easy = (b, relaxed) => { const t = new Trip(b.w, { ...b.setup, relaxed }); t.setPace('easy'); t.go(); until(t, t => { if (t.ready && !t.call && t.node !== t.to) t.say(follow(b, t)); return t.state === 'arrived'; }, 900); return t; };
   let late = 0; for (const b of [...sets, ...days('2026-12-29', 28).map(daySpec), ...any(2, 20)].map(trip)) {
     const t = easy(b, true), was = easy(b, false); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, `${b.id}: ${t.spare}`); assert.equal(t.t, was.t, 'it’s only the clock'); late += was.spare < 0;
-    assert.ok(Math.abs(was.clock - was.start - was.t * MINUTES) < 1e-6 && Math.abs(t.clock - t.start - was.t * MINUTES * PACE.easy) < 0.02, `${b.id}: ${t.clock - t.start} minutes, and ${was.clock - was.start}`); // give or take the moment before they set off
+    assert.ok(Math.abs(was.clock - was.start - was.t * MINUTES) < 1e-6 && Math.abs(t.clock - t.start - was.t * MINUTES * PACE.easy / (b.setup.fog ? FOG : 1)) < 0.02, `${b.id}: ${t.clock - t.start} minutes, and ${was.clock - was.start}`); // give or take the moment before they set off
+    const took = (t.clock - t.start) / b.par.minutes; assert.ok(took > 0.84 && took <= 1, `${b.id}: ${took.toFixed(2)} of what it takes at Cruise, in fog or out of it`); assert.ok(Math.abs(t.clock + t.eased - was.clock) < 0.02, `${b.id}: and the card knows what the clock let them off`);
     for (const pace of ['cruise', 'step']) { const [a, c] = [true, false].map(relaxed => { const t = new Trip(b.w, { ...b.setup, relaxed }); t.setPace(pace); t.go(); for (let i = 0; i < 300; i++) t.tick(1 / 30); return t; }); assert.ok(Math.abs(a.clock - c.clock) < 0.02, `${b.id}: at ${pace} the clock’s the clock`); }
   }
   assert.ok(late > 40, `${late} would’ve been late`);

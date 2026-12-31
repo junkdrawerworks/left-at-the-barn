@@ -58,9 +58,10 @@ export const lost = ({ uturns, asks, picks }) => {
 // Going Easy over the tracks is the right thing to do, though on a highway it's still a fair bump. Pressed as the wheels get there, it's no use.
 export const overTracks = ({ hit, pace, slowed }) => (hit < 9 || (pace === 'easy' && slowed) ? LINES.railSoft : LINES.railHard);
 // On the card at the end, about the way you went and the ways you didn't. It only says what's so: `gently` is the quick way as it
-// goes for somebody who takes it at Easy where it's rough. Minutes are counted off the dash, where 17.9 is still 17.
+// goes for somebody who takes it at Easy where it's rough. Minutes are counted off the dash, where 17.9 is still 17,
+// and the ones No hurry's let them off for going Easy are put back: the way they went is no shorter for those.
 export function verdict({ path, minutes, shortcut, quick }, trip, who) {
-  const mine = Math.floor(trip.clock) - trip.start, good = Math.floor(minutes), went = way => way.join() === trip.roads.join(), quicker = mine < good && !went(path), The = who[0].toUpperCase() + who.slice(1);
+  const mine = Math.floor(trip.clock + (trip.eased ?? 0)) - trip.start, good = Math.floor(minutes), went = way => way.join() === trip.roads.join(), quicker = mine < good && !went(path), The = who[0].toUpperCase() + who.slice(1);
   const road = !trip.woken?.some(Boolean) || trip.woken.some(k => k === 'gravel' || k === 'tracks'), noticed = trip.woke && road ? ` ${The} noticed.` : ''; // the way they went is only to blame if it was the road that woke them
   const g = shortcut ? quick.gently : null, rough = g && [g.gravel && 'on the gravel', g.tracks && 'over the tracks'].filter(Boolean).join(' and '), less = g && good - Math.floor(g.minutes);
   if (g && went(quick.path)) return trip.woke && road ? `That was the short way.${g.woke || !rough ? noticed : ` Easy ${rough}, and ${who} would’ve slept.`}` : `You took the short way${trip.woke ? '' : ', and gently enough'}.${quicker ? ' It was quicker, too.' : ''}`;
