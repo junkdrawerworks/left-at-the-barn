@@ -58,10 +58,11 @@ const said = t => ({ mark: () => `${a(t.m.kind)} ${side(t.side)}`, lake: () => `
 
 // ---- Going by ----
 // What there is to say, a line at a time, for one trip. `seen` is whether something that many metres off can be seen, in this weather, and `sight` how far off a sign can be read. There's
-// `heading` if the compass works, and if it's stuck there are the mountains, on a day you can see them. That's all anybody at the window would have.
+// `heading` if the compass works, and if it's stuck there are the mountains, on a day you can see them. And `lakes` is whether you could see one: it's flat and it's off across the fields, so it's gone in
+// the fog, and in the dark, long before a barn is. That's all anybody at the window would have.
 const M = 135, AHEAD = 40, NEAR = 55, BOARD = 78, CORNER = 100; // metres: to a mile; how far off something's said, so it's been said by the time it goes by; and how near the junction they are when they can see what the roads are, when they're at a town's board, and when they'd be looking at the corners
 export class Passing {
-  constructor(w, { heading, mountains, seen, sight }) { this.w = w; this.o = { heading, mountains, seen, sight }; this.road = null; this.known = new Map(); }
+  constructor(w, { heading, mountains, lakes, seen, sight }) { this.w = w; this.o = { heading, mountains, lakes, seen, sight }; this.road = null; this.known = new Map(); }
   // Where they're pointing, as the end of a line: ", heading east".
   facing(h) {
     const { heading, mountains } = this.o; if (heading) return `, heading ${point(h)}`; if (!mountains) return ''; // the ridge is along one whole side of the county
@@ -89,7 +90,7 @@ export class Passing {
     for (const t of it.things) {
       if (t.kind === 'rail' && !r.told.has(t.s) && !r.told.has(t) && (t.s - at) * M < this.o.sight) { r.told.add(t.s); say('tracks ahead'); }
       const lead = { mark: AHEAD, lake: AHEAD, bend: 12, sharp: 12, covered: 16, bridge: 12, rail: 5 }[t.kind] ?? 0; if (r.told.has(t) || (t.s - at) * M > lead) continue;
-      r.told.add(t); say(said(t));
+      r.told.add(t); if (t.kind !== 'lake' || this.o.lakes) say(said(t));
     }
     if (r.near !== node.id) { r.near = node.id; r.asked = r.roads = r.town = false; }
     const left = trip.left, exits = ways(w, node.id, e.id), way = k => (k === 'straight' ? 'straight on' : k), to = k => (k === 'straight' ? 'straight on' : `to the ${k}`), keys = ['left', 'straight', 'right'].filter(k => exits[k] !== undefined);

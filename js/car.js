@@ -369,7 +369,7 @@ function freight(dt) {
 // meanwhile goes up after it, two at a time if they'll fit. What there was to know about a junction is no use once they've turned.
 let passing = null, coming = [], up = null; // `up` is what's on it now
 function worded() {
-  passing = kept.words && phase === 'drive' ? new Passing(built.w, { heading: built.compass, mountains: built.look !== 'fog', seen: d => scene.hazeAt(d) < 0.85, sight: sight() }) : null;
+  passing = kept.words && phase === 'drive' ? new Passing(built.w, { heading: built.compass, mountains: built.look !== 'fog', lakes: !['fog', 'night'].includes(built.look), seen: d => scene.hazeAt(d) < 0.85, sight: sight() }) : null;
   coming = []; up = null; $('words').textContent = ''; car.classList.toggle('worded', !!passing);
 }
 export function setWords() { if (inCar()) { worded(); resize(); } }

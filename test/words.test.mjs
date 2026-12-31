@@ -8,7 +8,7 @@ import { legible, square } from '../js/paper.js';
 import { Passing, junctions, point } from '../js/words.js';
 import { open, problems, done, driveOn, settled } from './site.mjs';
 
-const name = m => `${/^[aeiou]/.test(KINDS[m.kind].name) ? 'an' : 'a'} ${KINDS[m.kind].name}`, clear = { mountains: true, seen: () => true, sight: 95 };
+const name = m => `${/^[aeiou]/.test(KINDS[m.kind].name) ? 'an' : 'a'} ${KINDS[m.kind].name}`, clear = { mountains: true, lakes: true, seen: () => true, sight: 95 };
 // Drives a trip and writes down what's said, and where they were and which way they were pointing when it was. `at` is told each moment, and can do something about it.
 function drive(b, at = null, o = clear) {
   const t = new Trip(b.w, b.setup), p = new Passing(b.w, { heading: b.compass, ...o }), path = b.par.path, said = [], track = []; t.go();
@@ -64,6 +64,9 @@ const trips = [...sets, ...days, ...any].map(buildTrip);
 }
 { // In fog there's nothing said that's still in it: not the town, nor the ways there are, nor what's on the corners
   let far = 0; for (const b of trips.slice(0, 12)) { const { said } = drive(b, null, { mountains: false, seen: d => d < 60, sight: 62 }), { w } = b; for (const l of said) { if (/^(Into a town|A junction|A highway goes|Gravel (left|straight|right)|The road .*shut)/.test(l.text)) { assert.ok(l.left < 60, `${b.id}: ${l.text} ${l.left}`); far++; } if (/corner\.$|ahead\.$/.test(l.text) && !/^Tracks/.test(l.text)) assert.ok(w.marks.some(m => m.node === l.node && l.text.toLowerCase().startsWith(name(m)) && Math.hypot(m.x - l.x, m.y - l.y) * 135 < 60), `${b.id}: ${l.text}`); if (l.text === 'Tracks ahead.') assert.ok(w.edges[l.e].crossings.concat(...w.nodes[l.node].arms.map(a => w.edges[a.edge].crossings)).some(c => c.kind === 'rail' && Math.hypot(c.x - l.x, c.y - l.y) * 135 < 62)); } } assert.ok(far > 60, `${far}`);
+}
+{ // A lake's flat and off across the fields, so it's only said on a day you could see it
+  const b = buildTrip(tripSpec('barlow', 2)), told = o => drive(b, null, { ...clear, ...o }).said.map(l => l.text), all = told(); assert.equal(all.filter(l => l === 'A lake on the left.').length, 1); assert.deepEqual(told({ lakes: false }), all.filter(l => !/lake/.test(l)));
 }
 { // Turned round, it's all there again on the other side, and there's nothing about what they've turned their back on
   const b = buildTrip(tripSpec('barlow', 0)), barn = b.w.marks.find(m => m.edge === b.par.path[1]), len = b.w.edges[barn.edge].len; let turned = false;
@@ -126,6 +129,9 @@ const slowly = (page, secs, well = true) => page.evaluate(async ([secs, well]) =
 { // Two in the car: whoever has the road has the strip, to read out, and whoever has the map has the page
   const page = await open('#barlow-1', { ...PHONE, extra: on }); await page.evaluate(() => barn.car.lend()); await page.tap('#go'); await settled(page); await driveOn(page, 7); assert.match(await strip(page), /woods|junction/); await page.context().close();
   const map = await open(`#map-barlow-1-${markOf(trips[0])}`, PHONE); await map.tap('#menu'); await map.getByLabel('The road in words').tap(); await pick(map, 'Back to the map'); await wait(map); assert.equal(await strip(map), null); await map.tap('[data-tool=key]'); await pick(map, 'Every junction, in words'); assert.match(await map.innerText('#page'), /A2, Ember/); await map.context().close();
+}
+{ // Nobody could see a lake in the dark, so nobody's told there's one. What's lit up is another matter
+  for (const [id, secs, lake] of [['vesper-4', 45, false], ['barlow-3', 40, true]]) { const page = await open('#' + id, { ...PHONE, extra: on }); await listen(page); await page.tap('#go'); await settled(page); await slowly(page, secs); await wait(page); const said = await page.evaluate(() => told.join(' ') + shown.join(' ')); assert.equal(/A lake/.test(said), lake, `${id}: ${said}`); assert.match(said, /A lighthouse on the left\./); await page.context().close(); }
 }
 { // There's room for it on anything, with two lines of it, and nothing's in its way
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 553], [390, 844], [667, 375], [844, 390], [768, 1024], [1280, 800]]) for (const id of ['barlow-1', 'ridge-3']) {
