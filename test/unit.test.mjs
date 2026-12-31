@@ -16,6 +16,7 @@ import { MESH, mesh } from '../js/things.js';
 import { Scene, LOOKS, dress, tin, signFor } from '../js/scene.js';
 import { specs, print } from './prints.mjs';
 
+const HEIFERS = new Set([0, 1, 2, 3, 4, 5].map(v => mesh('heifer', v))), HOUSES = new Set(Array.from({ length: 12 }, (_, v) => mesh('house', v)));
 const days = (from, n) => Array.from({ length: n }, (_, i) => new Date(Date.parse(from + 'T12:00:00Z') + i * 864e5).toISOString().slice(0, 10));
 const worlds = [...MAPS.map(m => m.world), ...Array.from({ length: 24 }, (_, i) => ({ seed: 'test' + i, cols: 4 + i % 2, rows: 4 + (i >> 1) % 2, gravel: 0.3 })), ...[true, 'own'].flatMap(mix => [0, 1, 2].map(i => ({ seed: 'mix' + i, cols: 4 + (i > 0), rows: 4 + (i > 1), gravel: 0.3, mix })))].map(makeWorld);
 const homes = MAPS.map(m => homeSpec(m.id)), sets = [...MAPS.flatMap(m => m.trips.map((_, i) => tripSpec(m.id, i))), ...homes], any = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('road' + i, level)), fresh = (level, n) => Array.from({ length: n }, (_, i) => randomSpec('freshroad' + String(i).padStart(3, '0'), level)); // the ones people make now have twelve letters
@@ -788,6 +789,16 @@ test('nothing stands on a road, on the track, in the water or in somebody’s ho
     }
   }
   assert.deepEqual(wrong, []); for (const [k, least] of Object.entries({ house: 900, shop: 60, pole: 900, bale: 2000, heifer: 2000, crossbuck: 60, mailbox: 250, railing: 200, 'town board': 150, sign: 150, oak: 2000 })) assert.ok(count[k] > least, `${count[k]} of ${k}`); // and it's not because there's nothing there
+});
+test('the driver only says there are cows when there are, near enough to see and with nothing in the way, and never by the giant one', () => {
+  let yes = 0, no = 0; for (const b of ['barlow-2', 'pickett-1', 'percolator-2', 'any-0-chatty0abcde'].map(id => sets.find(s => s.id === id) ?? randomSpec(id.slice(6), 0)).map(trip)) for (const look of ['clear', 'fog', 'night']) {
+    const s = new Scene({ getContext: () => ({}) }); s.show(b.w, look); s.W = 390; s.f = 260; const cows = [], built = []; for (const l of s.set.grid.values()) for (const it of l) if (it.m === undefined) continue; else if (HEIFERS.has(it.m)) cows.push(it); else if (HOUSES.has(it.m)) built.push(it);
+    const giant = b.w.marks.filter(m => m.kind === 'cow' && !m.gone);
+    for (const e of b.w.edges) { const t = new Trip(b.w, { from: e.a, first: e.id, to: -1 }); for (let left = 20; left < e.len * 135 - 20; left += 12) { const p = t.poseAt(left), sees = s.cows(p); if (!sees) { no++; continue; } yes++;
+      assert.notEqual(look, 'night'); assert.ok(!giant.some(m => Math.hypot(m.x * 135 - p.x, m.y * 135 - p.y) < 400));
+      const ahead = cows.filter(c => { const d = Math.hypot(c.x - p.x, c.y - p.y), a = norm(Math.atan2(c.x - p.x, p.y - c.y) * 180 / Math.PI - p.h); return d < 75 && Math.abs(a) < 40 && !built.some(h => [0.2, 0.4, 0.6, 0.8].some(k => Math.hypot(p.x + (c.x - p.x) * k - h.x, p.y + (c.y - p.y) * k - h.y) < 2.5)); }); assert.ok(ahead.length > 1, `${b.id} ${look}: ${ahead.length} cows`); } }
+  }
+  assert.ok(yes > 40 && no > yes * 4, `${yes} times out of ${yes + no}`);
 });
 test('there’s a painted board just before you get there, off the road and in plain sight, but not at home, at his old house or at the cemetery', () => {
   const none = b => b.id.endsWith('-home') || ['the house', 'home', 'flowers', 'roses'].includes(b.circle); let n = 0, without = 0, aside = 0; const wrong = [], words = new Map();

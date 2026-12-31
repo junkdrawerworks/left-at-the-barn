@@ -2,7 +2,7 @@
 import { Trip, M } from './trip.js';
 import { Scene, signFor, LOOKS, WIPERS, FIREWORKS, LAST } from './scene.js';
 import { PaperMap, FACES } from './map.js';
-import { bearing, norm } from './world.js';
+import { bearing, norm, other } from './world.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
@@ -18,7 +18,7 @@ const some = (n, one, many = one + 's') => (n === 1 ? `1 ${one}` : `${n} ${many}
 
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
-let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '';
+let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '', quiet = 0, chats = [];
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -46,7 +46,7 @@ function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet();
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
   trip = new Trip(built.w, { ...built.setup, relaxed: kept.relaxed });
-  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; rails = new Rails(built.w, built.id); jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = 0; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
+  phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; rails = new Rails(built.w, built.id); jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = quiet = 0; chats = []; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
@@ -135,6 +135,18 @@ function teach() {
   else if (tips.has('next') && !trip.asked) tell('next', 'You can call the next one now, if you know what’s coming.', 5);
 }
 
+// With nothing said for twenty seconds or so, by either of them, the driver says something. It's twice a trip at most, never twice on one road, and only out on the open road with nothing coming up: not
+// near a junction or the end of the trip, nor over gravel or by the tracks, and not with anybody stirring in the back.
+const open = () => {
+  const { e, left } = trip, from = built.w.nodes[other(e, trip.node)], clear = trip.node === trip.to ? left > 120 : trip.ready ? trip.soon > 5 : left > 40; if (!clear || (from.arms.length > 2 && e.len * M - left < 45)) return false;
+  return trip.state === 'drive' && !trip.spin && trip.v > 5 && !trip.rough && !trip.awake && trip.nap > 40 && !rails.train && trip.far('rail') > 130 && Math.abs(trip.bridge) > 60;
+};
+function chat() {
+  if (quiet < 16 || chats.length > 1 || chats.includes(trip.e.id) || !free() || !open()) return;
+  const cows = !told.has('cows') && scene.cows(trip.pose()); if (!cows && quiet < 22) return; // if there are cows, it's cows
+  if (cows) told.add('cows'); chats.push(trip.e.id); say(line(cows ? LINES.cows : LINES.chat));
+}
+
 const longer = () => { if (!kept.honked) tell(line(LINES.longer), { hold: true, said: () => keep({ honked: true }) }); }; // after the first honk there's ever been
 function heard(e, all) {
   const back = BACK[built.sleeper];
@@ -172,7 +184,7 @@ function heard(e, all) {
 // ---- Buttons ----
 export function call(way) {
   if (phase !== 'drive') return;
-  nevermind(); sound.wake(); const same = trip.call === way && !trip.asked;
+  nevermind(); sound.wake(); quiet = 0; const same = trip.call === way && !trip.asked;
   if (same) trip.call = null; else trip.say(way);
   sound.tick(true); $('calls').classList.remove('asking'); if (spoke?.hold) hush(); calls();
 }
@@ -348,6 +360,7 @@ export function tick(dt) { // one frame's worth of driving (the tests call this 
   if (trip.rough && trip.e.id === built.setup.first && trip.t > 4 && !spoke && !tips.has('gravel') && trip.v > 5 && once('gravel' + trip.e.id)) say(line(LINES.gravel)); // it was gravel from the start
   if (trip.spare < 0 && !spoke?.tip && !unread() && !posed() && once('late')) say(line(LINES.late));
   if (trip.state !== 'over' || trip.v) stopped = null; else if ((stopped ??= Math.floor(trip.clock)) + 2 <= Math.floor(trip.clock) && !trip.relaxed && free()) { stopped = Infinity; say(line(LINES.two)); } // once a stop
+  quiet = spoke || unanswered() || !trip.v ? 0 : quiet + dt; chat();
   if (trip.awake && trip.relaxed && !trip.v) nagAt = Math.max(nagAt, trip.t + 3); // stopped, with no hurry: they let you read
   else if (trip.awake && trip.t > nagAt) { nagAt = trip.t + 9 + Math.random() * 5; sound.upset(built.sleeper); if (free()) say(line(BACK[built.sleeper].nag), { back: true, secs: 2.6 }); }
   if (!trip.awake && trip.nap > 40 && trip.t > breathAt) { breathAt = trip.t + 3.6; sound.breath(built.sleeper); } // when they're stirring it stops, and it's worth hearing that it has

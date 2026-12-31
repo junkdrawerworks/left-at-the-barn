@@ -29,6 +29,9 @@ export const LINES = {
   cantturn: ['Not here. Give me some road.'],
   // What woke them, said first, and then who's awake.
   woke: { tracks: ['That was the tracks.', 'Those tracks did it.'], gravel: ['That was the gravel.', 'That’s gravel for you.'], honk: ['That was somebody honking at us.', 'Somebody had to honk.'], turn: ['That was the U-turn.', 'That’s turning round for you.'], ask: ['That was all the talking.', 'We should’ve whispered.'], still: ['We sat here too long.', 'That’s what stopping does.'] },
+  // On a long quiet stretch, to nobody in particular. None of it's any help: they haven't looked at the map, and it's not about anything that's on it.
+  chat: ['You’re quiet.', 'I like this bit.', 'I can hear you thinking.', 'If I start humming, stop me.', 'I’d put the radio on, but.', 'There’s a mint in here somewhere. Don’t rustle it.', 'I had a good thought a minute ago. It’s gone.', 'Is that my stomach or yours?', 'Don’t mind me. I’m just driving.', 'Nobody’s said a word in ages. It’s nice.', 'Are you warm enough? I can’t find the knob.'],
+  cows: ['Cows.'],
   perfect: ['Not a wrong turn, not a peep.', 'Who needs a blue dot?', 'That’s how it’s done.', 'You could do this for a living.', 'They slept through it all.'], // the top of the card, when it's all three
   same: ['We’ve been here before.', 'Haven’t we seen this already?', 'This looks familiar.'],
 };

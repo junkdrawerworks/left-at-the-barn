@@ -53,6 +53,11 @@ export class Scene {
     }
     this.theirs = best?.it ?? null; return mid + (best ? Math.sign(best.o) * Math.min(turn === null ? 24 : Math.sign(best.o) === side ? 3 : 10, Math.max(0, Math.abs(best.o) - 17)) : 0); // and never so far that the landmark's behind the mirror, or out of sight
   }
+  // Are there cows to look at, a little way up the road in plain daylight? Not if the giant one's anywhere about: that's on the map, and these aren't.
+  cows(car) {
+    const { x, y } = car, sn = Math.sin(car.h * RAD), cs = Math.cos(car.h * RAD), reach = Math.min(58, this.L.far * 0.5), side = this.W / 2 / this.f; if (this.L.night || this.w.marks.some(m => m.kind === 'cow' && Math.hypot(m.x * M - x, m.y * M - y) < 400)) return false;
+    return this.set.herds.some(at => { const f = (at[0] - x) * sn - (at[1] - y) * cs, r = (at[0] - x) * cs + (at[1] - y) * sn; return f > 22 && f < reach && Math.abs(r) < f * side * 0.8 && this.set.plain(car, at); });
+  }
   // Ground point to screen.
   at(x, y, z) {
     const dx = x - this.cx, dy = y - this.cy, f = dx * this.sn - dy * this.cs;
@@ -371,7 +376,7 @@ const HALF = { hwy: 4.6, road: 3.8, gravel: 3.4 }, MOUTH = 11; // half the width
 const plate = name => Math.max(4.6, name.length * 0.62 + 1.4); // how wide a town's board is
 // Everything along every road, set out once: trees where the map says woods, houses in the towns, signs before junctions.
 export function dress(w) {
-  const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [] };
+  const r = rng('dress' + w.seed), grid = new Map(), B = 60, set = { grid, roads: [], pads: [], ties: [], woods: [], lakes: [], herds: [] };
   const put = it => { const k = Math.floor(it.x / B) * 4096 + Math.floor(it.y / B); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); };
   const boxed = list => list.map(({ pts }) => { const x = pts.map(p => p[0]), y = pts.map(p => p[1]); return { pts, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; }), within = list => (x, y) => { x /= M; y /= M; return list.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && inside(b.pts, x, y)); };
   const wet = within(boxed(w.lakes)), wood = within(boxed(w.woods)), taken = new Set(), cell = (x, y) => Math.floor(x / 7) * 65536 + Math.floor(y / 7);
@@ -394,6 +399,8 @@ export function dress(w) {
     const q = plot(it, [-w, w, 0, 0], 0.3), b = bearing(it.x - car.x, it.y - car.y) * RAD, to = (d, s) => [car.x + Math.sin(b) * d + Math.cos(b) * s, car.y - Math.cos(b) * d + Math.sin(b) * s], far = Math.hypot(it.x - car.x, it.y - car.y) - 0.5, sight = [to(1, -0.4), to(1, 0.4), to(far, w), to(far, -w)];
     return ![...q, ...q.map((p, i) => mid(p, q[(i + 1) % 4])), mid(q[0], q[2])].some(([x, y]) => ['road', 'rail', 'river'].some(what => gap(x, y, what) < 0.3) || wet(x, y) || set.pads.some(n => Math.hypot(n.x - x, n.y - y) < 40 && inside(n.pts, x, y))) && ![q, sight].some(p => squares(p).some(k => stood.get(k)?.some(o => overlap(o, p))));
   };
+  // And is there nothing in the way of a herd of cows? It's as far as the near side of them, since they're standing there too.
+  set.plain = (car, [x, y]) => { const d = Math.hypot(x - car.x, y - car.y), to = (k, s) => [car.x + (x - car.x) * k - (y - car.y) / d * s, car.y + (y - car.y) * k + (x - car.x) / d * s], q = [to(2 / d, -0.5), to(2 / d, 0.5), to(1 - 11 / d, 3), to(1 - 11 / d, -3)]; return !squares(q).some(k => stood.get(k)?.some(o => overlap(o, q))); };
   const resample = (pts, step) => {
     const out = []; let run = 0; const L = pts.map(p => [p[0] * M, p[1] * M]);
     for (let i = 0; i < L.length - 1; i++) { const [ax, ay] = L[i], [bx, by] = L[i + 1], l = Math.hypot(bx - ax, by - ay); if (!l) continue; const nx = -(by - ay) / l, ny = (bx - ax) / l; for (; run < l; run += step) { const t = run / l; out.push([ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny]); } run -= l; }
@@ -495,7 +502,7 @@ export function dress(w) {
       for (const [a, b] of [[17, 30], [30, 52], [52, 85]]) { const o = r.range(a, b); plant(x + nx * s * o + r.range(-4, 4), y + ny * s * o + r.range(-4, 4), true); }
       if (i % 3 === 0 && !wood(x, y)) {
         const o = r.range(20, 55), px = x + nx * s * o, py = y + ny * s * o; if (taken.has(cell(px, py)) || wet(px, py) || nearTown(px, py)) continue;
-        const what = r(); if (what < 0.1) { const n = r.int(2, 5); for (let k = 0; k < n; k++) place({ x: px + r.range(-7, 7), y: py + r.range(-7, 7), face: r.range(0, 360), m: mesh('heifer', r.int(0, 5)) }); }
+        const what = r(); if (what < 0.1) { const n = r.int(2, 5); let out = 0; for (let k = 0; k < n; k++) if (place({ x: px + r.range(-7, 7), y: py + r.range(-7, 7), face: r.range(0, 360), m: mesh('heifer', r.int(0, 5)) })) out++; if (out > 1) set.herds.push([px, py]); }
         else if (what < 0.22) { const n = r.int(1, 4); for (let k = 0; k < n; k++) place({ x: px + k * 6 + r.range(-2, 2), y: py + r.range(-6, 6), face: r.range(0, 360), m: mesh('bale') }); }
         else if (what < 0.27 && o > 26) { if (!place({ x: px, y: py, face: bearing(-nx * s, -ny * s), m: mesh('house', r.int(0, 11)) })) continue; keep(px, py, 7); place({ x: x + nx * s * 6.4, y: y + ny * s * 6.4, face: bearing(-nx * s, -ny * s), m: mesh('mailbox') }); }
       }
