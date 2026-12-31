@@ -125,7 +125,9 @@ function build(spec, last) { // `last`: there's no more looking, so one that isn
   }
   if (!trip) { trip = (spec.world.mix ? null : short) ?? (last ? spare : null); if (trip?.since) change(w, trip.since); } // a road somebody may have shared stays in its county, though the only trips in it are short
   if (!trip) throw new Error('nowhere to go: ' + spec.id);
-  const { setup, met, since } = trip, p = par(w, setup, null, true); setup.start = leave(p, since ? met : p); // the one trip that's worth being sure about
+  const { since } = trip, fog = spec.look === 'fog', setup = fog ? { ...trip.setup, fog } : trip.setup; // it's picked as if you could see, so a road that's been shared is the same trip it was, and then it's timed for the fog
+  const known = path => { const t = driven(w, setup, path); return { minutes: t.clock - t.start }; }; // the tracks are softer that slowly, so the good way can be another one, with no going on from the barrier it comes to. The way past it on a clear day still is one
+  const p = par(w, setup, null, true), met = !since ? p : fog ? surprised(w, setup) ?? known(trip.met.path) : trip.met; setup.start = leave(p, met); // the one trip that's worth being sure about
   if (spec.from === undefined) spec = { ...spec, ...instead(w, spec, setup.to) };
   const line = spec.nod ? null : leaving(w, setup), circles = (spec.on ?? [{ ...spec, ...setup }]).map(t => circled(w, t)), mine = circles[spec.nth ?? 0]; // a map in the glovebox has four trips on it, and it's printed the same for all of them
   const title = spec.sheet ?? w.towns.map(n => w.nodes[n].town.name + ' County').find(name => !MAPS.some(m => m.title === name)); // it isn't the one in the glovebox, so it isn't called that

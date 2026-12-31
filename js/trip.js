@@ -6,6 +6,7 @@ export const MPH = 0.4375;        // metres a second
 export const MINUTES = MPH / M * 60; // minutes on the dashboard clock for each second you wait
 export const SPEED = { hwy: 55 * MPH, road: 42 * MPH, gravel: 33 * MPH };
 export const PACE = { easy: 0.55, cruise: 1, step: 1.4 };
+export const FOG = 0.7; // in fog, Cruise is this much of what it is on any other day. It only takes longer: a mile of gravel, a mile of smooth road and the tracks do to the sleeper what they always do
 const TOWN = 27 * MPH, BRAKE = 4.6, PULL = 5.2, LINE = 12; // the car stops 12 m short of a junction
 const EASE = 2.6, ease = (v, far) => Math.sqrt(v * v + 2 * EASE * Math.max(0, far)); // how fast to be going with `far` metres left to come down to v, off the gas and hardly on the brake
 const roll = far => (far < BRAKE / 9 ? 3 * Math.max(0, far) : Math.sqrt(2 * BRAKE * (far - BRAKE / 18))); // and to pull up at the door: the foot comes off the brake for the last half a metre
@@ -16,8 +17,8 @@ export const bump = v => (v <= 8 ? 3 : 3 + (v - 8) * 2); // a rail crossing at v
 
 export class Trip {
   // from: the junction the car starts at. first: the road it's on, `behind` miles along it. to: the junction it's going to.
-  constructor(world, { from, first, to, start = 14 * 60, due = Infinity, behind = 0.1, slept = false, relaxed = false }) {
-    this.w = world; this.to = to; this.start = this.clock = start; this.due = due; this.relaxed = relaxed;
+  constructor(world, { from, first, to, start = 14 * 60, due = Infinity, behind = 0.1, slept = false, relaxed = false, fog = false }) {
+    this.w = world; this.fog = fog; this.to = to; this.start = this.clock = start; this.due = due; this.relaxed = relaxed;
     this.e = world.edges[first]; this.dir = this.e.a === from ? 1 : -1;
     this.s = Math.min(behind, this.e.len * 0.6); this.prev = null;
     this.v = 0; this.state = 'parked'; this.pace = 'cruise'; this.call = null; this.asked = false;
@@ -30,7 +31,10 @@ export class Trip {
   get node() { return this.dir > 0 ? this.e.b : this.e.a; }
   get left() { return (this.e.len - this.s) * M; } // metres to the end of this road
   get ready() { return this.w.nodes[this.node].arms.length > 2; }
-  get asksAt() { return Math.max(75, this.v * 5.2); } // how many metres short of a junction the driver asks
+  get care() { return this.fog && this.pace === 'cruise' ? FOG : 1; } // how much slower they're taking it for the fog
+  get jarred() { const most = SPEED[this.e.cls]; return this.fog && this.v > most * 0.6 ? Math.max(this.v, Math.min(most, this.v / FOG)) : this.v; } // how fast a bump feels: in fog nobody sees one coming, so at Cruise it's as hard as on a clear day
+  get rate() { return PACE[this.pace] * this.care; } // how fast they're going about it, next to a clear day at Cruise
+  get asksAt() { return this.fog ? Math.max(66, this.v * 4.2) : Math.max(75, this.v * 5.2); } // how many metres short of a junction the driver asks. In fog it's just before the signpost can be read, and not while it's all still white
   get soon() { return this.node !== this.to && this.ready && !this.asked ? Math.max(0, this.left - this.asksAt) / this.v : Infinity; } // and how many seconds off that is
   get spare() { return this.due - Math.floor(this.clock); } // minutes in hand by the clock on the dash, where 2:59 and a bit is still 2:59. None left is on time, and below that is late
   get stamps() { return { time: this.spare >= 0, nap: !this.woke, way: !this.uturns && !this.asks && !this.picks && !this.repeat }; }
@@ -115,10 +119,10 @@ export class Trip {
     const n = this.w.nodes[this.node], arrive = this.node === this.to, next = this.next(), d = this.left;
 
     // How fast the driver would like to be going, and how fast they can and still make what's ahead.
-    let v = SPEED[this.e.cls] * PACE[this.pace];
-    if (n.town) v = Math.min(v, ease(TOWN * PACE[this.pace], d - 46)); // down to the town's speed by the first of its houses
-    if (this.w.nodes[other(this.e, this.node)].town && this.s * M < 46) v = Math.min(v, TOWN * PACE[this.pace]);
-    if (next !== null) v = Math.min(v, ease(SPEED[this.w.edges[next].cls] * PACE[this.pace], d)); // and to a slower road's by the time they're on it
+    let v = SPEED[this.e.cls] * this.rate;
+    if (n.town) v = Math.min(v, ease(TOWN * this.rate, d - 46)); // down to the town's speed by the first of its houses
+    if (this.w.nodes[other(this.e, this.node)].town && this.s * M < 46) v = Math.min(v, TOWN * this.rate);
+    if (next !== null) v = Math.min(v, ease(SPEED[this.w.edges[next].cls] * this.rate, d)); // and to a slower road's by the time they're on it
     let stop = this.state === 'over' ? 0 : Infinity;
     if (arrive) stop = d - 15;
     else if (next === null) stop = d - LINE;
@@ -157,7 +161,7 @@ export class Trip {
     if (over > this.passed) {
       this.passed = over;
       const at = this.dir > 0 ? this.s : this.e.len - this.s, c = this.e.crossings.reduce((a, b) => (Math.abs(b.s - at) < Math.abs(a.s - at) ? b : a));
-      if (c.kind === 'rail') { const hit = bump(this.v); this.tracks++; this.tell('rail', { hit, pace: this.pace, slowed: this.v < SPEED[this.e.cls] * 0.75 }); this.jolt(hit, 'tracks'); } else this.tell('bridge', { covered: !!c.covered });
+      if (c.kind === 'rail') { const v = this.jarred, hit = bump(v); this.tracks++; this.tell('rail', { hit, pace: this.pace, slowed: v < SPEED[this.e.cls] * 0.75 }); this.jolt(hit, 'tracks'); } else this.tell('bridge', { covered: !!c.covered });
     }
 
     // The nap.
@@ -165,9 +169,9 @@ export class Trip {
     if (rough !== this.rough) { this.rough = rough; this.tell(rough ? 'gravel' : 'smooth'); }
     this.still = this.v < 0.3 && !waits ? this.still + dt : 0;
     if (this.still > 2.5) this.lose((this.state === 'over' ? 0.9 : 2.2) * dt, 'still');
-    else if (rough && this.v > 0.3) this.lose(RATTLE[this.pace] * dt, 'gravel');
+    else if (rough && this.v > 0.3) this.lose(RATTLE[this.pace] * this.care * dt, 'gravel');
     else if (this.v > 5) {
-      if (!this.awake) this.nap = Math.min(100, this.nap + SOOTHE[this.pace] * dt);
+      if (!this.awake) this.nap = Math.min(100, this.nap + SOOTHE[this.pace] * this.care * dt);
       else if ((this.calm += dt) > 15) { this.awake = false; this.nap = 45; this.lost = []; this.tell('asleep'); }
     }
     if (this.nap > 55) this.stirred = false;
@@ -252,7 +256,7 @@ function takes(w, setup, path) {
 // Every way there that doesn't pass anywhere twice, in the same order on every phone, each handed to `look`, which says how many
 // minutes the best one takes. It goes no further down one that couldn't beat that with a clear road all the way.
 function others(w, setup, look, best, most = 300) {
-  const mins = e => (e.closed || e.unmapped ? 1e6 : e.len * 60 / (SPEED[e.cls] / MPH)), e = w.edges[setup.first], n = other(e, setup.from), { d } = distances(w, setup.to, mins), seen = new Set(setup.slept ? [n] : [setup.from, n]);
+  const mins = e => (e.closed || e.unmapped ? 1e6 : e.len * 60 / (SPEED[e.cls] * (setup.fog ? FOG : 1) / MPH)), e = w.edges[setup.first], n = other(e, setup.from), { d } = distances(w, setup.to, mins), seen = new Set(setup.slept ? [n] : [setup.from, n]);
   const on = (n, path, t) => {
     if (n === setup.to) { most--; best = look(path); return; }
     for (const a of w.nodes[n].arms) {

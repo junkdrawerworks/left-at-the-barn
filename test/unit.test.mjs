@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { makeWorld, KINDS, ways, other, norm, distances, inside } from '../js/world.js';
-import { Trip, par, driven, surprised, bump, SPEED, MPH } from '../js/trip.js';
+import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH } from '../js/trip.js';
 import { MAPS, LEVELS, MIXED, tripSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
 import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { rng } from '../js/rng.js';
@@ -254,6 +254,35 @@ test('somebody who reads an old map right, and is told the way’s shut, can sti
 const start = (over = {}) => { const b = buildTrip(tripSpec('barlow', 0)), t = new Trip(b.w, { ...b.setup, ...over }); t.go(); return { b, t }; };
 const until = (t, ok, secs = 120) => { const seen = []; for (let i = 0; i < secs * 30 && !ok(t, seen); i++) { t.tick(1 / 30); seen.push(...t.take()); } assert.ok(ok(t, seen), 'it never happened'); return seen; };
 const follow = (b, t) => { const p = b.par.path, o = t.ways(), i = p.indexOf(t.e.id); return Object.keys(o).find(k => o[k] === p[i + 1]); };
+
+// ---- Fog ----
+test('in fog, and only in fog, the driver takes it slower, and asks when the junction’s nearly in sight', () => {
+  const w = worlds[0], fastest = (cls, fog, pace) => { const e = w.edges.find(e => e.cls === cls && e.len > 1.4 && w.nodes[e.b].arms.length > 2 && !w.nodes[e.a].town && !w.nodes[e.b].town), t = new Trip(w, { from: e.a, first: e.id, to: -1, fog }); let v = 0; t.setPace(pace); t.go(); until(t, t => { v = Math.max(v, t.v); return t.asked; }); return { v, asked: t.left }; };
+  for (const cls of Object.keys(SPEED)) for (const pace of Object.keys(PACE)) {
+    const clear = fastest(cls, false, pace), fog = fastest(cls, true, pace); assert.ok(Math.abs(fog.v / clear.v - (pace === 'cruise' ? FOG : 1)) < 0.01, `${cls} at ${pace}: ${fog.v.toFixed(1)} m/s, and ${clear.v.toFixed(1)} on a clear day`);
+    if (pace === 'cruise') assert.ok(fog.asked > 62 && fog.asked < 72 && clear.asked > 74, `${cls}: asked at ${fog.asked.toFixed(0)} m, and at ${clear.asked.toFixed(0)} on a clear day`); // the signpost can be read at 62
+  }
+  // It goes by the weather and not the map: Barlow in fog, and Bobcat Ridge on a nice day.
+  const [barlow, ridge] = [['barlow', 'fog'], ['ridge', 'clear']].map(([id, look]) => buildTrip({ ...tripSpec(id, 0), look })), pace = b => b.par.miles / b.par.secs, was = trip(tripSpec('barlow', 0)); assert.equal(barlow.setup.fog, true); assert.ok(!ridge.setup.fog && !was.setup.fog); assert.ok(pace(barlow) < pace(was) * 0.85 && pace(ridge) > pace(trip(tripSpec('ridge', 0))) * 1.2);
+});
+test('a landmark in fog is there long enough to look at', () => {
+  const foggy = sets.filter(s => s.look === 'fog').map(trip), seen = fog => foggy.flatMap(b => { // how long each one by the road is on the glass, and near enough to show
+    const t = new Trip(b.w, { ...b.setup, fog }), up = new Map(); t.go();
+    for (let k = 0; k < 30 * 600 && t.state !== 'arrived'; k++) { if (t.ready && !t.call && t.node !== t.to) t.say(follow(b, t)); t.tick(1 / 30); const p = t.pose(), a = p.h * Math.PI / 180; for (const m of b.w.marks) if (m.edge === t.e.id) { const dx = m.x * 135 - p.x, dy = m.y * 135 - p.y, on = dx * Math.sin(a) - dy * Math.cos(a), off = Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) - mesh(m.kind).r; if (on > 0 && off < on * 0.76 && Math.hypot(dx, dy) < 88) up.set(m.id, (up.get(m.id) ?? 0) + 1 / 30); } }
+    return [...up.values()];
+  }).sort((a, b) => a - b), mid = l => l[l.length >> 1], [was, now] = [seen(false), seen(true)]; assert.ok(now.length > 5 && mid(now) >= 4 && mid(now) <= 6 && mid(now) > mid(was) * 1.35, `${mid(now).toFixed(1)} s, and it was ${mid(was).toFixed(1)}: ${now.map(s => s.toFixed(1))}`);
+});
+test('fog makes no difference to what wakes anybody, but for how long it all takes', () => {
+  const w = worlds[0], after = (cls, fog, from = 100) => { const e = w.edges.find(e => e.cls === cls && !e.crossings.length && e.len > 1.6), t = new Trip(w, { from: e.a, first: e.id, to: -1, fog }); t.go(); until(t, t => t.miles > 0.55); t.nap = from; until(t, t => t.miles > 0.9); return t.nap - from; };
+  for (const [cls, from] of [['gravel', 100], ['hwy', 50]]) assert.ok(Math.abs(after(cls, true, from) / after(cls, false, from) - 1) < 0.03, `${cls}: ${after(cls, true, from)} and ${after(cls, false, from)}`);
+  const track = w.edges.find(e => e.crossings.some(c => c.kind === 'rail' && c.s > 0.5)), at = track.crossings.find(c => c.kind === 'rail').s, over = (fog, pace, from = 99) => { const t = new Trip(w, { from: track.a, first: track.id, to: -1, behind: at - 0.4, fog }); t.go(); return until(t, (t, seen) => { if ((at - t.s) * 135 < from) t.setPace(pace); return seen.some(e => e.type === 'rail'); }).find(e => e.type === 'rail'); };
+  for (const pace of Object.keys(PACE)) assert.ok(Math.abs(over(true, pace).hit - over(false, pace).hit) < 0.5, `over the tracks at ${pace}`); assert.equal(overTracks(over(true, 'easy')), LINES.railSoft); assert.equal(overTracks(over(true, 'easy', 0.6)), LINES.railHard, 'Easy’s no use when it’s pressed as they get there');
+});
+test('a foggy road somebody’s shared is still the same trip, and all three stamps can be earned on it', () => {
+  const foggy = ['road', 'longroad'].flatMap(name => Array.from({ length: 100 }, (_, i) => randomSpec(name + i, 2))).filter(s => s.look === 'fog').map(trip);
+  assert.equal(createHash('sha1').update(JSON.stringify(foggy.map(b => [b.id, b.w.seed, b.w.go, b.setup.from, b.setup.first, b.setup.to, b.setup.due]))).digest('hex').slice(0, 10), 'd47f26d9e4', 'the same county, the same two ends and the same hour as when it first went online'); assert.ok(foggy.length > 40);
+  for (const b of [...foggy, trip(randomSpec('fg15', 2))]) { const t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, b.id); assert.ok(t.spare >= 1, b.id + ': and there’s time to think'); assert.equal(b.w.seed, `any2${b.id.split('-')[2]}`, b.id); } // the odd one is where the good way in fog comes to a barrier there's no going on from
+});
 
 test('with nothing said the driver asks, waits, gets honked at and picks', () => {
   const { t } = start(), seen = until(t, t => t.call); assert.deepEqual(seen.filter(e => ['junction', 'wait', 'honk', 'picked'].includes(e.type)).map(e => e.type), ['junction', 'wait', 'honk', 'picked']);
