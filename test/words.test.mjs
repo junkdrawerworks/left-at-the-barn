@@ -142,10 +142,11 @@ const slowly = (page, secs, well = true) => page.evaluate(async ([secs, well]) =
   for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 553], [390, 844], [667, 375], [844, 390], [768, 1024], [1280, 800]]) for (const id of ['barlow-1', 'ridge-3']) {
     const page = await open('#' + id, { viewport: { width, height }, hasTouch: true, extra: on }), where = `${id} at ${width}x${height}`; await page.tap('#go'); await settled(page);
     const bad = await page.evaluate(() => {
-      const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, box = id => document.getElementById(id).getBoundingClientRect(), out = []; let two = 0, was = '';
+      const { car } = barn, I = car.inside, t = I.trip, path = I.built.par.path, box = id => document.getElementById(id).getBoundingClientRect(), out = [], all = document.createRange(); let two = 0, was = '';
       for (let k = 0; k < 90 * 30 && I.phase === 'drive'; k++) {
         if (t.asked && !t.call && t.node !== t.to && t.left < 40) { const o = t.ways(), w = Object.keys(o).find(x => o[x] === path[path.indexOf(t.e.id) + 1]); if (w) car.call(w); } car.tick(1 / 30);
         const el = document.getElementById('words'), b = document.getElementById('bubble'), said = el.textContent + b.textContent + b.hidden + b.className; if (said === was) continue; was = said; const w = box('words'), u = box('bubble');
+        all.selectNodeContents(el); const foot = Math.max(...[...all.getClientRects()].map(r => r.bottom)); if (el.textContent && foot > box('dash').top) out.push('under the dash: ' + el.textContent);
         if (w.height > 20 && el.scrollHeight <= el.clientHeight) { if (/\. ./.test(el.textContent)) two++; } else out.push(el.textContent); if (!b.hidden && !b.classList.contains('tucked') && u.bottom > w.top) out.push('under ' + b.textContent);
       }
       const v = box('view'), w = box('words'), d = box('dash'), tools = [...document.querySelectorAll('#tools button')].filter(b => b.checkVisibility()).map(b => b.getBoundingClientRect()), lap = box('lap'); if (Math.abs(v.bottom - w.top) > 1 || w.bottom < d.top || v.height < 100) out.push(['stacked', v.height, v.bottom, w.top, w.bottom, d.top].join()); if (tools.some(b => b.top < lap.top - 0.5 || b.bottom > innerHeight)) out.push('tools'); if (!two) out.push('never two'); return out;
