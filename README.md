@@ -27,6 +27,7 @@
 - **Six maps, four trips each.** One's in the rain, one's in the fog (the driver goes slower, and asks later), one's from 1958 and the roads have changed, one has had coffee on it, and one has worn through at the folds. On the last trip of each map you're the one who nodded off, and you have to work out where you've got to. With all twelve stamps, a map's cover is stamped Driven and there's a fifth trip on it, the drive home: back the other way, later in the day, with somebody else asleep in the back.
 - **Today's trip** is the same for everyone. It's easy on Monday and harder every day until Sunday, with an errand to suit the hour and the weather. About one week in three it's fog on Tuesday and not rain, a hole in the map on Thursday and not coffee, dusk on Saturday or a wet Sunday. The last five days are in a row under it, so you can go back to one you missed. **Any road** makes up a new county every time, and each has its own mix of landmarks: one might have four windmills and no church. A link to an old day's trip still opens it, and offers you today's at the end.
 - **The map is paper.** Drag it, pinch it or tap the magnifying glass to look closer, turn it round to face the way you're going, draw on it, or put a penny where you think you are and slide it along as you go. Tap the penny to pick it up. The key, down by the pencil, says what everything on it is, and has an index of the towns with the square each one's in: Mercy B5.
+- **On real paper.** Print this map, on the note and in the menu, puts the note, the map and its key on one page, for Letter or A4. Fold it, draw on it, and use an actual penny. The coffee and the worn patches print too. After the trip it has your line and a good way on it.
 - **Lost?** Ask, and somebody puts an X on the map. It costs six minutes and the never lost stamp.
 - **One stray Back doesn't lose the drive.** While you're driving, the first one opens the menu and the second one leaves. If the page loads again halfway, you're back where you were, stopped, with your pencil lines and your penny.
 - **No hurry**, in the menu and in How it works, stops the clock while the driver waits for you, and slows it down at Easy, so going gently won't make you late. Nobody honks, and whoever's awake in the back keeps quiet while you read the map.
@@ -67,6 +68,7 @@ Before a trip is offered, `par()` in `js/trip.js` drives every sensible way ther
 - `js/train.js`: when a freight train goes over, and what's in it.
 - `js/trips.js`: the six maps and their trips, today's trip and the random ones.
 - `js/map.js`: the paper map, with its folds, coffee, pencil and penny. `js/icons.js` has the landmarks on it. `js/paper.js` reads it, to say how to find a place on it.
+- `js/key.js`: the key to the map. `js/print.js`: the note, the map and the key on a page of real paper.
 - `js/scene.js`: the view through the windshield. `js/things.js` has everything that stands beside the road.
 - `js/mirror.js`: who's in the back.
 - `js/car.js`: the screen you play on. `js/app.js`: the glovebox, the menu, links and the Back button.

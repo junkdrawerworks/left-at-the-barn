@@ -10,6 +10,7 @@ import { sinceThen, inWords } from './paper.js';
 import { Rails } from './train.js';
 import { STAMPS, stamp, bits, kept, keep, keepDrive, dropDrive } from './store.js';
 import * as buzz from './buzz.js';
+import * as paper from './print.js';
 import * as sound from './sound.js';
 
 const $ = id => document.getElementById(id), car = $('car'), hex = c => (Array.isArray(c) ? `rgb(${c.map(v => Math.round(v)).join()})` : c);
@@ -51,7 +52,7 @@ function setup() {
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
   const due = clockText(built.setup.due), nod = built.nod;
-  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>${built.where ? '<button id="ring" type="button"><b>Circle it for me</b> <small>It costs <i>the</i> <q>never lost</q><i> stamp</i>.</small></button>' : ''}`;
+  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>${built.where ? '<button id="ring" type="button"><b>Circle it for me</b> <small>It costs <i>the</i> <q>never lost</q><i> stamp</i>.</small></button>' : ''}${paper.can() ? '<p class="also"><button id="print" type="button">Print this map</button></p>' : ''}`;
   $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
   $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
   going();
@@ -443,17 +444,22 @@ export function card() { // how it went
   sound.pencil(0.5); map.ink('track', 1.3); if (bestShown) map.ink('best', 0.8); // your way goes on in pen, and then the good way in highlighter
   if (since) { map.ink('since', 1); setTimeout(() => { if (phase === 'end') sound.pencil(0.6); }, bestShown ? 2100 : 1300); } // and what had changed in pencil
 }
-const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`;
-function showBest() {
-  if (bestShown) return; bestShown = true;
+const yours = () => `You: ${trip.miles.toFixed(1)} miles, ${Math.floor(trip.clock) - trip.start} min`, theirs = () => `A good way: ${built.par.miles.toFixed(1)} miles, ${Math.floor(built.par.minutes)} min`;
+function goodWay() {
   const w = built.w, pts = []; let n = built.setup.from;
   for (const id of built.par.path) { const e = w.edges[id], p = e.a === n ? e.pts : [...e.pts].reverse(); pts.push(...p); n = e.a === n ? e.b : e.a; }
   for (let left = built.setup.behind; left > 0;) { const [a, b] = pts, d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > left) { pts[0] = trip.track[0]; break; } left -= d; pts.shift(); } // from where you were, and not the junction behind you
-  map.copy.best = pts;
+  return pts;
+}
+function showBest() {
+  if (bestShown) return; bestShown = true; map.copy.best = goodWay();
   const b = built.par, key = $('end').querySelector('.key'), said = verdict(b, trip, BACK[built.sleeper].who);
-  key.innerHTML = `<span><i></i>${yours()}</span><span><i class="b"></i>A good way: ${b.miles.toFixed(1)} miles, ${Math.floor(b.minutes)} min</span>`;
+  key.innerHTML = `<span><i></i>${yours()}</span><span><i class="b"></i>${theirs()}</span>`;
   if (said) { const p = document.createElement('span'); p.className = 'cut'; p.textContent = said; key.append(p); }
   resize(); // the card's grown
 }
+// The page to print: this copy of the map and everything on it, but for the penny, since they'll have one, and the note. Once they've been, it has the good way on it as well as theirs, asked for or not.
+export const page = () => ({ w: built.w, labels: map.labels, copy: { ...map.copy, real: true, penny: null, drawn: {}, ...(phase === 'end' && { best: goodWay() }) }, note: [...$('note').querySelectorAll('h2, .what, .where, .by')].map(x => { const n = x.cloneNode(true); n.removeAttribute('id'); return n; }), went: phase === 'end' ? [yours(), theirs()] : null });
+
 // For the tests and the tools that take the pictures.
 export const inside = { say, get trip() { return trip; }, get built() { return built; }, get phase() { return phase; }, get rails() { return rails; }, scene, map, draw, dials: () => dials(true), signs, stop };

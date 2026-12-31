@@ -26,7 +26,7 @@ await start(); await go('Back', MENU); await menu(2); assert.match(await page.in
 for (const by of ['Back', 'hand']) {
   const up = async () => { if (by === 'Back') await go('Back', MENU); else await page.tap('#menu'); };
   await start(); await up(); await menu(1); await wait(300); assert.deepEqual(await at(page), NOTE, by); await go('Back', HOME, `started again, by ${by}`); await page.goBack(); assert.equal(page.url(), 'about:blank');
-  await start(); await up(); await menu(3); await wait(300); assert.deepEqual(await at(page), HOME, by); await page.goBack(); assert.equal(page.url(), 'about:blank', by);
+  await start(); await up(); await menu(4); await wait(300); assert.deepEqual(await at(page), HOME, by); await page.goBack(); assert.equal(page.url(), 'about:blank', by);
 }
 // Once they're there it's one Back again, from the look round and from the card, and from the next trip.
 for (const secs of [0.3, 3]) { await start(); await driveOn(page, 300); if (secs > 1) await wait(300); await go('Back', HOME, 'there'); }
@@ -75,7 +75,7 @@ for (const up of [async () => {}, () => page.tap('#menu'), () => page.goBack(), 
   await start(); await up(); await wait(100); await again(); await menu(0); await wait(100); assert.deepEqual(await at(page), ON); assert.equal(await ticks(), true); await go('Back', MENU); await go('Back', HOME); await go('Forward', NOTE, 'it went when they left');
 }
 // On a link as well, and somebody who goes off to another page and comes back is where they were.
-await load('#barlow-1'); await page.tap('#go'); await again(); assert.deepEqual(await at(page), MENU); await page.goBack(); assert.equal(page.url(), 'about:blank'); await page.goForward(); await page.waitForFunction(() => window.barn); await wait(250); assert.deepEqual(await at(page), MENU, 'back from another page'); await menu(3); await wait(300); assert.deepEqual(await at(page), HOME);
+await load('#barlow-1'); await page.tap('#go'); await again(); assert.deepEqual(await at(page), MENU); await page.goBack(); assert.equal(page.url(), 'about:blank'); await page.goForward(); await page.waitForFunction(() => window.barn); await wait(250); assert.deepEqual(await at(page), MENU, 'back from another page'); await menu(4); await wait(300); assert.deepEqual(await at(page), HOME);
 // An address typed in with How it works open: it opens the trip. So does one typed in on the road, and Back from that is the note of the one they were on.
 await load(); await page.tap('#how'); await page.evaluate(() => { location.hash = '#barlow-2'; }); await wait(200); assert.deepEqual(await at(page), { ...NOTE, id: 'barlow-2', hash: '#barlow-2' }); await glovebox(page); assert.equal((await at(page)).home, true);
 await start(); await page.evaluate(() => { location.hash = '#barlow-2'; }); await wait(200); assert.equal((await at(page)).id, 'barlow-2'); await page.tap('#go'); await go('Back', { ...MENU, id: 'barlow-2', hash: '#barlow-2' }); await go('Back', NOTE); await go('Back', HOME);

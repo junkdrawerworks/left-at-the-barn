@@ -260,7 +260,7 @@ export function drawPaper(c, w, copy, labels, px, stroke) {
   const p = { x: -PAPER.l, y: -PAPER.t, w: w.W + PAPER.l + PAPER.r, h: w.H + PAPER.t + PAPER.b };
   c.save();
   c.lineJoin = 'round'; c.lineCap = 'round';
-  c.shadowColor = 'rgba(20, 10, 0, .45)'; c.shadowBlur = 16; c.shadowOffsetY = 5;
+  if (!copy.real) { c.shadowColor = 'rgba(20, 10, 0, .45)'; c.shadowBlur = 16; c.shadowOffsetY = 5; } // real paper has a shadow of its own
   c.fillStyle = C.paper; sheet(c, p, copy.wear); c.fill('evenodd');
   c.shadowColor = 'transparent';
   c.save(); sheet(c, p, copy.wear); c.clip('evenodd');
@@ -336,8 +336,6 @@ function ridge(c, w, u) { // little hills along the side the mountains are on, t
     PRINT.hill(c, x, y, s, u);
   }
 }
-// Which square of the map a place is in, by the letters and numbers `frame` prints round the edge: B5.
-export const square = (w, { x, y }) => String.fromCharCode(65 + Math.floor(x / w.W * w.cols)) + (Math.floor(y / w.H * w.rows) + 1);
 function frame(c, w, copy, u, px) {
   c.strokeStyle = C.ink; c.lineWidth = 1.4 * u; c.strokeRect(0, 0, w.W, w.H);
   c.lineWidth = 0.7 * u; c.strokeRect(-0.07, -0.07, w.W + 0.14, w.H + 0.14);

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "You’ve got the paper map, there’s no blue dot, and somebody’s asleep in the back.",
   "scripts": {
-    "test": "node --test test/unit.test.mjs test/play.test.mjs test/hands.test.mjs test/access.test.mjs test/sizes.test.mjs test/paper.test.mjs test/days.test.mjs test/stamps.test.mjs test/glovebox.test.mjs test/back.test.mjs test/kept.test.mjs test/single.test.mjs test/offline.test.mjs"
+    "test": "node --test test/unit.test.mjs test/play.test.mjs test/hands.test.mjs test/access.test.mjs test/sizes.test.mjs test/paper.test.mjs test/print.test.mjs test/days.test.mjs test/stamps.test.mjs test/glovebox.test.mjs test/back.test.mjs test/kept.test.mjs test/single.test.mjs test/offline.test.mjs"
   },
   "devDependencies": {
     "upng-js": "^2.1.0"

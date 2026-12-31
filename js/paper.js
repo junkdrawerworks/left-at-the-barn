@@ -5,6 +5,8 @@ import { KINDS, along, other } from './world.js';
 
 export const PAPER = { l: 0.42, r: 0.42, t: 0.42, b: 1.05 }; // the border round the county, in miles; the title sits in the bottom one
 export const folds = w => ({ x: [1 / 3, 2 / 3].map(t => (w.W + PAPER.l + PAPER.r) * t - PAPER.l), y: [(w.H + PAPER.t + PAPER.b) / 2 - PAPER.t] }); // two up the sheet, and one across
+// Which square of the map a place is in, by the letters and numbers js/map.js prints round the edge: B5.
+export const square = (w, { x, y }) => String.fromCharCode(65 + Math.floor(x / w.W * w.cols)) + (Math.floor(y / w.H * w.rows) + 1);
 
 // Every junction on the paper, with what there is to say about it. Two roads that meet at a bend are one road, so each road out goes on till it meets another or comes to a town.
 function read(w) {

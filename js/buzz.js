@@ -2,8 +2,8 @@
 // A phone's motor is only ever on or off, so a harder knock is a longer one.
 import { kept } from './store.js';
 // Three of them say they can and then nothing happens: a computer, Firefox on Android, which has it switched off, and anything inside a page from somewhere else.
-const inside = () => { try { return !top.location.href; } catch { return true; } };
-export const can = () => !!navigator.vibrate && matchMedia('(pointer: coarse)').matches && !/Firefox/.test(navigator.userAgent) && !inside();
+export const framed = () => { try { return !top.location.href; } catch { return true; } };
+export const can = () => !!navigator.vibrate && matchMedia('(pointer: coarse)').matches && !/Firefox/.test(navigator.userAgent) && !framed();
 export const on = () => kept.buzz ?? !matchMedia('(prefers-reduced-motion: reduce)').matches; // till they've said, it goes by what they've told the phone about moving things
 let busy = 0; // when the last one's over
 function go(...ms) { if (!can() || !on()) return; busy = performance.now() + ms.reduce((a, b) => a + b); navigator.vibrate(ms); }

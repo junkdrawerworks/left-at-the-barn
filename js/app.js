@@ -3,13 +3,13 @@ import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec, homeSp
 import { kept, keep, takeIn, keeping, row, count, DRIVE, keptDrive } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
-import { makeWorld, KINDS } from './world.js';
-import { drawIcon } from './icons.js';
-import { PRINT, square } from './map.js';
+import { makeWorld } from './world.js';
+import { key, towns } from './key.js';
 import { guardEdges } from './edge-guard.js';
 import * as car from './car.js';
 import * as sound from './sound.js';
 import * as buzz from './buzz.js';
+import * as paper from './print.js';
 
 const $ = id => document.getElementById(id), SITE = 'https://left-at-the-barn.junkdrawer.works/';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -143,7 +143,7 @@ function enter(id, was) { // `was` is the drive that was going on when the page 
   if (on) menu(true); else $('go').focus({ preventScroll: true }); // paused, with a button to drive on
 }
 function leave() { // and you're at the trip you've come back from, or today's
-  const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
+  const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); paper.clear(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
   const b = id === order[0] && !begun() ? $('first') : at(id); b.focus({ preventScroll: true });
   if (document.documentElement.classList.contains('keyboard')) setTimeout(() => { if (document.activeElement === b) b.scrollIntoView({ block: 'nearest' }); }, 60); // once the page is back where it was scrolled to
 }
@@ -167,7 +167,7 @@ function land(s, from, again) {
   if (sheet && !s.sheet) hide();
   if (to) { if (id !== to) enter(to); else if (from.on && !on && !s.sheet) back(); } else if (id) leave();
 }
-$('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
+$('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (e.target.closest('#print')) printMap(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); after(hold); });
 
 // ---- Sheets ----
@@ -189,7 +189,7 @@ const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.ta
 function menu(bare) {
   open('menu', p => {
     const list = el('div', 'list'), b = car.inside.built;
-    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
+    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), ...(paper.can() ? [button('Print this map', 'quiet', () => shut(printMap))] : []), button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
     if (car.canRing()) { const r = button('Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
     p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
     if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
@@ -206,19 +206,13 @@ function how() {
 }
 function mapKey() {
   open('key', p => {
-    const g = el('div', 'keys'), W = 40, H = 34, u = 1.35, cell = (name, draw) => { const d = el('div'), c = el('canvas'), k = Math.min(3, devicePixelRatio || 1); c.width = W * k; c.height = H * k; const x = c.getContext('2d'); x.scale(k, k); x.lineJoin = x.lineCap = 'round'; PRINT.land(x, W, H); draw(x); d.append(c, el('span', '', name[0].toUpperCase() + name.slice(1))); g.append(d); };
-    const across = Array.from({ length: 13 }, (_, i) => [-3 + i * 46 / 12, 21 - Math.sin(i / 12 * 2.6) * 9]), up = [[14, 37], [26, -3]], round = (r, wide = 1) => Array.from({ length: 9 }, (_, i) => [20 + Math.cos(i * 0.698) * r * wide * (i % 3 ? 1 : 0.84), 17 + Math.sin(i * 0.698) * r]);
-    cell('Highway', x => PRINT.hwy(x, [across], u)); cell('County road', x => PRINT.road(x, [across], u)); cell('Gravel road', x => PRINT.gravel(x, [across], u)); cell('Railroad', x => PRINT.rail(x, across, u));
-    for (const covered of [false, true]) cell(covered ? 'Covered bridge' : 'Bridge', x => { PRINT.river(x, [[-3, 17], [43, 17]], u); PRINT.road(x, [up], u); PRINT.bridge(x, 20, 17, 16.7, covered, u); });
-    cell('River', x => PRINT.river(x, across, u)); cell('Lake', x => PRINT.lake(x, round(11, 1.3), u));
-    cell('Town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 2, u); }); cell('Big town', x => { PRINT.road(x, [across], u); PRINT.town(x, 20, 12.2, 3, u); });
-    cell('Woods', x => PRINT.woods(x, round(13, 1.25))); cell('Mountains', x => { for (const [a, b, s] of [[14, 12, 8], [28, 13, 7], [20, 24, 8]]) PRINT.hill(x, a, b, s, u); });
-    for (const [k, v] of Object.entries(KINDS)) cell(v.name, x => drawIcon(x, k, 20, 17, 27));
-    // And the index, the way it's printed on the back of a road map. It's off the press and not off this copy, so a town that's under the coffee is still in it.
-    const { w } = car.inside.built, t = el('dl', 'towns'); for (const n of w.nodes.filter(n => n.town).sort((a, b) => a.town.name.localeCompare(b.town.name, 'en'))) { const d = el('div'); d.append(el('dt', '', n.town.name), el('dd', '', square(w, n))); t.append(d); }
-    const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), t, l);
+    const g = el('div', 'keys'); g.append(...key(Math.min(3, devicePixelRatio || 1)));
+    const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), towns(car.inside.built.w), l);
   });
 }
+// The map on a page of real paper, with the note over it and the key under it. The browser's own Print does the same, while there's a trip open.
+async function printMap() { if (!await paper.print(car.page())) open('print', p => { const l = el('div', 'list'); l.append(button('All right', '', () => shut())); p.append(title('Nothing happened?'), el('p', '', 'If nothing came up to print it with, this browser can’t, though it said it could. Open the same page in Safari or Chrome.'), l); }); }
+paper.listen(() => (car.inCar() ? car.page() : null));
 function soundOn(tapped = true) { sound.setSound(kept.sound); if (tapped) sound.wake(); $('sound').setAttribute('aria-pressed', kept.sound); }
 $('menu').addEventListener('click', () => menu());
 $('sound').addEventListener('click', () => { keep({ sound: !kept.sound }); soundOn(); });
