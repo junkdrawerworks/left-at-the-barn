@@ -134,6 +134,9 @@ for (const [what, act, size] of [
       const want = w.nodes.filter(n => n.town).map(n => `${n.town.name} ${near(marks.filter(m => m > '9'), n.x, 0)}${near(marks.filter(m => m < '9'), n.y, 1)}`).sort(); dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); while (history.state.sheet) await new Promise(r => setTimeout(r, 20)); return { index, want, off: out };
     }, id); assert.ok(index.length > 3, id); assert.deepEqual(index, want, id); assert.deepEqual(off, [], id); if (id === 'vesper-1') assert.ok(index.includes('Mercy B5') && index.includes('Sorrel D3'));
   }
+  // The rest goes by under the button at the foot of it, and on both sides of that it's clean paper, right to the edge
+  await page.keyboard.press('k'); const { left, right, bottom, more } = await page.evaluate(() => { const p = document.getElementById('page'), { left, right, bottom } = p.getBoundingClientRect(); return { left, right, bottom, more: p.scrollHeight - p.clientHeight }; }); assert.ok(more > 50);
+  for (const x of [left + 4, right - 16]) { const png = (await page.screenshot({ clip: { x, y: bottom - 20, width: 12, height: 6 } })).toString('base64'), off = await page.evaluate(async png => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas').getContext('2d'); c.drawImage(i, 0, 0); return Math.max(...c.getImageData(0, 0, i.width, i.height).data.map((v, k) => Math.abs(v - [251, 245, 228, 255][k % 4]))); }, png); assert.ok(off < 3, `${off} off paper at ${x}`); }
   await page.context().close();
 }
 
