@@ -165,7 +165,7 @@ function hide() { sheet = null; $('sheet').hidden = true; $('car').inert = $('ho
 function shut(then) { if (!sheet) { then?.(); return; } const was = history.state?.sheet; hide(); if (was) back(then); else then?.(); }
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) shut(); });
 const toggle = (name, small, key, f) => { const l = el('label'), i = el('input'), s = el('span', '', name); i.type = 'checkbox'; i.checked = kept[key]; i.addEventListener('change', () => { keep({ [key]: i.checked }); f?.(); }); if (small) s.append(el('small', '', small)); l.append(i, s); return l; };
-const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map. At Easy the clock runs slower, so going gently won’t make you late.' + more, 'relaxed', car.setRelaxed);
+const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the clock waits and nobody honks, so take as long as you like over the map. At Easy the clock runs slower, so going gently won’t make you late.' + (Object.keys(kept.best).length ? ' A drive with it on doesn’t count towards your best time.' : '') + more, 'relaxed', car.setRelaxed);
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu() {
   open('menu', p => {
