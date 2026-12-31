@@ -272,8 +272,8 @@ function others(w, setup, look, best, most = 300) {
 // With some of the roads driven already (`so`), it's the best of what's left, without going back past anywhere they've been.
 // Which ways are worth driving is a guess at how much each would bother the sleeper, and now and then it misses one. So for the
 // trip that's been picked, `every` way that could be quicker is driven as well.
-export function par(w, setup, so = null, every = false) {
-  let quick = null, best = null, from = setup.from; const seen = new Set(), been = new Set(), roads = so ?? [setup.first], better = t => { if (!t.woke && t.low > 18 && !t.repeat && (!best || t.minutes < best.minutes)) best = t; };
+export function par(w, setup, so = null, every = false, least = 18) { // `least` is how near to waking they can come on the way, out of 100
+  let quick = null, best = null, from = setup.from; const seen = new Set(), been = new Set(), roads = so ?? [setup.first], better = t => { if (!t.woke && t.low > least && !t.repeat && (!best || t.minutes < best.minutes)) best = t; };
   for (const e of so ?? []) { if (e !== setup.first || !setup.slept) been.add(from); if (e !== roads.at(-1)) from = other(w.edges[e], from); }
   for (const care of [0, 0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
     const rest = route(w, from, roads.at(-1), setup.to, care, been), path = rest && [...roads.slice(0, -1), ...rest];

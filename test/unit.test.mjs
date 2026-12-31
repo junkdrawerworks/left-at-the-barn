@@ -296,7 +296,8 @@ test('fog makes no difference to what wakes anybody, but for how long it all tak
 test('a foggy road somebody’s shared is still the same trip, and all three stamps can be earned on it', () => {
   const foggy = ['road', 'longroad'].flatMap(name => Array.from({ length: 100 }, (_, i) => randomSpec(name + i, 2))).filter(s => s.look === 'fog').map(trip);
   assert.equal(createHash('sha1').update(JSON.stringify(foggy.map(b => [b.id, b.w.seed, b.w.go, b.setup.from, b.setup.first, b.setup.to, b.setup.due]))).digest('hex').slice(0, 10), 'd47f26d9e4', 'the same county, the same two ends and the same hour as when it first went online'); assert.ok(foggy.length > 40);
-  for (const b of [...foggy, trip(randomSpec('fg15', 2))]) { const t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, b.id); assert.ok(t.spare >= 1, b.id + ': and there’s time to think'); assert.equal(b.w.seed, `any2${b.id.split('-')[2]}`, b.id); } // the odd one is where the good way in fog comes to a barrier there's no going on from
+  const odd = ['fg15', 'share443', 'a1766', 'a1798', 'share1914', 'a2157', 'share2464'].map(seed => trip(randomSpec(seed, 2))); assert.ok(odd.every(b => b.look === 'fog'));
+  for (const b of [...foggy, ...odd]) { const t = driven(b.w, b.setup, b.par.path); assert.deepEqual(t.stamps, { time: true, nap: true, way: true }, b.id); assert.ok(t.spare >= 1, b.id + ': and there’s time to think'); assert.equal(b.w.seed, `any2${b.id.split('-')[2]}`, b.id); } // in the first of the odd ones the good way in fog comes to a barrier there's no going on from, and in the rest every way there comes a bit nearer to waking them than it did
 });
 
 test('with nothing said the driver asks, waits, gets honked at and picks', () => {
