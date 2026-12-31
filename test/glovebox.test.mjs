@@ -16,5 +16,14 @@ const earn = (page, done) => page.evaluate(([k, done]) => { const s = JSON.parse
   await page.context().close();
 }
 
+{ // Once today's trip's been driven its button says how that went, and what sort of day it is tomorrow
+  const says = page => page.innerText('#today span'), page = await open('', having({ days: { '2027-01-04': 7 } }, { at: '2027-01-05T10:00:00Z', timezoneId: 'UTC' })); assert.equal(await says(page), 'Raining. The signs are up, if you can read them.');
+  for (const [mask, how] of [[0, 'You got there.'], [4, 'One out of three.'], [6, 'Two out of three.'], [7, 'All three.']]) { await page.evaluate(([k, mask]) => { const s = JSON.parse(localStorage.getItem(k)); s.days['2027-01-05'] = mask; localStorage.setItem(k, JSON.stringify(s)); dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); }, [KEY, mask]); assert.equal(await says(page), `${how} Tomorrow: early start, and a lot of gravel.`); }
+  await page.clock.setSystemTime(new Date('2027-01-06T00:01:00Z')); await page.evaluate(() => { dispatchEvent(new Event('focus')); }); assert.equal(await says(page), 'Early start, and a lot of gravel.', 'and tomorrow it’s today'); await page.context().close();
+  // Whatever tomorrow is, it's told as something still to come, and it's what the day turns out to be
+  const week = await open('', having({})), told = await week.evaluate(async () => { const { daySpec } = await import('./js/trips.js'); return [...new Set(Array.from({ length: 200 }, (_, i) => { const { line, next } = daySpec(new Date(Date.UTC(2027, 0, 11 + i, 12)).toISOString().slice(0, 10)); return `${line} / ${next}`; }))]; });
+  assert.equal(told.length, 11); for (const t of told) { const [line, next] = t.split(' / '); assert.ok(/^[a-z].*\.$/.test(next) && !/\b(put|tore|nodded)\b/.test(next), t); for (const w of ['rain', 'fog', 'gravel', 'cup', 'piece', 'old map', 'dark']) assert.equal(new RegExp(w, 'i').test(line), new RegExp(w, 'i').test(next), t); } await week.context().close();
+}
+
 assert.deepEqual(problems.filter(p => !p.startsWith('failed:')), [], 'problems along the way');
 await done();

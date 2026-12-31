@@ -220,19 +220,20 @@ function oneWord(w, setup, means) {
 
 // ---- One a day, the same for everybody: easy on Monday, harder every day until Sunday ----
 // By getDay(), Sunday first. Four of them have another version of themselves (`or`), that comes up about one week in three. It's
-// as big a county with as many signs and as many junctions on the way, so the week still gets harder as it goes.
+// as big a county with as many signs and as many junctions on the way, so the week still gets harder as it goes. `next` is what's
+// said of it the day before, after "Tomorrow:".
 const WEEK = [
-  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. Work out where you’ve got to.',
-    or: { look: 'rain', line: 'You nodded off, and now it’s raining. Work out where you’ve got to.' } },
-  { size: [4, 4], signs: 2, look: 'clear', mark: true, want: { calls: 4, turns: 2 }, line: 'Signs at every junction. Nice day for it.' },
-  { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.',
-    or: { look: 'fog', line: 'Fog. The signs are up, once you’re close enough to see them.' } },
-  { size: [5, 5], signs: 2, look: 'morning', want: { calls: 5, turns: 3 }, gravel: 0.3, line: 'Early start, and a lot of gravel.' },
-  { size: [5, 5], signs: 1, look: 'clear', wear: 'coffee', want: { calls: 5, turns: 3 }, line: 'Somebody put their cup down on the map.',
-    or: { wear: 'torn', line: 'Somebody tore a piece out of the map.' } },
-  { size: [5, 5], signs: 1, look: 'gold', old: true, want: { calls: 5, turns: 3 }, line: 'An old map. Things have changed.' },
-  { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.',
-    or: { look: 'dusk', line: 'Getting dark, on a map that’s wearing out.' } },
+  { size: [5, 5], signs: 1, look: 'gold', nod: true, want: { calls: 5, turns: 3 }, line: 'You nodded off. Work out where you’ve got to.', next: 'you nod off, and wake up who knows where.',
+    or: { look: 'rain', line: 'You nodded off, and now it’s raining. Work out where you’ve got to.', next: 'you nod off, and it’s raining when you wake up.' } },
+  { size: [4, 4], signs: 2, look: 'clear', mark: true, want: { calls: 4, turns: 2 }, line: 'Signs at every junction. Nice day for it.', next: 'signs at every junction, and a nice day for it.' },
+  { size: [4, 5], signs: 2, look: 'rain', want: { calls: 4, turns: 2 }, line: 'Raining. The signs are up, if you can read them.', next: 'rain. The signs are up, if you can read them.',
+    or: { look: 'fog', line: 'Fog. The signs are up, once you’re close enough to see them.', next: 'fog. The signs are up, once you’re close enough to see them.' } },
+  { size: [5, 5], signs: 2, look: 'morning', want: { calls: 5, turns: 3 }, gravel: 0.3, line: 'Early start, and a lot of gravel.', next: 'early start, and a lot of gravel.' },
+  { size: [5, 5], signs: 1, look: 'clear', wear: 'coffee', want: { calls: 5, turns: 3 }, line: 'Somebody put their cup down on the map.', next: 'somebody puts their cup down on the map.',
+    or: { wear: 'torn', line: 'Somebody tore a piece out of the map.', next: 'somebody tears a piece out of the map.' } },
+  { size: [5, 5], signs: 1, look: 'gold', old: true, want: { calls: 5, turns: 3 }, line: 'An old map. Things have changed.', next: 'an old map. Things have changed.' },
+  { size: [5, 5], signs: 1, look: 'night', wear: 'worn', want: { calls: 6, turns: 3 }, line: 'After dark, on a map that’s wearing out.', next: 'after dark, on a map that’s wearing out.',
+    or: { look: 'dusk', line: 'Getting dark, on a map that’s wearing out.', next: 'getting dark, on a map that’s wearing out.' } },
 ];
 const noon = key => Date.parse(key + 'T12:00:00Z'), daysTo = key => Math.max(0, Math.round((noon(key) - noon(DAY_ONE)) / 864e5)); // how many days there had been before that one
 // What kind of day it is, that many days on from the first. Which weeks have the other version is dealt out: it's one in every three, and which of the three is a different draw for each day of the week.

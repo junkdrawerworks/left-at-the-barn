@@ -1,6 +1,6 @@
 // The glovebox (the first screen), the sheets, and getting from one to the other.
 import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec } from './trips.js';
-import { kept, keep, takeIn, keeping, row } from './store.js';
+import { kept, keep, takeIn, keeping, row, count } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld, KINDS } from './world.js';
@@ -20,6 +20,7 @@ const today = () => { const k = keyOf(new Date()); return k < DAY_ONE ? DAY_ONE 
 // A friend further east can be a day on from here, so a link to any day it already is somewhere on Earth is good.
 const latest = () => { const k = new Date(Date.now() + 14 * 36e5).toISOString().slice(0, 10), t = today(); return k > t ? k : t; };
 const dayIn = id => { const k = id.match(/^day-(\d{4}-\d\d-\d\d)$/)?.[1], d = k && new Date(k + 'T12:00:00Z'); return k && !isNaN(d) && d.toISOString().startsWith(k) ? k : null; }; // there's no 30th of February
+const dayOn = (key, n) => new Date(Date.parse(key + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10); // so many days on from that one, or back
 const dayText = (key, how) => new Date(key + 'T12:00:00').toLocaleDateString('en-US', how);
 // What a day's trip is called, seen from today: a weekday for as long as there's only one it could mean, and then the date.
 const dayTitle = key => { const ago = Math.round((Date.parse(today()) - Date.parse(key)) / 864e5); return !ago ? 'Today’s trip' : ago < 7 ? `${dayText(key, { weekday: 'long' })}’s trip` : `The trip for ${dayText(key, { month: 'long', day: 'numeric', ...(ago > 364 && { year: 'numeric' }) })}`; };
@@ -49,9 +50,9 @@ const LEDE = $('lede').textContent, ALL = 'That’s every map driven. For somewh
 const driven = m => m.trips.every((_, i) => kept.done[`${m.id}-${i + 1}`] === 7); // all twelve stamps there are on its four trips
 let shown = null; // the day the glovebox was laid out for
 function home() {
-  const t = shown = today(), spec = daySpec(t), T = $('today');
-  T.innerHTML = `${TODAY}<b></b><span></span>${row(kept.days[t] ?? 0)}`;
-  T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = spec.line;
+  const t = shown = today(), went = kept.days[t], T = $('today');
+  T.innerHTML = `${TODAY}<b></b><span></span>${row(went ?? 0)}`;
+  T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = went === undefined ? daySpec(t).line : `${['You got there.', 'One out of three.', 'Two out of three.', 'All three.'][count(went)]} Tomorrow: ${daySpec(dayOn(t, 1)).next}`; // once it's been driven, how that went, and something to come back for
   $('unkept').hidden = keeping(); $('lede').textContent = MAPS.every(driven) ? ALL : LEDE;
   const next = nextTrip(), box = $('maps'); box.replaceChildren();
   for (const m of MAPS) {

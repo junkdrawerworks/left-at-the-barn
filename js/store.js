@@ -33,5 +33,6 @@ export const STAMPS = [
   { key: 'way', name: 'Never lost', color: '#c8341f', d: 'M12 17V7.4M8.2 11L12 7.2 15.8 11' },
 ];
 export const bits = stamps => STAMPS.reduce((n, s, i) => n | (stamps[s.key] ? 1 << i : 0), 0);
+export const count = mask => STAMPS.filter((_, i) => mask >> i & 1).length;
 export const stamp = (i, has, at) => `<svg class="st${has ? ' has' : ''}" viewBox="0 0 24 24" aria-hidden="true" style="--k:${STAMPS[i].color}"><circle class="bg" cx="12" cy="12" r="10.6"/><path class="ic" d="${STAMPS[i].d}"/></svg>`;
 export const row = mask => `<span class="got" role="img" aria-label="${mask ? STAMPS.filter((_, i) => mask >> i & 1).map(s => s.name).join(', ') : 'No stamps yet'}">${STAMPS.map((_, i) => `<i>${stamp(i, mask >> i & 1)}</i>`).join('')}</span>`;
