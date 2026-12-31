@@ -6,8 +6,8 @@ import { readFileSync } from 'node:fs';
 import { reads } from './reads.mjs';
 import { makeWorld, ownMix, KINDS, ways, hears, other, norm, distances, inside } from '../js/world.js';
 import { Trip, par, driven, surprised, bump, SPEED, PACE, FOG, MPH, MINUTES } from '../js/trip.js';
-import { MAPS, LEVELS, MIXED, NEWER, tripSpec, homeSpec, buildTrip, daySpec, randomSpec, placeName, leaving } from '../js/trips.js';
-import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
+import { MAPS, LEVELS, MIXED, NEWER, tripSpec, homeSpec, buildTrip, daySpec, randomSpec, placeName, leaving, whereabouts, markOf } from '../js/trips.js';
+import { LINES, BACK, line, mapless, overTracks, verdict, wokeUp, lost } from '../js/lines.js';
 import { sinceThen, inWords } from '../js/paper.js';
 import { Rails, due } from '../js/train.js';
 import { rng } from '../js/rng.js';
@@ -841,4 +841,25 @@ test('a junction is one piece of road, from the mouth of each road to the next, 
     for (let i = 0; i < 9000 && t.state !== 'arrived'; i++) { if (t.ready && !t.call) t.say(follow(b, t)); t.tick(1 / 30); if (i % 3 || t.left > 20 && t.e.len * 135 - t.left > 20) continue;
       const { x, y } = t.pose(), r = set.roads[t.e.id], room = Math.max(r.half - off(x, y, r.run), ...set.pads.filter(p => Math.hypot(p.x - x, p.y - y) < 14).map(p => (inside(p.pts, x, y) ? 1 : -1) * off(x, y, p.pts, true))); least = Math.min(least, room); n++; } }
   assert.equal(kinds.size, 3); assert.ok(n > 500, String(n)); assert.ok(least > 0.8, `the car’s ${least} m from the grass`);
+});
+
+test('told where they are, it’s the road they’re on, the nearest thing to them that’s there and on the map, and the square it’s in', () => {
+  const FAR = { just: [0.05, 0.126], 'a quarter of a mile': [0.124, 0.376], 'half a mile': [0.374, 0.626], 'three quarters of a mile': [0.624, 0.876], 'a mile': [0.874, 1.126], 'a mile and a quarter': [1.124, 1.376], 'a mile and a half': [1.374, 1.626], 'nearly two miles': [1.624, 1.876], 'two miles': [1.874, 2.126] }, seen = new Set(); let bare = 0, n = 0;
+  for (const spec of [...sets, ...any(2, 6), ...fresh(1, 6)]) { const { w } = trip(spec); for (const e of w.edges) for (const dir of [1, -1]) for (const k of [0.02, 0.3, 0.55, 0.9]) {
+    const s = e.len * k, text = whereabouts(w, { e, dir, s }, 90), at = dir > 0 ? s : e.len - s, m = text.match(/^(Route \d+|the gravel road|the county road|a road that’s newer than the map), (?:(at|right by|(?:just|a |half|three|nearly|two|about).*? (?:past|short of)) (.+), )?heading east\. That’s square ([A-Z]\d)\.$/); assert.ok(m, text); n++;
+    assert.equal(m[1], e.unmapped ? 'a road that’s newer than the map' : e.routes.length ? `Route ${e.routes[0]}` : `the ${e.cls === 'gravel' ? 'gravel' : 'county'} road`); if (!m[3]) { bare++; assert.ok(!placeName(w, e.a) && !placeName(w, e.b) && !e.crossings.length && !w.marks.some(x => x.edge === e.id && !x.gone && !x.fresh), text); continue; }
+    const there = [[placeName(w, e.a), 0], [placeName(w, e.b), e.len], ...w.marks.filter(x => x.edge === e.id && !x.gone && !x.fresh).map(x => [KINDS[x.kind].the, x.s]), ...e.crossings.map(c => [c.kind === 'rail' ? 'the tracks' : c.covered ? 'the covered bridge' : 'the bridge', c.s])].filter(([name]) => name).map(([name, x]) => [name, (at - x) * dir]).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1]));
+    const near = there[0][1], said = there.filter(([name, d]) => name === m[3] && Math.abs(d) < Math.abs(near) + 1e-9), [, long, way] = m[2].match(/^(.+) (past|short of)$/) ?? [null, m[2]]; assert.ok(said.length, `${spec.id}: ${text}`); seen.add(long);
+    if (!way) { assert.ok(Math.abs(near) < 0.06, text); continue; } const [lo, hi] = FAR[long] ?? [2.1, 99]; assert.ok(said.some(([, d]) => (d > 0) === (way === 'past') && Math.abs(d) >= lo && Math.abs(d) <= hi), `${text} It’s ${near}`); assert.ok(!FAR[long] || !/about/.test(long));
+  } }
+  assert.ok(['just', 'at', 'right by', 'half a mile'].every(x => seen.has(x)) && seen.size > 6); assert.ok(bare < n / 5, `${bare} of ${n} have nothing to go by`);
+});
+
+test('a link to the map has letters in it that go by the map: the same every time, and not the same for another trip or another county', () => {
+  const all = [...sets, ...any(1, 20), ...fresh(2, 20)].map(trip), marks = all.map(markOf); for (const m of marks) assert.match(m, /^[a-z0-9]{5}$/); assert.equal(new Set(marks).size, marks.length); assert.equal(markOf(buildTrip(tripSpec('lakes', 1))), markOf(trip(tripSpec('lakes', 1))));
+  const b = buildTrip(tripSpec('lakes', 1)), was = markOf(b), changes = [w => { w.nodes[3].x += 0.05; }, w => { w.marks[2].kind = w.marks[2].kind === 'barn' ? 'church' : 'barn'; }, w => { w.edges[4].cls = w.edges[4].cls === 'gravel' ? 'road' : 'gravel'; }, w => { w.nodes.find(n => n.town).town.name = 'Elsewhere'; }]; for (const f of changes) { const c = structuredClone({ w: b.w, setup: b.setup }); assert.equal(markOf(c), was); f(c.w); assert.notEqual(markOf(c), was, f); }
+});
+
+test('while somebody else has the map the driver doesn’t say it’s yours, and then does again', () => {
+  const yours = s => /one with the map|your map/.test(s), deal = () => [LINES.junction, LINES.closed].flatMap(l => Array.from({ length: 80 }, () => line(l))).filter(yours).length; assert.ok(deal() > 5); mapless(true); assert.equal(deal(), 0); mapless(false); assert.ok(deal() > 5); assert.ok(!LINES.pair.some(yours));
 });

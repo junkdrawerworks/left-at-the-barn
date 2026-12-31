@@ -1,6 +1,6 @@
 // The glovebox (the first screen), the sheets, and getting from one to the other.
-import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec, homeSpec } from './trips.js';
-import { kept, keep, takeIn, keeping, row, count, DRIVE, keptDrive } from './store.js';
+import { MAPS, LEVELS, DAY_ONE, buildTrip, daySpec, randomSpec, tripSpec, homeSpec, markOf } from './trips.js';
+import { kept, keep, takeIn, keeping, row, count, DRIVE, MAP, keptDrive } from './store.js';
 import { Scene } from './scene.js';
 import { Trip } from './trip.js';
 import { makeWorld } from './world.js';
@@ -11,6 +11,7 @@ import * as sound from './sound.js';
 import * as buzz from './buzz.js';
 import * as paper from './print.js';
 
+const COPY = false; // tools/build.mjs makes this true in the one-file copy, which isn't at that address
 const $ = id => document.getElementById(id), SITE = 'https://left-at-the-barn.junkdrawer.works/';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, f) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', f); return b; };
@@ -36,6 +37,8 @@ function specFor(id) {
   if ((m = id.match(/^([a-z]+)-home$/)) && MAPS.some(x => x.id === m[1])) return homeSpec(m[1]);
   return null;
 }
+// And the map for a trip by itself, for whoever has it when there are two in the car: the trip it's for, and five letters that say what ought to be on it.
+const mapIn = id => { const m = id.match(/^map-(.+)-([a-z0-9]{5})$/); return m && { trip: m[1], mark: m[2] }; }, mapOf = b => `map-${b.id}-${markOf(b)}`;
 const inHash = () => { const h = location.hash.slice(1); try { return decodeURIComponent(h); } catch { return h; /* a broken link */ } };
 const newSeed = () => Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join(''); // twelve letters, always: fewer is a road from before something about them was changed (see trips.js)
 const order = MAPS.flatMap(m => m.trips.map((_, i) => `${m.id}-${i + 1}`));
@@ -86,7 +89,7 @@ function redraw() { // with whatever was picked out in it still picked out
 const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
 addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
 const others = () => { takeIn(); redraw(); }; // and it shows what's been earned in another tab, or while this page was put by for the Back button
-addEventListener('storage', e => { if (e.key !== DRIVE) others(); }); addEventListener('pageshow', e => { if (e.persisted) others(); });
+addEventListener('storage', e => { if (e.key !== DRIVE && e.key !== MAP) others(); }); addEventListener('pageshow', e => { if (e.persisted) others(); });
 
 // The road above it, with nobody navigating.
 const hero = { scene: new Scene($('hero')), trip: null, was: 0, raf: 0, seen: true };
@@ -134,22 +137,28 @@ function pick({ currentTarget: b }, id, replace) {
 }
 function unpick() { picked?.classList.remove('down'); picked = null; }
 function enter(id, was) { // `was` is the drive that was going on when the page was loaded again
-  unpick(); const spec = specFor(id); if (!spec) { nowhere(id); return; }
+  unpick(); if (id.startsWith('map-')) { theMap(id); return; } const spec = specFor(id); if (!spec) { nowhere(id); return; }
   sound.setSound(kept.sound); sound.again();
   if (!id.startsWith('day') && !id.startsWith('any')) keep({ last: id });
   let b; try { b = buildTrip(spec); } catch { nowhere(id); return; }
-  const day = dayIn(b.id); if (day) b.title = dayTitle(day);
-  $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); const on = car.openTrip(b, { first: !kept.drove, was }); document.title = `${b.title} · Left at the Barn`;
+  named(b); indoors(); const on = car.openTrip(b, { first: !kept.drove, was }); document.title = `${b.title} · Left at the Barn`;
   if (on) menu(true); else $('go').focus({ preventScroll: true }); // paused, with a button to drive on
 }
+const named = b => { const day = dayIn(b.id); if (day) b.title = dayTitle(day); return b; }, indoors = () => { $('home').hidden = $('lost').hidden = true; cancelAnimationFrame(hero.raf); };
+function theMap(id) { // from a link somebody's sent, who has the road. If it isn't the map they mean, it's worse than none, so then it says so
+  const m = mapIn(id), spec = m && specFor(m.trip); let b = null; try { b = spec && buildTrip(spec); } catch { /* there's no such map */ }
+  if (!b) { nowhere(m?.trip ?? id, 'There’s no map at that address. Ask them to send it again. If that’s no better, close the game and open it again first, both of you.'); return; }
+  if (markOf(b) !== m.mark) { nowhere('', 'That’s a map from another version of the game, so it wouldn’t match their road. Close the game and open it again, both of you, and ask them to send a new link.'); return; }
+  sound.setSound(kept.sound); sound.again(); named(b).id = id; indoors(); car.openMap(b); document.title = `${b.title}, the map · Left at the Barn`; $('note-title').focus({ preventScroll: true });
+}
 function leave() { // and you're at the trip you've come back from, or today's
-  const id = car.inside.built?.id.replace(/^(any-\d).*/, '$1'); car.closeTrip(); paper.clear(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
+  const id = car.inside.built?.id.replace(/^map-(.+)-.{5}$/, '$1').replace(/^(any-\d).*/, '$1'); car.closeTrip(); paper.clear(); $('home').hidden = false; document.title = 'Left at the Barn'; home(); heroStart(); if (!id) return;
   const b = id === order[0] && !begun() ? $('first') : at(id); b.focus({ preventScroll: true });
   if (document.documentElement.classList.contains('keyboard')) setTimeout(() => { if (document.activeElement === b) b.scrollIntoView({ block: 'nearest' }); }, 60); // once the page is back where it was scrolled to
 }
-function nowhere(id) { // a link to nothing: say so, once, and take it out of the address
+function nowhere(id, text = 'There’s no trip at that address.') { // a link to nothing: say so, once, and take it out of the address
   swap({}, location.pathname + location.search); leave(); scrollTo(0, 0);
-  $('lost').hidden = false; $('lost').textContent = (dayIn(id) ?? '') > latest() ? 'That trip isn’t out yet. Here’s today’s.' : 'There’s no trip at that address.';
+  $('lost').hidden = false; $('lost').textContent = (dayIn(id) ?? '') > latest() ? 'That trip isn’t out yet. Here’s today’s.' : text;
 }
 function toHome() {
   const out = () => { if (car.inCar()) { swap({}, location.pathname + location.search); leave(); } }; // still in the car: the glovebox wasn't behind us
@@ -167,7 +176,7 @@ function land(s, from, again) {
   if (sheet && !s.sheet) hide();
   if (to) { if (id !== to) enter(to); else if (from.on && !on && !s.sheet) back(); } else if (id) leave();
 }
-$('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (e.target.closest('#print')) printMap(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
+$('note').addEventListener('click', e => { if (e.target.closest('#ring')) car.ring(); else if (e.target.closest('#print')) printMap(); else if (e.target.closest('#two')) two(); else if (getSelection()?.isCollapsed ?? true) car.fold(); }); // its button, or anywhere else on it
 $('go').addEventListener('click', () => { sound.setSound(kept.sound); car.setOff(); after(hold); });
 
 // ---- Sheets ----
@@ -188,19 +197,20 @@ const noHurry = (more = '') => toggle('No hurry', 'While you’re stopped the cl
 const title = text => { const h = el('h2', '', text); h.id = 'sheet-title'; h.tabIndex = -1; return h; };
 function menu(bare) {
   open('menu', p => {
-    const list = el('div', 'list'), b = car.inside.built;
-    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), ...(paper.can() ? [button('Print this map', 'quiet', () => shut(printMap))] : []), button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
-    if (car.canRing()) { const r = button('Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
+    const list = el('div', 'list'), b = car.inside.built, aloud = toggle('Sound', '', 'sound', soundOn), print = paper.can() ? [button('Print this map', 'quiet', () => shut(printMap))] : [];
+    if (car.inside.phase === 'map') { list.append(button('Back to the map', '', () => shut()), button('How it works', 'quiet', how), ...print, button('Go to the glovebox', 'quiet', () => shut(toHome, true))); p.append(title(b.title), list, aloud); return; }
+    list.append(button(car.inside.phase === 'drive' ? 'Drive on' : 'Back to the car', '', () => shut()), button('Start this trip again', 'quiet', () => shut(() => car.again(), true)), button('How it works', 'quiet', how), ...(car.mapAway() ? [button('Somebody else has the map', 'quiet', two)] : []), ...print, button('Back to the glovebox', 'quiet', () => shut(toHome, true)));
+    if (car.canRing()) { const r = button(car.mapAway() ? 'Tell us the square' : 'Circle it for me', 'quiet', () => shut(car.ring)); r.append(el('small', '', 'It costs the never lost stamp.')); list.children[0].after(r); }
     p.append(title(b.title)); if (car.canRing()) { const s = el('p', 'said', `To ${car.bound()}`); s.prepend(el('small', '', 'The note says')); p.append(s); }
     if (car.driving() && car.lastSaid()) { const s = el('p', 'said', car.lastSaid()); s.prepend(el('small', '', 'The driver said')); p.append(s); }
-    p.append(list, noHurry(), toggle('Sound', '', 'sound', soundOn)); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
+    p.append(list, noHurry(), aloud); if (buzz.can()) p.append(toggle('Buzz', 'The phone knocks at the tracks, patters over a plank bridge, and buzzes if somebody honks. There’s a tap for each stamp.', 'buzz', buzz.stamp, buzz.on())); // switched on, it says so
   }, bare);
 }
 function how() {
   open('how', p => {
-    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. On Good luck there isn’t one, and the note says how to find the place. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction. With nothing dead ahead, Straight takes a road that only bends a little.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it, and slide it along as you go. The pencil draws. Look closer, or turn it any way up you like.']) u.append(el('li', '', t));
-    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost, and so does having the place circled for you on Good luck. You don’t have to get all three at once.'), noHurry(' This is in the menu as well.'));
-    if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.'));
+    const u = el('ul'); for (const t of ['The red circle on the map is where you’re going. On Good luck there isn’t one, and the note says how to find the place. Once you set off, nothing shows where you are. That’s your job.', 'Watch the road. Barns, churches, bridges, tracks and bends are all on the map. So are towns and route numbers.', 'Say left, straight or right any time, and the driver does it at the next junction. With nothing dead ahead, Straight takes a road that only bends a little.', 'The miles count from the last junction. Tap them to count from here instead. The map has a scale, and the compass says which way you’re pointing.', 'Where one route number goes two ways, the signpost says which way each road sets off: Route 36 East, Route 36 West.', 'Someone’s asleep in the back. Gravel wears the nap thin, and so does sitting still. Tracks at speed can end it. Go Easy, or find a smoother way.', 'Lost? Pull over and think, turn round, or ask. Asking gets you an X on the map and costs six minutes.', 'Tap the map to put a penny on it, and slide it along as you go. The pencil draws. Look closer, or turn it any way up you like.', 'With two of you, one can have the road and the other the map. Tap Somebody else has the map, on the note, and send them the link.']) u.append(el('li', '', t));
+    const done = button(car.inCar() ? 'Got it' : 'Close', '', () => shut()), only = car.inside.phase === 'map', l = el('div', 'list'); l.append(done); p.append(title('How it works'), u, el('p', '', 'There are three stamps on every trip: get there on time, don’t wake anybody, and never get lost. Turning round, asking, leaving the driver to pick and passing the same corner twice all count as lost, and so does having the place circled for you on Good luck. You don’t have to get all three at once.'), ...(only ? [] : [noHurry(' This is in the menu as well.')]));
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches || document.documentElement.classList.contains('keyboard')) p.append(el('p', 'byhand', only ? 'On a keyboard, R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.' : 'On a keyboard, the arrows call the turns, 1, 2 and 3 set the pace, Space pulls over and U turns round. R turns the map, + and − go closer and further off, Shift and the arrows move it, P is the pencil, K is the key to the map and Esc is the menu.'));
     p.append(l);
   });
 }
@@ -208,6 +218,14 @@ function mapKey() {
   open('key', p => {
     const g = el('div', 'keys'); g.append(...key(Math.min(3, devicePixelRatio || 1)));
     const l = el('div', 'list foot'); l.append(button('Back to the map', '', () => shut())); p.append(title('On the map'), g, el('h3', '', 'Towns'), el('p', '', 'Letters along the top, numbers down the side.'), towns(car.inside.built.w), l);
+  });
+}
+// Two in the car. The map goes, there and then, and here's what to do about it: a link to it, for another phone, or a page of real paper.
+function two() {
+  car.lend(); open('two', p => {
+    const b = car.inside.built, l = el('div', 'list'), hand = navigator.share && matchMedia('(pointer: coarse)').matches, link = `${SITE}#${mapOf(b)}`, back = button('I’ll have the map back', 'quiet', () => shut(() => car.lend(false))), print = button('Print it for them', 'quiet', () => shut(printMap));
+    l.append(button(hand ? 'Send them the link' : 'Copy the link', '', e => give(e.currentTarget, `${called(b)}\nYou’ve got the map. I’ve got the road.\n${link}`, link)), ...(paper.can() ? [print] : []), button(car.driving() ? 'Drive on' : 'Back to the car', 'quiet', () => shut()), back);
+    p.append(title('Somebody else has the map'), el('p', '', 'So it’s gone from here. The link opens the note and the map on their phone, and nothing about the road. You say what goes by, they work out where you are and which way, and you tap it.'), ...(COPY ? [el('p', '', 'This is a copy of the game, and the link opens the real one, at left-at-the-barn.junkdrawer.works.')] : []), l, noHurry());
   });
 }
 // The map on a page of real paper, with the note over it and the key under it. The browser's own Print does the same, while there's a trip open.
@@ -261,9 +279,9 @@ addEventListener('keydown', e => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (car.looking() && !e.repeat && !['Escape', 'Shift', 'Tab'].includes(k) && !(e.target.closest?.('button') && !$('controls').contains(e.target))) { e.preventDefault(); car.card(); return; } // seen it
   if ((k === ' ' || k === 'Enter') && e.target.closest?.('button')) { if (e.repeat && k === 'Enter') e.preventDefault(); return; } // somebody has tabbed to a button: it's that one's
-  if (e.shiftKey && MOVE[k]) { e.preventDefault(); car.slide(...MOVE[k]); return; } // the map's: by themselves the arrows are the calls, wherever you've tabbed to
+  if (e.shiftKey && MOVE[k]) { e.preventDefault(); if (!car.mapAway()) car.slide(...MOVE[k]); return; } // the map's: by themselves the arrows are the calls, wherever you've tabbed to
   if (k === 'Enter' && !e.repeat && car.aim()) { e.preventDefault(); return; }
-  const f = KEYS[k] ?? (car.driving() ? DRIVING[k] : null); if (!f) return;
+  const f = (car.mapAway() && k !== 'Escape' ? null : KEYS[k]) ?? (car.driving() ? DRIVING[k] : null); if (!f) return;
   e.preventDefault(); if (!e.repeat || f === closer || f === off) f(); // held down, a key counts once, unless it's to go on looking closer
 });
 $('glass').addEventListener('click', e => { if (car.looking() && !e.target.closest('.knob')) car.card(); });
@@ -284,20 +302,24 @@ car.setHandlers({
     const day = dayOf(b), any = b.id.match(/^any-(\d)/);
     const box = $('after'), now = today(), missed = day && day !== now && kept.days[now] === undefined, next = missed ? 'day-' + now : any ? `any-${any[1]}-${newSeed()}` : nextTrip(b.id); box.replaceChildren(); // after another day's, today's, if it's still to be driven
     if (next) box.append(button(missed ? 'Today’s trip' : any ? 'Another one' : 'Next trip', 'big', e => pick(e, next, true))); else box.append(button('Glovebox', 'big', toHome));
-    box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why, day)));
+    box.append(button('Again', 'plain', car.again), button('Share', 'plain', e => share(e.currentTarget, b, mask, why)));
   },
 });
+const called = b => { const day = dayOf(b); return `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.id.endsWith('-home') ? `${b.title}, ${b.sheet}` : b.title}`; }; // to somebody else, on whatever day it is there
 let copied = 0;
-async function share(btn, b, mask, why, day) { // what the card says, which is how it went and not which way
+async function share(btn, b, mask, why) { // what the card says, which is how it went and not which way
   const said = ['🕰️', '💤', '🧭'].map((i, k) => `${mask >> k & 1 ? i : '✖️'} ${why[k]}`).join('\n');
-  const text = `Left at the Barn, ${day ? dayText(day, { month: 'long', day: 'numeric' }) : b.id.endsWith('-home') ? `${b.title}, ${b.sheet}` : b.title}\n${said}\n${SITE}#${b.id}`;
+  const text = `${called(b)}\n${said}\n${SITE}#${b.id}`;
+  give(btn, text);
+}
+async function give(btn, text, copy = text) { // to a friend, by whatever the phone does that with, or else to be pasted. A computer's asked for less, if there's less that'll do
   if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (err) { if (err.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); clearTimeout(copied); btn.textContent = 'Copied'; copied = setTimeout(() => { btn.textContent = 'Share'; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = text; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
+  const was = btn.dataset.says ??= btn.textContent; try { await navigator.clipboard.writeText(copy); clearTimeout(copied); btn.textContent = 'Copied'; copied = setTimeout(() => { btn.textContent = was; }, 1500); } catch { const t = el('textarea'); t.readOnly = true; t.value = copy; open('share', p => { const l = el('div', 'list'); l.append(button('Done', '', () => shut())); p.append(title('Copy this'), t, l); }); t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px'; t.select(); } // as tall as what's in it: the link is the last line
 }
 
 // ---- Off we go ----
 soundOn(false);
-const link = inHash(), first = specFor(link)?.id, was = here; // a reload is still where it was
+const link = inHash(), first = link.startsWith('map-') ? link : specFor(link)?.id, was = here; // a reload is still where it was
 if (first) { if (was.trip !== first) swap({ trip: first, first: true }, '#' + first); enter(first, was.trip === first ? keptDrive(first) : null); } else if (link) nowhere(link); else { home(); heroStart(); }
 if (was.sheet || was.on) back(null, 1000, was.sheet && was.on ? 2 : 1); // but the sheet it had open is gone, and if they were driving it's as if Back had stopped them
 car.lettering();

@@ -5,10 +5,11 @@ import { PaperMap, FACES } from './map.js';
 import { bearing, norm, other } from './world.js';
 import { mesh } from './things.js';
 import { drawMirror } from './mirror.js';
-import { LINES, BACK, line, overTracks, verdict, wokeUp, lost } from './lines.js';
-import { sinceThen, inWords } from './paper.js';
+import { LINES, BACK, line, mapless, overTracks, verdict, wokeUp, lost } from './lines.js';
+import { sinceThen, inWords, square } from './paper.js';
+import { whereabouts } from './trips.js';
 import { Rails } from './train.js';
-import { STAMPS, stamp, bits, kept, keep, keepDrive, dropDrive } from './store.js';
+import { STAMPS, stamp, bits, kept, keep, keepDrive, dropDrive, keepMap, keptMap, dropMap, lentOn, lendOn } from './store.js';
 import * as buzz from './buzz.js';
 import * as paper from './print.js';
 import * as sound from './sound.js';
@@ -20,6 +21,7 @@ const some = (n, one, many = one + 's') => (n === 1 ? `1 ${one}` : `${n} ${many}
 const scene = new Scene($('view')), map = new PaperMap($('map'), tapped);
 export { map };
 let on = {}, trip = null, built = null, phase = 'plan', zero = 0, was = 0, raf = 0, paused = false, cars = [], jolt = 0, spoke = null, nagAt = 0, breathAt = 0, tickAt = 0, tickHi = false, carAt = 3, idle = 0, told = new Set(), sureT = 0, asking = 0, bestShown = false, first = false, tips = new Set(), under = false, tail = 0, flashAt = -9, swept = 0, stopped = null, changed = -Infinity, last = '', quiet = 0, chats = [];
+let lent = false; // somebody else has the map, on another phone or on paper, so there's only the road here till they're there
 export const setHandlers = h => { on = h; };
 // The page's own words are all in one face, so nothing asks for the map's other two till there's a map, and that's too late for the first one.
 export const lettering = () => Promise.allSettled(FACES.map(f => document.fonts.load(f))).then(() => { if (inCar()) { map.letter(); resize(); } });
@@ -31,7 +33,7 @@ export const settled = (at = performance.now()) => at - changed > 450;
 
 // ---- Getting in ----
 export function openTrip(b, opts = {}) { // -> whether they're back in the drive there `was`
-  if (built) dropDrive(built.id); built = b; first = !!opts.first; car.hidden = false; car.classList.remove('done');
+  forget(); built = b; first = !!opts.first; without(lentOn() === b.id); car.hidden = false; car.classList.remove('done', 'only');
   setup(); scene.show(b.w, b.look);
   map.resize(); map.show(b.w, copy());
   car.dataset.look = b.look;
@@ -43,7 +45,8 @@ export function openTrip(b, opts = {}) { // -> whether they're back in the drive
 const ends = found => [...(built.nod ? [] : [built.setup.from]), ...(found ? [built.setup.to] : [])].map(n => built.w.nodes[n]);
 const copy = (strokes = []) => ({ ...built.copy, strokes, see: ends(!built.where), ...(built.where && { circle: null }) });
 export function again() { dropDrive(built.id); const { strokes } = map.copy; if (phase === 'end' || phase === 'there') first = false; setup(); map.show(built.w, copy(strokes)); resize(); start(); $('go').focus({ preventScroll: true }); }
-export function closeTrip() { if (built) dropDrive(built.id); stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
+const forget = () => { if (built) (phase === 'map' ? dropMap : dropDrive)(built.id); };
+export function closeTrip() { forget(); without(false); car.classList.remove('only'); stop(); tidy(); car.hidden = true; built = null; trip = null; phase = 'plan'; sound.rest(); }
 function tidy() { clearTimeout(sureT); unsure(); screenOn(false); sound.quiet(); buzz.still(); map.dry(); later = []; tickAt = tail = 0; tickHi = under = false; flashAt = -9; car.dataset.blink = ''; car.classList.remove('lit'); } // nothing half done goes on into the next trip
 function setup() {
   tidy(); changed = performance.now(); last = ''; sharp = full(); slow = 0; tried = false;
@@ -51,45 +54,76 @@ function setup() {
   phase = 'plan'; car.classList.add('plan'); car.classList.remove('done', 'amended'); cars = []; rails = new Rails(built.w, built.id); jolt = 0; carAt = 3 + Math.random() * 5; told = new Set(); tips = new Set(first ? ['watch', 'which', 'gravel', 'tracks'] : []); bestShown = false; aside = nagAt = breathAt = lookAt = quiet = 0; chats = []; posted = scene.theirs = null; tool('hand'); count(built.nod ? 'you woke' : 'the junction');
   hush(); aired = []; $('heard').textContent = ''; $('end').hidden = true; $('sign').hidden = true; $('sign').dataset.k = ''; room(0, 0);
   $('note').hidden = false; $('go').hidden = false; $('calls').hidden = $('gears').hidden = true; $('after').hidden = true; turnable();
-  const due = clockText(built.setup.due), nod = built.nod;
-  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h2 id="note-title"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>${built.where ? '<button id="ring" type="button"><b>Circle it for me</b> <small>It costs <i>the</i> <q>never lost</q><i> stamp</i>.</small></button>' : ''}${paper.can() ? '<p class="also"><button id="print" type="button">Print this map</button></p>' : ''}`;
-  $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
-  $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
-  going();
-  $('due').textContent = 'there by ' + due; $('ball').classList.toggle('none', !built.compass);
+  jot(); $('due').textContent = 'there by ' + clockText(built.setup.due); $('ball').classList.toggle('none', !built.compass);
   dials(true); calls(); paces();
 }
-const seeking = () => !!built.where && !trip.circled; // it hasn't been circled, so there's only what the note says
-export const bound = () => (seeking() ? `${built.where}. Be there by ${clockText(built.setup.due)}.` : `${built.place}, by ${clockText(built.setup.due)}.`);
-function going() { car.classList.toggle('seek', seeking()); $('note').querySelector('.by span').textContent = `${bound()}${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`; }
+// What's on the note, whoever has it.
+const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function jot() {
+  const only = phase === 'map', { where, nod } = built;
+  $('note').classList.remove('folded'); $('note').innerHTML = `<button id="fold" type="button" aria-expanded="true"><span>The note</span>${DOWN}</button><h2 id="note-title" tabindex="-1"></h2><p class="what"></p><p class="where"><b>From</b> <span></span></p><p class="by"><b>To</b> <span></span></p>${where && !only ? '<button id="ring" type="button"><b></b> <small>It costs <i>the</i> <q>never lost</q><i> stamp</i>.</small></button>' : ''}<p class="also">${only ? '' : '<button id="two" type="button" aria-haspopup="dialog">Somebody else has the map</button>'}${paper.can() ? '<button id="print" type="button">Print this map</button>' : ''}</p>`;
+  $('note-title').textContent = built.title; $('note').querySelector('.what').textContent = built.note;
+  $('note').querySelector('.where span').textContent = nod ? 'wherever this is. You nodded off.' : built.leaving + '.';
+  if (only) { const p = document.createElement('p'); p.className = 'yours'; p.textContent = 'You’ve got the map and they’ve got the road. They say what goes by, and you say which way.'; $('fold').after(p); }
+  going();
+}
+const seeking = () => !!built.where && !trip?.circled; // it hasn't been circled, so there's only what the note says
+const inSquare = () => (lent && trip?.circled ? `, in square ${square(built.w, built.w.nodes[built.setup.to])}` : ''); // there's no map here to circle it on, so they've been told
+export const bound = () => (seeking() ? `${built.where}. Be there by ${clockText(built.setup.due)}.` : `${built.place}${inSquare()}, by ${clockText(built.setup.due)}.`);
+function going() { car.classList.toggle('seek', seeking()); if ($('ring')) $('ring').firstChild.textContent = lent ? 'Tell us the square' : 'Circle it for me'; $('note').querySelector('.by span').textContent = `${bound()}${built.compass ? '' : ' The compass is stuck.'}${built.old ? ' The map’s from 1958.' : ''}`; }
 // Somebody circles it for you after all, before you go or on the way, and then the note's like any other.
 export const canRing = () => seeking() && (phase === 'plan' || phase === 'drive');
 export function ring() {
-  if (!canRing()) return; nevermind(); trip.circled = true; sound.pencil(); map.copy.circle = built.copy.circle; map.copy.see = ends(true);
-  if (phase === 'plan') { going(); $('ring').remove(); resize(); $('go').focus({ preventScroll: true }); }
-  map.open(); aloud(`Circled on the map: ${built.place}.`);
+  if (!canRing()) return; nevermind(); trip.circled = true; map.copy.circle = built.copy.circle; map.copy.see = ends(true); going();
+  if (phase === 'plan') { $('ring').remove(); resize(); $('go').focus({ preventScroll: true }); }
+  const text = `${built.place}${inSquare()}.`; if (!lent) { sound.pencil(); map.open(); aloud(`Circled on the map: ${text}`); } else if (phase === 'drive') say(`We’re going to ${text}`, { secs: 6 }); else aloud(`To ${text}`);
 }
-export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); } // out of the way, for a look at the road before you go
+export function fold() { $('fold').setAttribute('aria-expanded', !$('note').classList.toggle('folded')); sound.paper(); if (phase === 'map') resize(); } // out of the way, for a look at the road before you go, or for more room for the map
 function away() { phase = 'drive'; changed = performance.now(); car.classList.remove('plan'); $('note').hidden = true; $('go').hidden = true; $('calls').hidden = $('gears').hidden = false; }
 export function setOff() {
   if (phase !== 'plan') return;
   away(); sound.wake(); sound.door(); screenOn(true); trip.go(); resize(); calls();
-  if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(line(built.nod ? LINES.up : BACK[built.sleeper].off));
+  if (lent) { tips.delete('watch'); say(`${built.nod ? 'You’re up. ' : ''}${line(LINES.pair)}`, { secs: 5 }); } else if (tips.delete('watch')) say(`${built.nod ? 'You’re up. ' : ''}Watch for things that are on the map. Barns, churches, bridges.`, { tip: 'watch', secs: 5 }); else say(line(built.nod ? LINES.up : BACK[built.sleeper].off));
   $('calls').focus({ preventScroll: true }); // the three of them, and not any one: Space still pulls over
 }
+
+// ---- Two in the car ----
+// One has the road and the other has the map, on another phone or on paper, and they have to tell each other. So there's no map here, and all there is to see is out of the windshield, till they're there and
+// it doesn't matter any more. It's the same trip either way, and the stamps are kept here.
+export const canLend = () => inCar() && (phase === 'plan' || phase === 'drive');
+export const mapAway = () => lent && canLend();
+function without(v) { lent = v; mapless(v); lendOn(v ? built.id : null); car.classList.toggle('lent', v); }
+export function lend(v = true) {
+  if (!canLend() || lent === v) return; nevermind(); without(v); tool('hand'); map.letGo(); going(); if (phase === 'drive') turnable();
+  sound.paper(); resize(); if (!v) map.open();
+}
+// And here's the other one of the two: the note and the map, with the pencil and the penny, and nothing at all about the road. There's no trip under way here, so nothing's counted. The pencil lines and the
+// penny are kept, since whoever's on the phone will be going back and forth to it.
+let nap = 0;
+export function openMap(b) {
+  forget(); built = b; trip = null; first = false; without(false); phase = 'map'; car.hidden = false; car.classList.remove('done', 'plan', 'seek', 'amended'); car.classList.add('only'); stop(); tidy(); paused = false; changed = performance.now();
+  $('end').hidden = $('sign').hidden = true; $('sign').dataset.k = ''; hush(); aired = []; $('heard').textContent = ''; $('note').hidden = false; jot();
+  map.enabled = true; map.resize(); map.show(b.w, copy()); tool('hand'); resize();
+  const d = keptMap(b.id); if (d && drawnOn(d.copy) && lies(d)) { Object.assign(map.copy, d.copy); map.put(d.view, d.lying); } stayUp(); sound.paper();
+}
+function stayUp() { clearTimeout(nap); if (phase !== 'map' || !inCar()) return; screenOn(true); nap = setTimeout(() => { if (phase === 'map') screenOn(false); }, 6e5); } // the screen stays on while they're listening, but not all night: ten minutes after they last touched it
+car.addEventListener('pointerdown', () => { if (phase === 'map') stayUp(); });
 
 // ---- Keeping their place ----
 // The drive's put away every second as they go, and when the page is on its way out, so if it's loaded again they're back where they were. It's gone once they're there, or they start again, or they
 // go to the glovebox. `of` is the trip and the length of every road, in case they've moved in a new version of the game.
 const of = () => JSON.stringify([built.setup, built.w.edges.map(e => +e.len.toFixed(3))]); let savedAt = 0;
 export function save() {
+  if (inCar() && phase === 'map') keepMap({ id: built.id, copy: { strokes: map.copy.strokes, penny: map.copy.penny, xs: [] }, view: map.going ?? map.view, lying: map.lying });
   if (!driving()) return; const { strokes, penny, xs } = map.copy; savedAt = performance.now();
   keepDrive({ id: built.id, of: of(), trip: trip.pack(), copy: { strokes, penny, xs }, view: map.going ?? map.view, lying: map.lying, zero, since: $('since').textContent, first, told: [...told], tips: [...tips], chats, last, nagAt, coming: !!rails.coming, over: rails.over });
 }
-addEventListener('pagehide', save);
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (phase === 'map' && document.hidden) save(); else stayUp(); }); // a drive's saved by the menu, which opens then
+const num = Number.isFinite, all = (l, ok) => Array.isArray(l) && l.every(ok), spot = p => all(p, num) && p.length === 2;
+const drawnOn = c => !!c && all(c.strokes, s => all(s, spot) && s.length > 1) && (c.penny === null || spot(c.penny)) && all(c.xs, x => [x?.x, x?.y, x?.h].every(num)), lies = ({ view: v, lying }) => !!v && [v.x, v.y, v.k, v.rot].every(num) && [null, 'open', 'flat'].includes(lying);
 function resume(d) { // -> false if there's anything about it that can't be right, and then it's as if there'd been nothing kept
-  const num = Number.isFinite, all = (l, ok) => Array.isArray(l) && l.every(ok), spot = p => all(p, num) && p.length === 2, words = l => all(l, s => typeof s === 'string'), { copy: c, view: v } = d;
-  if (d.of !== of() || !c || !v || !all(c.strokes, s => all(s, spot) && s.length > 1) || !(c.penny === null || spot(c.penny)) || !all(c.xs, x => [x?.x, x?.y, x?.h].every(num)) || ![v.x, v.y, v.k, v.rot, d.zero, d.nagAt].every(num) || ![null, 'open', 'flat'].includes(d.lying)) return false;
+  const words = l => all(l, s => typeof s === 'string'), { copy: c } = d;
+  if (d.of !== of() || !drawnOn(c) || !lies(d) || ![d.zero, d.nagAt].every(num)) return false;
   if (!words(d.told) || !words(d.tips) || !words([d.last, d.since]) || !all(d.chats, num) || !(d.over === null || [d.over?.id, d.over?.s].every(num)) || !trip.unpack(d.trip)) return false;
   first = !!d.first; told = new Set(d.told); tips = new Set(d.tips); chats = d.chats; nagAt = d.nagAt; if (!d.coming) rails.coming = null; rails.over = d.over; // a train that was going over has gone
   Object.assign(map.copy, { strokes: c.strokes, penny: c.penny, xs: c.xs }, trip.circled && { circle: built.copy.circle, see: ends(true) });
@@ -197,7 +231,7 @@ function heard(e, all) {
     case 'woke': sound.upset(built.sleeper); jolt = Math.max(jolt, 0.3); nagAt = trip.t + (e.why === 'ask' ? 14 : 7); news((e.why ? line(LINES.woke[e.why]) + ' ' : '') + line(back.woke), () => true, true); if (e.why === 'honk') longer(); break; // what did it, and who's up
     case 'asleep': news(line(back.asleep), () => !trip.awake); break;
     case 'uturn': if (!unread()) say(line(LINES.uturn)); count('the U-turn'); calls(); break;
-    case 'asked': stopped = Infinity; map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); tell(line(LINES.asked), { secs: 5, keep: true }); break;
+    case 'asked': stopped = Infinity; map.copy.xs.push({ x: e.x, y: e.y, h: e.h }); if (lent) { tell(`They say we’re on ${whereabouts(built.w, trip, e.h)}`, { secs: 9, keep: true }); break; } map.zoomTo(e.x, e.y, map.fitK * 1.7); sound.pencil(); tell(line(LINES.asked), { secs: 5, keep: true }); break;
     case 'arrived': arrived(); break;
   }
 }
@@ -241,11 +275,12 @@ function lean(by) {
 map.drawn = () => { const back = map.next === 1, says = back ? 'The whole map' : 'Look closer', b = car.querySelector('[data-tool=near]'); if (b.getAttribute('aria-label') === says) return; b.setAttribute('aria-label', says); b.title = says + (back ? '' : ' (+)'); b.classList.toggle('back', back); };
 export const slide = (right, down) => map.pan(right / 4, down / 4);
 export function aim() { if (!$('map').matches(':focus-visible')) return false; const at = [map.ox, map.oy]; tapped('spot', map.toMap(...at), at); return true; } // the penny goes down where the cross is, or comes up again
-export function useTool(t) { nevermind(); if (t === 'near') lean(); else if (t === 'in') lean(1.5); else if (t === 'out') lean(1 / 1.5); else if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); } }
+export function useTool(t) { nevermind(); if (t === 'near') lean(); else if (t === 'in') lean(1.5); else if (t === 'out') lean(1 / 1.5); else if (t === 'turn') { map.turn(90); sound.paper(); } else if (t === 'pencil') tool(map.mode === 'pencil' ? 'hand' : 'pencil'); else if (t === 'rub') { map.copy.strokes.pop(); map.draw(); sound.pencil(); tool('pencil'); if (phase === 'map') save(); } }
 function tapped(kind, at, px) {
-  if (kind === 'stroke') { sound.pencil(); tool(map.mode); return; }
-  if (kind === 'penny') { sound.coin(); return; } // slid along, and let go of
-  if (!settled()) return; map.copy.penny = map.onPenny(px, 14) ? null : at; sound.coin(); map.draw(); // on the penny itself it's picked up, and anywhere else that's where it goes
+  if (kind === 'stroke') { sound.pencil(); tool(map.mode); }
+  else if (kind === 'penny') sound.coin(); // slid along, and let go of
+  else { if (!settled()) return; map.copy.penny = map.onPenny(px, 14) ? null : at; sound.coin(); map.draw(); } // on the penny itself it's picked up, and anywhere else that's where it goes
+  if (phase === 'map') save();
 }
 export function setRelaxed() { if (trip) trip.relaxed = kept.relaxed; }
 
@@ -313,7 +348,7 @@ function draw() {
   const still = moving.matches, t = trip.t + (still ? 0 : idle), swing = !still ? trip.swing : trip.spin > 0.5 ? 180 : 0, p = trip.pose(swing), L = LOOKS[built.look], rough = trip.rough && !still ? Math.min(1, trip.v / 14) : 0;
   const shake = still ? 0 : (Math.sin(trip.t * 47) * 0.6 + Math.sin(trip.t * 31) * 0.5) * rough * 1.3 + Math.sin(trip.t * 38) * jolt * 5;
   const look = phase === 'there' && !still ? ease(there / 0.9) : phase === 'plan' || phase === 'drive' ? 0 : 1; // it's your head that turns to see what you've come for, and not the car
-  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars: [...cars, ...rails.train?.cars ?? []], ringing: rails.shut, horizon: skyline, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k, show: show() }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
+  scene.render({ ...p, h: p.h + aside * look }, { dry: under, still, t, clock: trip.clock, shake, speed: trip.v, cars: [...cars, ...rails.train?.cars ?? []], ringing: rails.shut, horizon: skyline, tall: lent, clear: phase === 'drive' && !trip.spin ? Math.min(trip.soon, (trip.left - 95) / Math.max(1, trip.v)) : 0, read: $('sign').hidden ? '' : $('sign').dataset.k, show: show() }); if (still && trip.spin) scene.fade(1 - Math.abs(trip.spin - 0.5) / 0.12);
   ball(p.h); mark('ball', 'aria-label', built.compass ? `Compass: ${NAMES[Math.round(p.h / 45 + 8) % 8]}` : 'Compass: stuck');
   const { who } = BACK[built.sleeper], z = trip.nap; mark('mirror', 'aria-label', `In the mirror: ${who}, ${trip.awake ? 'awake' : z <= 16 ? 'nearly awake' : z <= 40 ? 'stirring' : z <= 57 ? 'only just asleep' : z <= 75 ? 'asleep' : 'fast asleep'}${tail > 0.5 ? ', and somebody behind you' : ''}`);
   const cv = $('mirror'), c = cv.getContext('2d'), k = cv.width / 132; c.setTransform(k, 0, 0, k, 0, 0);
@@ -343,7 +378,7 @@ function place(o) { const [x, y] = trip.spot(o.u), h = trip.headingAt(o.u), a = 
 // ---- The loop ----
 function start() { stop(); was = performance.now(); paused = false; map.enabled = true; raf = requestAnimationFrame(frame); }
 function stop() { cancelAnimationFrame(raf); raf = 0; }
-export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) { save(); sound.quiet(); buzz.still(); } else if (phase === 'drive') sound.wake(); screenOn(!v && phase === 'drive'); was = performance.now(); }
+export function pause(v) { if (!built || paused === v) return; paused = v; nevermind(); if (v) { save(); sound.quiet(); buzz.still(); } else if (phase === 'drive') sound.wake(); screenOn(!v && (phase === 'drive' || phase === 'map')); was = performance.now(); }
 let beat = 0;
 function frame(now) {
   raf = requestAnimationFrame(frame);
@@ -430,7 +465,7 @@ export function card() { // how it went
   if (phase !== 'there') return;
   phase = 'end'; changed = performance.now(); hush(); car.classList.add('done'); $('sign').hidden = true; room(0, 0); tool('hand');
   const s = trip.stamps, back = BACK[built.sleeper], left = trip.spare, { mask, before, all } = got;
-  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : lost(trip)];
+  const why = [s.time ? (left > 0 ? `On time, with ${some(left, 'minute')} to spare` : 'On time, just') : `Late by ${some(-left, 'minute')}`, s.nap ? back.slept : wokeUp(back.awake, trip), s.way ? 'Never lost' : lost(trip, lent)];
   const head = mask === 7 ? line(LINES.perfect) : all ? 'That’s all three now.' : mask === 0 ? 'Well, you got there.' : s.time && s.way ? 'Good navigating.' : s.nap ? 'Quietly done.' : 'You got there.';
   const since = built.old ? sinceThen(built.w, trip.track) : null; // it's somebody's old map, and it's worth putting right, as far as you can say
   car.classList.toggle('amended', !!since);

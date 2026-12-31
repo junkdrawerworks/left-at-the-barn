@@ -107,7 +107,7 @@ export class Scene {
     c.setTransform(this.d, 0, 0, this.d, 0, 0);
     this.t = o.t ?? 0; this.ringing = o.ringing ?? null; this.still = o.still; this.read = o.read; // the signpost that's up on the windshield to be read, if there is one
     this.h = pose.h; this.sn = Math.sin(pose.h * RAD); this.cs = Math.cos(pose.h * RAD);
-    this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, H * 0.86);
+    this.cx = pose.x; this.cy = pose.y; this.up = 2.5 + (o.shake ?? 0) * 0.05; this.hor = H * (o.horizon ?? 0.47) + (o.shake ?? 0) * 1.6; this.f = Math.max(W * 0.66, o.tall ? Math.min(H * 0.86, W * 0.76) : H * 0.86); // and `tall`, when the glass is the whole of an upright phone: it's no narrower a look at the road, so what's beside it is as easy to see
     this.sunB = 90 + ((o.clock ?? 840) - 360) / 4; // east at six, south at noon, west at six
     this.sky(o);
     this.birds(o);

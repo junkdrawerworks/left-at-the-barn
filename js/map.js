@@ -57,7 +57,7 @@ export class PaperMap {
     this.openK = this.fitK > wide * 0.88 ? this.fitK : Math.max(this.fitK, Math.min(wide, this.fitK * 1.4, READS, tall ? (this.ch - 2 * RING * print(this.fitK)) / tall : Infinity));
   }
   // It's either lying the way it opened, or 'flat' (the whole sheet), or it's however somebody's left it.
-  lay(how) { if (!this.cw) return; this.stop(); this.lying = how; this.measure(); this.spread(how); this.draw(); }
+  lay(how) { this.stop(); this.lying = how; if (!this.cw) return; this.measure(); this.spread(how); this.draw(); }
   spread(how) {
     const p = this.paper, see = this.copy.see, mid = k => see.reduce((t, n) => t + n[k], 0) / see.length;
     Object.assign(this.view, how === 'flat' || !see.length ? { x: p.x + p.w / 2, y: p.y + p.h / 2, k: how === 'flat' ? this.fitK : this.openK } : { x: mid('x'), y: mid('y'), k: this.openK }); this.settle(0); this.dodge();
@@ -95,7 +95,7 @@ export class PaperMap {
   }
   open() { this.lying = 'open'; this.move({ rot: this.view.rot }); } // back to how it opens, whichever way up it's been turned
   flat() { this.lying = 'flat'; this.move({ rot: Math.round(this.view.rot / 360) * 360 }); } // the whole sheet, the right way up
-  put({ x, y, k, rot }, how) { this.stop(); this.lying = how; Object.assign(this.view, { rot }, !how && { x, y, k }); this.measure(); if (how) this.spread(how); else this.settle(); this.draw(); } // as it was lying before
+  put({ x, y, k, rot }, how) { this.stop(); this.lying = how; Object.assign(this.view, { rot }, !how && { x, y, k }); if (!this.cw) return; this.measure(); if (how) this.spread(how); else this.settle(); this.draw(); } // as it was lying before
   zoomTo(x, y, k) { this.lying = null; this.move({ x, y, k }); }
   // Closer, or further off, with `at` in the middle or else whatever's there now. As far off as it goes is the whole sheet, whichever way up it is.
   lean(k, at) {

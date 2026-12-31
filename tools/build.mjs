@@ -23,7 +23,8 @@ function add(name) { // each module becomes a function that returns what it expo
 }
 add('app');
 const pictures = Object.fromEntries(readdirSync(new URL('../covers', import.meta.url)).map(f => [f.replace('.webp', ''), `data:image/webp;base64,${read('covers/' + f, 'base64')}`]));
-const js = `const MODULES = {}, PICTURES = ${JSON.stringify(pictures)};\n${order.join('\n')}`.replace('url(covers/${m.id}.webp)', 'url(${PICTURES[m.id]})').replace(/<\/script/g, '<\\/script');
+if (!order.at(-1).includes('const COPY = false;')) throw new Error('missed what says it’s a copy');
+const js = `const MODULES = {}, PICTURES = ${JSON.stringify(pictures)};\n${order.join('\n')}`.replace('const COPY = false;', 'const COPY = true;').replace('url(covers/${m.id}.webp)', 'url(${PICTURES[m.id]})').replace(/<\/script/g, '<\\/script');
 if (js.includes('url(covers/')) throw new Error('missed a picture');
 const css = read('css/app.css').replace(/url\(\.\.\/(fonts\/[\w-]+\.woff2)\)/g, (_, f) => `url(data:font/woff2;base64,${read(f, 'base64')})`);
 const html = read('index.html');

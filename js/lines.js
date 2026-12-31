@@ -25,6 +25,7 @@ export const LINES = {
   step: ['Thought you’d never ask.', 'This is as on it as it gets.', 'Stepping. Quietly.'], // the first time they're told to
   overRelaxed: ['Take as long as you like. I’ve got the crossword.', 'No hurry. Have a good look.', 'I’ll be here. So will the road.'], // with No hurry on, when the clock's stopped as well
   ask: ['We don’t need to ask. That’s six minutes. Press again if you mean it.', 'I’m not asking, you ask. That’s six minutes. Press again if you mean it.'],
+  pair: ['You say what you can see. They say which way.', 'Read it all out to them. Barns, churches, bridges.'], // somebody else has the map
   asked: ['They put an X on your map. I heard laughing.', '“You’re right here,” they said. Then they drew an X.', 'They knew exactly where we are. It’s marked.'],
   cantturn: ['Not here. Give me some road.'],
   // What woke them, said first, and then who's awake.
@@ -43,8 +44,11 @@ export const BACK = {
   cat: { who: 'the cat', off: ['Not a sound from the carrier. Off we go.', 'She’s stopped singing. Off we go, while it lasts.', 'The cat’s asleep. I’ve got the scratches to prove it.', 'Carrier’s belted in, cat’s asleep. Off we go.'], stir: ['The cat’s eyes are open. A bit.', 'Something moved in the carrier.', 'I heard the carrier creak.'], close: ['She’s looking right at me.'], woke: ['The cat’s awake. You’ll be hearing about it.', 'And that noise is the cat.'], asleep: ['She’s curled up again.', 'Quiet from the carrier. Good.'], nag: ['Mrrrrow.', 'MROW.', 'Mrow. Mrow. Mrow.'], slept: 'The cat slept the whole way', awake: 'The cat woke up' },
 };
 // Dealt like a pack of cards: every line in a list comes up before any of them does again, and it's never the same one twice running.
-const packs = new Map();
+let lent = false; // when somebody else has the map (js/car.js says), it isn't yours, and the driver doesn't say it is
+export const mapless = v => { lent = v; };
+const packs = new Map(), without = new Map();
 export function line(list) {
+  if (lent) list = without.get(list) ?? without.set(list, list.filter(s => !/one with the map|your map/.test(s))).get(list);
   let left = packs.get(list); if (!left) packs.set(list, left = { cards: [], last: null });
   if (!left.cards.length) left.cards = [...list];
   const from = left.cards.length > 1 ? left.cards.filter(s => s !== left.last) : left.cards;
@@ -56,8 +60,8 @@ const AT = { tracks: 'at the tracks', gravel: 'on the gravel', honk: 'at the hon
 export const wokeUp = (awake, { woke, woken }) => `${awake} ${times(woke)}${AT[woken.at(-1)] ? `, ${new Set(woken).size > 1 ? 'last ' : ''}${AT[woken.at(-1)]}` : ''}`;
 // And what lost the never lost stamp. There are three short lines to say it in, so with the driver picking as well it isn't said how often. Having the
 // place circled is only ever asked for, on Good luck, so that's said first, and whatever else there was is all one.
-export const lost = ({ uturns, asks, picks, circled, repeat }) => {
-  if (circled) return uturns || asks || picks || repeat ? 'Had it circled, and got lost' : 'Had it circled';
+export const lost = ({ uturns, asks, picks, circled, repeat }, two = false) => { // with the map on another phone it was the square they were told
+  if (circled) return (two ? 'Was told the square' : 'Had it circled') + (uturns || asks || picks || repeat ? ', and got lost' : '');
   const did = [uturns && 'turned round', asks && 'asked', picks && 'driver picked'].filter(Boolean), often = [uturns, asks].filter(Boolean); if (picks && !often.length) return `The driver picked, ${times(picks)}`;
   const said = did.map((what, i) => (picks ? what : `${what} ${times(often[i])}`)).join(', '); return said ? said[0].toUpperCase() + said.slice(1) : 'Went past the same corner twice';
 };

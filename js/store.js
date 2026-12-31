@@ -33,9 +33,20 @@ export function keep({ done, days, best, drove, ...rest }) {
 // The drive that's going on, so that loading the page again doesn't lose it. There's only ever the one, the last there was, and it goes when it's over. What's in it is for js/car.js to say, and
 // to make sense of. It's nothing to do with the stamps: without it, or if it can't be read, a trip opens at the note.
 export const DRIVE = 'left-at-the-barn.drive';
-export const keepDrive = d => { try { localStorage.setItem(DRIVE, JSON.stringify(d)); } catch { /* there's no room, or it's not allowed */ } };
-export const keptDrive = id => { try { const d = JSON.parse(localStorage.getItem(DRIVE)); return isObj(d) && d.id === id ? d : null; } catch { return null; } };
-export const dropDrive = id => { if (keptDrive(id)) try { localStorage.removeItem(DRIVE); } catch { /* it wasn't kept, then */ } };
+const put = (name, d) => { try { localStorage.setItem(name, JSON.stringify(d)); } catch { /* there's no room, or it's not allowed */ } };
+const get = (name, id) => { try { const d = JSON.parse(localStorage.getItem(name)); return isObj(d) && d.id === id ? d : null; } catch { return null; } }, drop = (name, id) => { if (get(name, id)) try { localStorage.removeItem(name); } catch { /* it wasn't kept, then */ } };
+export const keepDrive = d => put(DRIVE, d);
+export const keptDrive = id => get(DRIVE, id);
+export const dropDrive = id => drop(DRIVE, id);
+// With two in the car, whoever has the map has it by itself, from a link. What they've drawn on it is kept the same way, under a name of its own, till they go to the glovebox.
+export const MAP = 'left-at-the-barn.map';
+export const keepMap = d => put(MAP, d);
+export const keptMap = id => get(MAP, id);
+export const dropMap = id => drop(MAP, id);
+// And whoever has the road is in the car without one, on this trip, for as long as the page is open, however often it's loaded.
+const LENT = 'left-at-the-barn.lent';
+export const lentOn = () => { try { return sessionStorage.getItem(LENT); } catch { return null; } };
+export const lendOn = id => { try { if (id) sessionStorage.setItem(LENT, id); else sessionStorage.removeItem(LENT); } catch { /* then it's till the page is loaded again */ } };
 
 // The three stamps, as bits: got there on time, never woke anybody, never went wrong.
 export const STAMPS = [

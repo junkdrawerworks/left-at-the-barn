@@ -1,8 +1,8 @@
 // The glovebox: six maps, with four trips and a drive home on each, one trip a day, and as many random ones as anybody wants.
-import { makeWorld, KINDS, other, ways, hears, norm, compass, distances } from './world.js';
+import { makeWorld, KINDS, along, other, ways, hears, norm, compass, distances } from './world.js';
 import { par, route, driven, surprised } from './trip.js';
-import { describe } from './paper.js';
-import { rng } from './rng.js';
+import { describe, square } from './paper.js';
+import { rng, hash } from './rng.js';
 import { TOWNS } from './names.js';
 
 export const DAY_ONE = '2026-12-29';
@@ -103,6 +103,13 @@ export function leaving(w, s, printed = false) {
   const e = w.edges[s.first], arm = w.nodes[s.from].arms.find(a => a.edge === s.first);
   return `${placeName(w, s.from, printed) ?? 'the crossroads'}, heading ${compass(arm.bearing)} on ${roadName(e)}`;
 }
+// Where the car is, as whoever they asked would put it. It's for when somebody else has the map, so there's none here to draw an X on: the road, what they're nearest to on it, and the square.
+export function whereabouts(w, { e, dir, s }, h) {
+  const at = dir > 0 ? s : e.len - s, things = [...w.marks.filter(m => m.edge === e.id && !m.gone && !m.fresh).map(m => [m.s, KINDS[m.kind].the]), ...e.crossings.map(c => [c.s, c.kind === 'rail' ? 'the tracks' : c.covered ? 'the covered bridge' : 'the bridge'])].map(x => [...x, 'right by']);
+  const [far, name, by] = [[0, placeName(w, e.a), 'at'], [e.len, placeName(w, e.b), 'at'], ...things].filter(x => x[1]).reduce((a, b) => (Math.abs(b[0] - at) < Math.abs(a[0] - at) ? b : a), [Infinity]), off = Math.abs(far - at), q = Math.round(off * 4);
+  const long = q > 8 ? `about ${Math.round(q / 4)} miles` : ['just', 'a quarter of a mile', 'half a mile', 'three quarters of a mile', 'a mile', 'a mile and a quarter', 'a mile and a half', 'nearly two miles', 'two miles'][q];
+  return `${e.unmapped ? 'a road that’s newer than the map' : roadName(e)}, ${!name ? '' : `${off < 0.06 ? by : `${long} ${(at - far) * dir > 0 ? 'past' : 'short of'}`} ${name}, `}heading ${compass(h)}. That’s square ${square(w, along(e, at))}.`;
+}
 // What's circled on it in pencil: where you're going, and where you start as well on the easy ones, and wherever the note could mean two places.
 function circled(w, t) {
   const at = (id, note) => ({ x: w.nodes[id].x, y: w.nodes[id].y, note }), start = !t.nod && (t.mark || fits(w, leaving(w, t)) > 1);
@@ -110,6 +117,9 @@ function circled(w, t) {
 }
 // How many places on the map a note like that could mean.
 export const fits = (w, line) => w.nodes.flatMap(n => n.arms.filter(a => !w.edges[a.edge].unmapped && leaving(w, { from: n.id, first: a.edge }, true) === line)).length;
+
+// Five letters that go by everything on the map and where the trip starts and ends. A link to the map has them in it, so if the two phones have different versions of the game, and it's come out as another county on one of them, somebody finds out.
+export const markOf = ({ w, setup: { from, first, to } }) => hash(JSON.stringify([from, first, to, w.nodes.map(n => [n.x.toFixed(2), n.y.toFixed(2), n.town?.name]), w.edges.map(e => [e.a, e.b, e.cls, e.routes, e.len.toFixed(2), !!e.unmapped, e.crossings.map(c => [c.kind, !!c.covered, c.s.toFixed(2)])]), w.marks.filter(m => !m.fresh).map(m => [m.kind, m.mx.toFixed(2), m.my.toFixed(2)])])).toString(36).padStart(7, '0').slice(-5);
 
 // Builds a whole trip from a short description of it.
 // spec: { id, world: {...}, signs, look, wear, old, since, nod, mark, find, from, first, to, due, title, note, circle, sleeper, compass }
