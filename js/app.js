@@ -53,6 +53,10 @@ function home() {
   const t = shown = today(), went = kept.days[t], T = $('today');
   T.innerHTML = `${TODAY}<b></b><span></span>${row(went ?? 0)}`;
   T.querySelector('b').textContent = `Today’s trip, ${dayText(t, { weekday: 'long' })}`; T.querySelector('span').textContent = went === undefined ? daySpec(t).line : `${['You got there.', 'One out of three.', 'Two out of three.', 'All three.'][count(went)]} Tomorrow: ${daySpec(dayOn(t, 1)).next}`; // once it's been driven, how that went, and something to come back for
+  // And the last five, for one that got away: not till they've driven something, or it's a row of blanks to somebody who's just arrived. There's nothing
+  // from before the first day there was, so for the first few there are fewer.
+  const D = $('days'), days = [5, 4, 3, 2, 1].map(n => dayOn(t, -n)).filter(k => k >= DAY_ONE); D.replaceChildren(); D.hidden = !days.length || !kept.drove && !Object.keys({ ...kept.done, ...kept.days }).length;
+  for (const k of days) { const mask = kept.days[k], b = button('', mask === undefined ? 'missed' : '', e => pick(e, 'day-' + k)), name = el('b'); b.dataset.id = 'day-' + k; name.innerHTML = `<span aria-hidden="true">${dayText(k, { weekday: 'short' })}</span><span class="unseen">${dayTitle(k)}</span>`; b.append(name); b.insertAdjacentHTML('beforeend', mask === undefined ? '<span class="got" role="img" aria-label="Not driven yet"></span>' : row(mask)); D.append(b); }
   $('unkept').hidden = keeping(); $('lede').textContent = MAPS.every(driven) ? ALL : LEDE;
   const next = nextTrip(), box = $('maps'); box.replaceChildren();
   for (const m of MAPS) {
@@ -67,7 +71,9 @@ function home() {
 $('today').addEventListener('click', e => pick(e, 'day-' + today()));
 function redraw() { // with whatever was picked out in it still picked out
   if ($('home').hidden) return;
-  const all = () => [...$('home').querySelectorAll('button')], i = all().indexOf(document.activeElement); home(); if (i >= 0) all()[i].focus({ preventScroll: true });
+  const on = document.activeElement?.dataset.id, top = () => $('maps').getBoundingClientRect().top, was = top(); home();
+  if (scrollY && was < innerHeight / 2) scrollBy(0, top() - was); // what's above the maps can come out taller or shorter. If it's the maps you're looking at, they stay where they were
+  if (on) ($('home').querySelector(`[data-id="${on}"]`) ?? $('today')).focus({ preventScroll: true }); // a day that's no longer one of the last five has gone
 }
 const newDay = () => { if (shown !== today()) redraw(); }; // left open overnight, it moves on to the day it is now
 addEventListener('focus', newDay); addEventListener('pageshow', newDay); setInterval(newDay, 60000);
